@@ -1,0 +1,158 @@
+"""Bounded WebSocket fan-out. Each client retains only its latest tick notification."""
+import asyncio
+import logging
+import math
+import time
+from contextlib import suppress
+
+from fastapi import WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
+
+from backend.models import VehicleState, ViewMessage
+from backend.store import GRID, RedisError, Store
+
+log = logging.getLogger(__name__)
+MAX_VEHICLES = 1000
+
+
+def quantize_bbox(b: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    w, s, e, n = b
+    if not (-180 <= w < e <= 180 and -90 <= s < n <= 90):
+        raise ValueError("Invalid bbox")
+    q = (round(math.floor(round(w / GRID, 9)) * GRID, 8),
+         round(math.floor(round(s / GRID, 9)) * GRID, 8),
+         round(math.ceil(round(e / GRID, 9)) * GRID, 8),
+         round(math.ceil(round(n / GRID, 9)) * GRID, 8))
+    if q[2] - q[0] > 0.50000001 or q[3] - q[1] > 0.50000001:
+        raise ValueError("Quantized bbox exceeds 0.5 degrees")
+    return q
+
+
+class TickHub:
+    def __init__(self, limit: int):
+        self.limit = limit
+        self.queues: set[asyncio.Queue[None]] = set()
+        self.snapshots: dict[tuple[float, float, float, float], asyncio.Task] = {}
+
+    def register(self) -> asyncio.Queue[None] | None:
+        if len(self.queues) >= self.limit:
+            return None
+        queue: asyncio.Queue[None] = asyncio.Queue(maxsize=1)
+        self.queues.add(queue)
+        return queue
+
+    def notify(self) -> None:
+        self.snapshots.clear()
+        for queue in self.queues:
+            if queue.empty():
+                queue.put_nowait(None)
+
+    async def snapshot(self, store: Store, bbox: tuple[float, float, float, float]) -> list[VehicleState]:
+        task = self.snapshots.get(bbox)
+        if task is None:
+            if len(self.snapshots) >= self.limit:
+                return await asyncio.to_thread(store.snapshot, bbox)
+            task = asyncio.create_task(asyncio.to_thread(store.snapshot, bbox))
+            self.snapshots[bbox] = task
+        try:
+            return await asyncio.shield(task)
+        except Exception:
+            if self.snapshots.get(bbox) is task:
+                self.snapshots.pop(bbox, None)
+            raise
+
+    async def listen(self, url: str) -> None:
+        import redis.asyncio as aioredis
+        client = aioredis.Redis.from_url(url, socket_connect_timeout=2)
+        try:
+            while True:
+                try:
+                    async with client.pubsub() as pubsub:
+                        await pubsub.subscribe("vehicles:tick")
+                        async for message in pubsub.listen():
+                            if message["type"] == "message":
+                                self.notify()
+                except Exception as exc:
+                    log.warning("Tick subscription failed: %s", exc)
+                    await asyncio.sleep(3)
+        finally:
+            await client.aclose()
+
+
+def feed_summary(store: Store) -> dict:
+    states = store.all_states()
+    counts: dict[str, int] = {}
+    for state in states:
+        counts[state.source] = counts.get(state.source, 0) + 1
+    return {"connected": store.feed_connected(), "active_vehicles": len(states), "counts_by_source": counts}
+
+
+def signature(s: VehicleState) -> dict:
+    return s.model_dump(mode="json", exclude={"updated_at"})
+
+
+async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) -> None:
+    queue = hub.register()
+    if queue is None:
+        await ws.close(code=1013)
+        return
+    receive: asyncio.Task | None = None
+    tick: asyncio.Task | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    previous: dict[str, dict] = {}
+    last_view_at = 0.0
+
+    async def send(message: dict) -> None:
+        await asyncio.wait_for(ws.send_json(message), timeout=5)
+
+    try:
+        await ws.accept()
+        await send({"type": "hello", "protocol_version": 1, "static_version": version})
+        await send({"type": "feed", **await asyncio.to_thread(feed_summary, store)})
+        receive = asyncio.create_task(ws.receive_json())
+        tick = asyncio.create_task(queue.get())
+        while True:
+            done, _ = await asyncio.wait((receive, tick), return_when=asyncio.FIRST_COMPLETED)
+            if receive in done:
+                try:
+                    view = ViewMessage.model_validate(receive.result())
+                    new_bbox = quantize_bbox(view.bbox)
+                    if new_bbox != bbox:
+                        if time.monotonic() - last_view_at < 0.2:
+                            await send({"type": "error", "code": "view_rate_limited"})
+                            receive = asyncio.create_task(ws.receive_json())
+                            continue
+                        last_view_at = time.monotonic()
+                        bbox = new_bbox
+                        states = await hub.snapshot(store, bbox)
+                        limited = states[:MAX_VEHICLES]
+                        previous = {s.vehicle_id: signature(s) for s in limited}
+                        await send({"type": "snap", "bbox": bbox, "vehicles": [
+                            s.model_dump(mode="json") for s in limited], "truncated": len(states) > MAX_VEHICLES})
+                except (ValidationError, ValueError):
+                    await send({"type": "error", "code": "invalid_view"})
+                receive = asyncio.create_task(ws.receive_json())
+            if tick in done:
+                tick.result()
+                tick = asyncio.create_task(queue.get())
+                if bbox is not None:
+                    states = await hub.snapshot(store, bbox)
+                    limited = states[:MAX_VEHICLES]
+                    current = {s.vehicle_id: signature(s) for s in limited}
+                    changed = [s.model_dump(mode="json") for s in limited
+                               if previous.get(s.vehicle_id) != current[s.vehicle_id]]
+                    removed = sorted(previous.keys() - current.keys())
+                    previous = current
+                    await send({"type": "delta", "vehicles": changed, "removed": removed,
+                                "truncated": len(states) > MAX_VEHICLES})
+    except (WebSocketDisconnect, asyncio.TimeoutError, RuntimeError, RedisError):
+        pass
+    finally:
+        hub.queues.discard(queue)
+        for task in (receive, tick):
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError, Exception):
+                    await task
+        with suppress(RuntimeError):
+            await ws.close()

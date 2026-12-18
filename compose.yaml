@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: transit
+      POSTGRES_USER: transit
+      POSTGRES_PASSWORD: transit
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - transit_db:/var/lib/postgresql/data
+      - ./db/migrations/001_transit_simulation.sql:/docker-entrypoint-initdb.d/001_transit_simulation.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transit -d transit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - transit_redis:/data
+volumes:
+  transit_db:
+  transit_redis:

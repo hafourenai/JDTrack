@@ -32,6 +32,8 @@ htmlcov/
 .tmp/
 data/static/
 *.log
+*.har
+*_Archive *.json
 
 # Local external tooling
 .tools/

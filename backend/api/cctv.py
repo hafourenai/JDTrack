@@ -17,6 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
+from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera, maybe_send_depok_heartbeat
 from backend.cctv_registry import CctvCameraSpec, CctvRegistry
 from backend.cctv_security import SsrfBlockedError, validate_upstream_url
 from backend.store import RedisError, Store
@@ -222,6 +223,8 @@ def _upstream_headers(cam: CctvCameraSpec) -> dict[str, str]:
     headers = {"User-Agent": BROWSER_USER_AGENT}
     if cam.referer_header:
         headers["Referer"] = cam.referer_header
+    if is_depok_camera(cam):
+        headers.update(get_depok_upstream_headers())
     return headers
 
 
@@ -407,6 +410,8 @@ def create_cctv_router(
 
             try:
                 validate_upstream_url(target_url, resolve_dns=enforce_dns)
+                if enforce_dns:
+                    await maybe_send_depok_heartbeat(cam)
                 body, _ = await active_fetcher(
                     target_url, _upstream_headers(cam), MAX_MANIFEST_BYTES, MANIFEST_TIMEOUT_SEC
                 )

@@ -13,8 +13,10 @@ from typing import Any
 from zipfile import ZipFile
 
 from backend.geometry import (Coord, build_cumulative_distances, haversine_m,
-                              interpolate_on_pattern, locate_stop, offset_polyline_m,
-                              project_distance_m)
+                              interpolate_on_pattern, locate_stop,
+                              locate_stops_along_pattern, offset_polyline_m,
+                              project_distance_m, project_point_with_offset,
+                              simplify_polyline_m)
 
 Data = dict[str, Any]
 PARALLEL_HALF_OFFSET_M = 2.5  # +2.5m left per direction -> ~5.0m track separation
@@ -22,6 +24,9 @@ PARALLEL_HALF_OFFSET_M = 2.5  # +2.5m left per direction -> ~5.0m track separati
 
 def pattern(pid: str, rid: str, coords: list[Coord], stops: list[Data], direction: int = 0) -> Data:
     cum = build_cumulative_distances(coords)
+    stop_dists = locate_stops_along_pattern(
+        coords, cum, [(s["lon"], s["lat"]) for s in stops]
+    )
     return {
         "pattern_id": pid,
         "route_id": rid,
@@ -33,7 +38,7 @@ def pattern(pid: str, rid: str, coords: list[Coord], stops: list[Data], directio
             {
                 "stop_seq": i,
                 "stop_id": s["stop_id"],
-                "stop_dist_m": locate_stop(coords, cum, (s["lon"], s["lat"])),
+                "stop_dist_m": round(stop_dists[i], 2),
                 "dwell_sec": s["default_dwell_s"],
             }
             for i, s in enumerate(stops)
@@ -42,15 +47,18 @@ def pattern(pid: str, rid: str, coords: list[Coord], stops: list[Data], directio
 
 
 def map_corridors(p: Data, corridors: list[Data]) -> list[Data]:
-    """Map corridor endpoints to pattern distance; omit distant corridors."""
+    """Map corridors overlapping a pattern by endpoints or ~150m sampled proximity."""
     coords = [(c[0], c[1]) for c in p["coords"]]
     cum = p["cum_dist_m"]
     result = []
     for c in corridors:
-        a, b = c["coords"][0], c["coords"][-1]
-        start, end = sorted((project_distance_m(coords, cum, a), project_distance_m(coords, cum, b)))
-        x, y, _ = interpolate_on_pattern(coords, cum, project_distance_m(coords, cum, a))
-        u, v, _ = interpolate_on_pattern(coords, cum, project_distance_m(coords, cum, b))
+        c_coords = c["coords"]
+        a, b = c_coords[0], c_coords[-1]
+        pa = project_distance_m(coords, cum, a)
+        pb = project_distance_m(coords, cum, b)
+        start, end = sorted((pa, pb))
+        x, y, _ = interpolate_on_pattern(coords, cum, pa)
+        u, v, _ = interpolate_on_pattern(coords, cum, pb)
         if end - start > 1 and max(haversine_m(a, (x, y)), haversine_m(b, (u, v))) < 500:
             result.append(
                 {
@@ -60,6 +68,30 @@ def map_corridors(p: Data, corridors: list[Data]) -> list[Data]:
                     "corridor_id": c["corridor_id"],
                 }
             )
+            continue
+
+        # Partial overlap fallback: sample corridor polyline every ~150m.
+        matched: list[float] = []
+        for s_a, s_b in zip(c_coords, c_coords[1:]):
+            seg_len = haversine_m(s_a, s_b)
+            steps = max(1, int(seg_len // 150) + 1)
+            for idx in range(steps + 1):
+                frac = idx / steps
+                sample = (s_a[0] + frac * (s_b[0] - s_a[0]), s_a[1] + frac * (s_b[1] - s_a[1]))
+                dist_m, offset_m, _, _ = project_point_with_offset(coords, cum, sample)
+                if offset_m <= 250.0:
+                    matched.append(dist_m)
+        if len(matched) >= 2:
+            m_start, m_end = min(matched), max(matched)
+            if m_end - m_start > 20.0:
+                result.append(
+                    {
+                        "pattern_id": p["pattern_id"],
+                        "start_dist_m": m_start,
+                        "end_dist_m": m_end,
+                        "corridor_id": c["corridor_id"],
+                    }
+                )
     return result
 
 
@@ -464,24 +496,58 @@ def _classify_gtfs_route(r: dict[str, str]) -> tuple[str, float, int, float]:
     desc = (r.get("route_desc") or "").strip().lower()
     combined = f"{short.lower()} {long} {desc}"
 
-    if "mikrotrans" in combined or "jaklingko" in combined or short.startswith("JAK") or "non-brt" in combined or "feeder" in combined:
+    if "mikrotrans" in combined or "jaklingko" in combined or short.startswith("JAK"):
         return "mixed", 0.9, 1, 12.0
+    if desc == "brt":
+        return "brt", 0.4, 1, 12.0
+    if any(
+        k in combined
+        for k in ("integrasi", "non-brt", "feeder", "royaltrans", "transjabodetabek", "rusun", "wisata")
+    ):
+        weight = 0.85 if ("feeder" in combined or "non-brt" in combined) else 0.8
+        return "mixed", weight, 1, 12.0
     if rtype == "700" or "brt" in combined or "koridor" in combined or re.fullmatch(r"\d{1,2}[A-Z]?", short):
         return "brt", 0.4, 1, 12.0
     return "mixed", 0.9, 1, 12.0
 
 
+def _gtfs_route_included(r: dict[str, str], tier: str) -> bool:
+    """Filter GTFS routes by service tier (`brt`, `bus`, or `all`)."""
+    if tier == "all":
+        return True
+    if tier == "brt":
+        return _classify_gtfs_route(r)[0] == "brt"
+    if tier == "bus":
+        short_upper = (r.get("route_short_name") or "").strip().upper()
+        desc_lower = (r.get("route_desc") or "").strip().lower()
+        return not (
+            "mikrotrans" in desc_lower
+            or "jaklingko" in desc_lower
+            or short_upper.startswith("JAK")
+        )
+    raise ValueError(f"Unknown GTFS tier: {tier!r}")
+
+
 def _build_gtfs_service_masks(
     calendar_rows: list[dict[str, str]],
     calendar_date_rows: list[dict[str, str]],
+    *,
+    reference_date: dt_date | None = None,
 ) -> dict[str, int]:
     """Build 7-bit weekly service_mask from calendar.txt + calendar_dates.txt (1=add, 2=remove)."""
     days = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-    from_cal: dict[str, int] = {
-        r["service_id"].strip(): sum(int(r[d]) << i for i, d in enumerate(days))
-        for r in calendar_rows
-        if r.get("service_id")
-    }
+    ref_ymd = reference_date.strftime("%Y%m%d") if reference_date is not None else None
+    from_cal: dict[str, int] = {}
+    for r in calendar_rows:
+        sid = (r.get("service_id") or "").strip()
+        if not sid:
+            continue
+        if ref_ymd is not None:
+            s_date = (r.get("start_date") or "").strip()
+            e_date = (r.get("end_date") or "").strip()
+            if (len(e_date) == 8 and e_date < ref_ymd) or (len(s_date) == 8 and s_date > ref_ymd):
+                continue
+        from_cal[sid] = sum(int(r[d]) << i for i, d in enumerate(days))
     added: dict[str, int] = {}
     removed: dict[str, int] = {}
 
@@ -510,7 +576,14 @@ def _build_gtfs_service_masks(
     return masks
 
 
-def read_gtfs(path: Path, *, prefix: str = "") -> Data:
+def read_gtfs(
+    path: Path,
+    *,
+    prefix: str = "",
+    tier: str = "all",
+    shape_tolerance_m: float = 3.5,
+    reference_date: dt_date | None = None,
+) -> Data:
     """Read local GTFS (.zip), supporting calendar.txt, calendar_dates.txt, and frequencies.txt."""
     with ZipFile(path) as z:
         def rows(name: str) -> list[dict[str, str]]:
@@ -518,25 +591,36 @@ def read_gtfs(path: Path, *, prefix: str = "") -> Data:
                 return []
             return list(csv.DictReader(io.StringIO(z.read(name).decode("utf-8-sig"))))
 
-        calendars = _build_gtfs_service_masks(rows("calendar.txt"), rows("calendar_dates.txt"))
+        calendars = _build_gtfs_service_masks(
+            rows("calendar.txt"), rows("calendar_dates.txt"), reference_date=reference_date
+        )
         if not any(m > 0 for m in calendars.values()):
             raise ValueError("GTFS calendar.txt or calendar_dates.txt with active service is required")
 
         routes: list[Data] = []
         route_spec: dict[str, tuple[str, int, float]] = {}
+        allowed_raw_route_ids: set[str] = set()
+        ns_code = prefix.rstrip(":")
         for r in rows("routes.txt"):
-            rid = f"{prefix}{r['route_id']}"
+            if not _gtfs_route_included(r, tier):
+                continue
+            raw_rid = r["route_id"]
+            allowed_raw_route_ids.add(raw_rid)
+            rid = f"{prefix}{raw_rid}"
             mode_cat, weight, car_cnt, car_len = _classify_gtfs_route(r)
-            raw_color = (r.get("route_color") or "64748B").strip().lstrip("#")
+            raw_color = (r.get("route_color") or "").strip().lstrip("#")
+            color_hex = f"#{raw_color.upper()}" if re.fullmatch(r"[0-9A-Fa-f]{6}", raw_color) else "#64748B"
+            raw_agency = (r.get("agency_id") or "").strip()
+            operator_code = ns_code if (raw_agency.lower() in ("", "tije") and ns_code) else (raw_agency or ns_code or "GTFS")
             routes.append(
                 dict(
                     route_id=rid,
-                    operator_code=r.get("agency_id") or (prefix.rstrip(":") or "GTFS"),
-                    short_name=r.get("route_short_name") or r["route_id"],
-                    long_name=r.get("route_long_name") or r["route_id"],
+                    operator_code=operator_code,
+                    short_name=r.get("route_short_name") or raw_rid,
+                    long_name=r.get("route_long_name") or raw_rid,
                     mode_category=mode_cat,
                     traffic_weight=weight,
-                    color_hex="#" + (raw_color or "64748B"),
+                    color_hex=color_hex,
                 )
             )
             route_spec[rid] = (mode_cat, car_cnt, car_len)
@@ -567,6 +651,8 @@ def read_gtfs(path: Path, *, prefix: str = "") -> Data:
         pat_prefix = f"{prefix}gtfs" if prefix else "gtfs"
 
         for t in rows("trips.txt"):
+            if t["route_id"] not in allowed_raw_route_ids:
+                continue
             mask = calendars.get((t.get("service_id") or "").strip(), 0)
             if not mask:
                 continue
@@ -590,14 +676,18 @@ def read_gtfs(path: Path, *, prefix: str = "") -> Data:
                 coords = [(float(r["shape_pt_lon"]), float(r["shape_pt_lat"])) for r in shape]
                 if len(coords) < 2:
                     coords = [(s["lon"], s["lat"]) for s in ss]
+                if len(coords) > 2 and shape_tolerance_m > 0:
+                    coords = simplify_polyline_m(coords, shape_tolerance_m)
                 patterns.append(pattern(pid, rid, coords, ss, int(sig[1])))
                 signatures[sig] = pid
 
             base_arr = [_parse_gtfs_seconds(r["arrival_time"]) for r in st]
-            base_dep = [_parse_gtfs_seconds(r["departure_time"]) for r in st]
+            base_dep = [max(base_arr[i], _parse_gtfs_seconds(st[i]["departure_time"])) for i in range(len(st))]
             base_start = base_dep[0]
             rel_arr = [a - base_start for a in base_arr]
             rel_dep = [d - base_start for d in base_dep]
+            if rel_arr[-1] <= rel_dep[0]:
+                continue
 
             _, car_cnt, car_len = route_spec.get(rid, ("mixed", 1, 12.0))
             base_tid = f"{prefix}{t['trip_id']}"
@@ -615,14 +705,19 @@ def read_gtfs(path: Path, *, prefix: str = "") -> Data:
                         if cur_start not in seen_starts:
                             seen_starts.add(cur_start)
                             tid = f"{base_tid}@{cur_start}"
+                            t_start = cur_start + rel_dep[0]
+                            t_end = cur_start + rel_arr[-1]
+                            if t_end <= t_start:
+                                cur_start += headway
+                                continue
                             trips.append(
                                 dict(
                                     trip_id=tid,
                                     route_id=rid,
                                     pattern_id=signatures[sig],
                                     service_mask=mask,
-                                    start_sec=cur_start + rel_dep[0],
-                                    end_sec=cur_start + rel_arr[-1],
+                                    start_sec=t_start,
+                                    end_sec=t_end,
                                     train_number=t.get("trip_short_name") or None,
                                     headsign=t.get("trip_headsign") or ss[-1]["name"],
                                     car_count=car_cnt,
@@ -633,8 +728,8 @@ def read_gtfs(path: Path, *, prefix: str = "") -> Data:
                                 dict(
                                     trip_id=tid,
                                     stop_seq=i,
-                                    arrival_sec=cur_start + rel_arr[i],
-                                    departure_sec=cur_start + rel_dep[i],
+                                    arrival_sec=max(0, cur_start + rel_arr[i]),
+                                    departure_sec=max(0, cur_start + rel_arr[i], cur_start + rel_dep[i]),
                                 )
                                 for i in range(len(st))
                             )
@@ -663,6 +758,11 @@ def read_gtfs(path: Path, *, prefix: str = "") -> Data:
                     )
                     for i in range(len(st))
                 )
+
+    if tier != "all":
+        used_stop_ids = {s["stop_id"] for p in patterns for s in p["stops"]}
+        stops = [s for s in stops if s["stop_id"] in used_stop_ids]
+
     return dict(
         routes=routes,
         stops=stops,
@@ -701,17 +801,30 @@ def write_snapshots(data: Data, out: Path) -> str:
 
 
 def locate_with_postgis(data: Data, url: str) -> None:
-    """Reproject stops using PostGIS when importing into a database."""
+    """Reproject stops using PostGIS when monotonic; otherwise keep DP monotonic projections."""
     import psycopg
 
     stops = {s["stop_id"]: s for s in data["stops"]}
     with psycopg.connect(url) as conn:
         for p in data["patterns"]:
-            for s in p["stops"]:
-                stop = stops[s["stop_id"]]
-                s["stop_dist_m"] = locate_stop(
-                    p["coords"], p["cum_dist_m"], (stop["lon"], stop["lat"]), conn
+            candidates = [
+                round(
+                    locate_stop(
+                        p["coords"],
+                        p["cum_dist_m"],
+                        (stops[s["stop_id"]]["lon"], stops[s["stop_id"]]["lat"]),
+                        conn,
+                    ),
+                    2,
                 )
+                for s in p["stops"]
+            ]
+            is_monotonic = all(
+                candidates[i] <= candidates[i + 1] + 1e-6 for i in range(len(candidates) - 1)
+            )
+            if is_monotonic:
+                for s, dist_m in zip(p["stops"], candidates):
+                    s["stop_dist_m"] = dist_m
 
 
 def main() -> None:

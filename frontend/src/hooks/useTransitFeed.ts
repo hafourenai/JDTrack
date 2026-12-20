@@ -151,10 +151,11 @@ export function useTransitFeed() {
     };
 
     const loadStatic = async () => {
-      const [patRes, coreRes, restRes] = await Promise.allSettled([
+      // Skip rest-{ver}.json on browser load: it contains backend-only trips/stop_times (tens of MB),
+      // while CCTV cameras and traffic corridors are served by /api/cctv/cameras and /api/traffic/corridors.
+      const [patRes, coreRes] = await Promise.allSettled([
         fetchJson<RawPatternsPayload>(`patterns-${ver}.json`),
         fetchJson<RawCorePayload>(`core-${ver}.json`),
-        fetchJson<RawRestPayload>(`rest-${ver}.json`),
       ]);
       if (cancelled) return;
 
@@ -178,11 +179,6 @@ export function useTransitFeed() {
         const { routes: nextRoutes, stops: nextStops } = adaptCore(coreRes.value, adaptedPatterns);
         setRoutes(nextRoutes);
         setStops(nextStops);
-      }
-
-      if (restRes.status === 'fulfilled' && !cctvApiLoadedRef.current) {
-        const { cameras: nextCameras } = adaptRest(restRes.value);
-        if (nextCameras.length > 0) setCameras(nextCameras);
       }
     };
 

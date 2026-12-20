@@ -99,8 +99,18 @@ export function resolveModeLabel(
   ) {
     return 'KRL';
   }
+  const upperRouteId = (routeId ?? '').trim().toUpperCase();
+  if (upperRouteId.startsWith('TJ:JAK')) {
+    return 'Feeder';
+  }
   const op = (operatorCode ?? routeId ?? '').trim().toUpperCase();
-  if (op.startsWith('TJ') || token.includes('TRANSJAKARTA') || token.includes('BRT')) {
+  if (
+    op.startsWith('TJ') ||
+    op === 'TIJE' ||
+    upperRouteId.startsWith('TJ:') ||
+    token.includes('TRANSJAKARTA') ||
+    token.includes('BRT')
+  ) {
     return 'TransJakarta';
   }
 

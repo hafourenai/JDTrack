@@ -149,7 +149,7 @@ def motion_details(trip: ActiveTrip) -> MotionState:
 
     u = max(0.0, min(1.0, (eff_sec - trip.departures[i]) / span))
     pos_frac, speed_mult = trapezoid_profile(u, span)
-    seg_dist = dists[i + 1] - dists[i]
+    seg_dist = max(0.0, dists[i + 1] - dists[i])
     return MotionState(
         dist_m=dists[i] + pos_frac * seg_dist,
         speed_mps=(seg_dist / span) * speed_mult,

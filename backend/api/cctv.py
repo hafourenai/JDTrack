@@ -26,9 +26,15 @@ MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_MANIFEST_BYTES = 512 * 1024       # 512 KB
 MAX_SEGMENT_BYTES = 4 * 1024 * 1024   # 4 MB
 SNAPSHOT_TIMEOUT_SEC = 5.0
-HLS_TIMEOUT_SEC = 6.0
+MANIFEST_TIMEOUT_SEC = 5.0
+SEGMENT_TIMEOUT_SEC = 8.0
+MANIFEST_CACHE_TTL_SEC = 2
 VALID_STATUSES = {"online", "degraded", "offline"}
 ALLOWED_SEGMENT_EXTS = {".ts", ".m4s", ".mp4", ".aac", ".m3u8", ".vtt", ".key"}
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 URI_ATTR_RE = re.compile(r'URI="([^"]+)"')
 
@@ -115,39 +121,50 @@ def _base_dir_url(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}{dir_path}"
 
 
-def _normalize_relative_segment_path(raw_path: str) -> str:
+def _normalize_relative_path_and_query(raw_path: str) -> tuple[str, str]:
     if not raw_path or "://" in raw_path or "\\" in raw_path or "\x00" in raw_path:
         raise ValueError("Invalid segment path")
-    stripped = raw_path.split("?", 1)[0].split("#", 1)[0]
-    if stripped.startswith("/"):
+    no_frag = raw_path.split("#", 1)[0]
+    path_part, _, query_part = no_frag.partition("?")
+    if path_part.startswith("/"):
         raise ValueError("Absolute segment path is not allowed")
-    norm = posixpath.normpath(stripped)
+    norm = posixpath.normpath(path_part)
     if norm in ("", ".") or norm.startswith("/") or norm.startswith("..") or "/../" in f"/{norm}/":
         raise ValueError("Path traversal is not allowed")
     ext = posixpath.splitext(norm)[1].lower()
     if ext not in ALLOWED_SEGMENT_EXTS:
         raise ValueError(f"Disallowed segment extension: {ext!r}")
-    return norm
+    return norm, query_part
 
 
-def _to_proxy_segment_url(camera_id: str, target_ref: str, base_dir: str) -> str:
+def _to_proxy_hls_url(
+    camera_id: str, target_ref: str, manifest_base_dir: str, root_base_dir: str
+) -> str:
     if "://" in target_ref:
         resolved = target_ref
     else:
-        resolved = urljoin(base_dir, target_ref)
-    if not resolved.startswith(base_dir):
+        resolved = urljoin(manifest_base_dir, target_ref)
+    if not resolved.startswith(root_base_dir):
         raise UpstreamFetchError("HLS manifest references URI outside camera base prefix")
-    rel = resolved[len(base_dir):].split("?", 1)[0].split("#", 1)[0]
+    rel = resolved[len(root_base_dir):]
     try:
-        norm = _normalize_relative_segment_path(rel)
+        norm, query_part = _normalize_relative_path_and_query(rel)
     except ValueError as exc:
         raise UpstreamFetchError(str(exc)) from exc
-    return f"/api/cctv/cameras/{camera_id}/hls/segment?path={quote(norm, safe='')}"
+    full_rel = f"{norm}?{query_part}" if query_part else norm
+    endpoint = "playlist" if norm.lower().endswith(".m3u8") else "segment"
+    return f"/api/cctv/cameras/{camera_id}/hls/{endpoint}?path={quote(full_rel, safe='')}"
 
 
-def rewrite_hls_manifest(manifest_text: str, upstream_manifest_url: str, camera_id: str) -> str:
-    """Rewrite relative (and same-prefix) HLS URIs to go through our confined segment proxy."""
-    base_dir = _base_dir_url(upstream_manifest_url)
+def rewrite_hls_manifest(
+    manifest_text: str,
+    upstream_manifest_url: str,
+    camera_id: str,
+    root_stream_url: str | None = None,
+) -> str:
+    """Rewrite relative (and same-prefix) HLS URIs to go through our confined playlist/segment proxy."""
+    manifest_base_dir = _base_dir_url(upstream_manifest_url)
+    root_base_dir = _base_dir_url(root_stream_url or upstream_manifest_url)
     out_lines: list[str] = []
     for raw_line in manifest_text.splitlines():
         line = raw_line.strip()
@@ -156,12 +173,16 @@ def rewrite_hls_manifest(manifest_text: str, upstream_manifest_url: str, camera_
             continue
         if line.startswith("#"):
             def replace_uri(match: re.Match[str]) -> str:
-                proxied = _to_proxy_segment_url(camera_id, match.group(1), base_dir)
+                proxied = _to_proxy_hls_url(
+                    camera_id, match.group(1), manifest_base_dir, root_base_dir
+                )
                 return f'URI="{proxied}"'
 
             out_lines.append(URI_ATTR_RE.sub(replace_uri, raw_line))
         else:
-            out_lines.append(_to_proxy_segment_url(camera_id, line, base_dir))
+            out_lines.append(
+                _to_proxy_hls_url(camera_id, line, manifest_base_dir, root_base_dir)
+            )
     return "\n".join(out_lines) + "\n"
 
 
@@ -198,7 +219,7 @@ def _resolve_camera_urls(cam: CctvCameraSpec, *, mock_mode: bool) -> tuple[str, 
 
 
 def _upstream_headers(cam: CctvCameraSpec) -> dict[str, str]:
-    headers = {"User-Agent": "JDTrack-CCTV/1.0"}
+    headers = {"User-Agent": BROWSER_USER_AGENT}
     if cam.referer_header:
         headers["Referer"] = cam.referer_header
     return headers
@@ -354,6 +375,69 @@ def create_cctv_router(
                 headers={"Cache-Control": f"public, max-age={cam.poll_ttl_sec}", "X-Cache": "MISS"},
             )
 
+    async def _serve_hls_manifest(
+        cam: CctvCameraSpec, target_url: str, cache_key_suffix: str
+    ) -> Response:
+        cache_key = f"hls:{cam.camera_id}:{cache_key_suffix}"
+        try:
+            cached = await asyncio.to_thread(store.get_cctv_snapshot, cache_key)
+        except RedisError:
+            cached = None
+        if cached is not None:
+            body, _ = cached
+            return Response(
+                content=body,
+                media_type="application/vnd.apple.mpegurl",
+                headers={"Cache-Control": f"public, max-age={MANIFEST_CACHE_TTL_SEC}", "X-Cache": "HIT"},
+            )
+
+        lock = locks.setdefault(cache_key, asyncio.Lock())
+        async with lock:
+            try:
+                cached = await asyncio.to_thread(store.get_cctv_snapshot, cache_key)
+            except RedisError:
+                cached = None
+            if cached is not None:
+                body, _ = cached
+                return Response(
+                    content=body,
+                    media_type="application/vnd.apple.mpegurl",
+                    headers={"Cache-Control": f"public, max-age={MANIFEST_CACHE_TTL_SEC}", "X-Cache": "HIT"},
+                )
+
+            try:
+                validate_upstream_url(target_url, resolve_dns=enforce_dns)
+                body, _ = await active_fetcher(
+                    target_url, _upstream_headers(cam), MAX_MANIFEST_BYTES, MANIFEST_TIMEOUT_SEC
+                )
+                rewritten = rewrite_hls_manifest(
+                    body.decode("utf-8"),
+                    target_url,
+                    cam.camera_id,
+                    root_stream_url=cam.upstream_stream_url,
+                ).encode("utf-8")
+            except SsrfBlockedError as exc:
+                raise HTTPException(403, str(exc)) from exc
+            except (UpstreamFetchError, UnicodeDecodeError) as exc:
+                raise HTTPException(502, str(exc)) from exc
+
+            try:
+                await asyncio.to_thread(
+                    store.set_cctv_snapshot,
+                    cache_key,
+                    rewritten,
+                    "application/vnd.apple.mpegurl",
+                    MANIFEST_CACHE_TTL_SEC,
+                )
+            except RedisError:
+                pass
+
+            return Response(
+                content=rewritten,
+                media_type="application/vnd.apple.mpegurl",
+                headers={"Cache-Control": f"public, max-age={MANIFEST_CACHE_TTL_SEC}", "X-Cache": "MISS"},
+            )
+
     @router.get("/cameras/{camera_id}/hls/index.m3u8")
     async def camera_hls_manifest(camera_id: str) -> Response:
         cam = require_camera(camera_id)
@@ -379,22 +463,31 @@ def create_cctv_router(
         upstream = cam.upstream_stream_url
         if not upstream:
             raise HTTPException(404, "No HLS stream URL configured for camera")
-        try:
-            validate_upstream_url(upstream, resolve_dns=enforce_dns)
-            body, _ = await active_fetcher(
-                upstream, _upstream_headers(cam), MAX_MANIFEST_BYTES, HLS_TIMEOUT_SEC
-            )
-            rewritten = rewrite_hls_manifest(body.decode("utf-8"), upstream, camera_id)
-        except SsrfBlockedError as exc:
-            raise HTTPException(403, str(exc)) from exc
-        except (UpstreamFetchError, UnicodeDecodeError) as exc:
-            raise HTTPException(502, str(exc)) from exc
+        return await _serve_hls_manifest(cam, upstream, "index")
 
-        return Response(
-            content=rewritten,
-            media_type="application/vnd.apple.mpegurl",
-            headers={"Cache-Control": "no-store"},
-        )
+    @router.get("/cameras/{camera_id}/hls/playlist")
+    async def camera_hls_playlist(camera_id: str, path: str = Query(...)) -> Response:
+        cam = require_camera(camera_id)
+        if cam.delivery_mode != "proxy_hls":
+            raise HTTPException(403, "HLS proxy is not enabled for this camera")
+        try:
+            norm_path, query_part = _normalize_relative_path_and_query(path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if not norm_path.lower().endswith(".m3u8"):
+            raise HTTPException(400, "Playlist path must end with .m3u8")
+        if mock_mode and fetcher is None:
+            raise HTTPException(503, "HLS playlist playback unavailable in mock mode")
+        upstream = cam.upstream_stream_url
+        if not upstream:
+            raise HTTPException(404, "No HLS stream URL configured for camera")
+
+        base_dir = _base_dir_url(upstream)
+        rel_with_q = f"{norm_path}?{query_part}" if query_part else norm_path
+        target_url = urljoin(base_dir, rel_with_q)
+        if not target_url.startswith(base_dir):
+            raise HTTPException(403, "Playlist path escapes camera origin/prefix")
+        return await _serve_hls_manifest(cam, target_url, rel_with_q)
 
     @router.get("/cameras/{camera_id}/hls/segment")
     async def camera_hls_segment(camera_id: str, path: str = Query(...)) -> Response:
@@ -403,7 +496,7 @@ def create_cctv_router(
             raise HTTPException(403, "HLS proxy is not enabled for this camera")
 
         try:
-            norm_path = _normalize_relative_segment_path(path)
+            norm_path, query_part = _normalize_relative_path_and_query(path)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 
@@ -415,30 +508,23 @@ def create_cctv_router(
             raise HTTPException(404, "No HLS stream URL configured for camera")
 
         base_dir = _base_dir_url(upstream)
-        target_url = urljoin(base_dir, norm_path)
+        rel_with_q = f"{norm_path}?{query_part}" if query_part else norm_path
+        target_url = urljoin(base_dir, rel_with_q)
         if not target_url.startswith(base_dir):
             raise HTTPException(403, "Segment path escapes camera origin/prefix")
+
+        if norm_path.lower().endswith(".m3u8"):
+            return await _serve_hls_manifest(cam, target_url, rel_with_q)
 
         try:
             validate_upstream_url(target_url, resolve_dns=enforce_dns)
             body, content_type = await active_fetcher(
-                target_url, _upstream_headers(cam), MAX_SEGMENT_BYTES, HLS_TIMEOUT_SEC
+                target_url, _upstream_headers(cam), MAX_SEGMENT_BYTES, SEGMENT_TIMEOUT_SEC
             )
         except SsrfBlockedError as exc:
             raise HTTPException(403, str(exc)) from exc
         except UpstreamFetchError as exc:
             raise HTTPException(502, str(exc)) from exc
-
-        if norm_path.lower().endswith(".m3u8"):
-            try:
-                rewritten = rewrite_hls_manifest(body.decode("utf-8"), target_url, camera_id)
-            except (UpstreamFetchError, UnicodeDecodeError) as exc:
-                raise HTTPException(502, str(exc)) from exc
-            return Response(
-                content=rewritten,
-                media_type="application/vnd.apple.mpegurl",
-                headers={"Cache-Control": "no-store"},
-            )
 
         return Response(
             content=body,

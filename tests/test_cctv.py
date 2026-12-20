@@ -352,3 +352,136 @@ def test_jabodetabek_seed_validates() -> None:
     assert len(registry.cameras) >= 8
     modes = {c.delivery_mode for c in registry.cameras.values()}
     assert {"direct", "proxy_snapshot", "proxy_hls"}.issubset(modes)
+
+
+def test_hls_nested_master_playlist_ext_x_map_and_caching() -> None:
+    master = (
+        "#EXTM3U\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=800000\n"
+        "720p/media.m3u8?token=abc\n"
+    )
+    variant = (
+        "#EXTM3U\n"
+        '#EXT-X-MAP:URI="init.mp4"\n'
+        "#EXTINF:4.0,\n"
+        "seg001.m4s?tk=1\n"
+    )
+    calls: list[str] = []
+
+    async def fake_fetcher(url: str, headers: dict, max_bytes: int, timeout: float) -> tuple[bytes, str]:
+        calls.append(url)
+        assert "Mozilla/5.0" in headers["User-Agent"]
+        if url.endswith("index.m3u8"):
+            return master.encode("utf-8"), "application/vnd.apple.mpegurl"
+        if "720p/media.m3u8?token=abc" in url:
+            return variant.encode("utf-8"), "application/vnd.apple.mpegurl"
+        return b"M4SBYTES", "video/iso.segment"
+
+    app = create_app(
+        MemoryStore(),
+        Settings(cctv_mock_mode=False),
+        cctv_registry=_sample_registry(),
+        cctv_fetcher=fake_fetcher,
+    )
+    with TestClient(app) as client:
+        r_master = client.get("/api/cctv/cameras/cam-proxy-hls/hls/index.m3u8")
+        assert r_master.status_code == 200
+        assert "/api/cctv/cameras/cam-proxy-hls/hls/playlist?path=720p%2Fmedia.m3u8%3Ftoken%3Dabc" in r_master.text
+
+        # Second master request hits manifest cache
+        r_master2 = client.get("/api/cctv/cameras/cam-proxy-hls/hls/index.m3u8")
+        assert r_master2.headers["x-cache"] == "HIT"
+
+        r_var = client.get(
+            "/api/cctv/cameras/cam-proxy-hls/hls/playlist",
+            params={"path": "720p/media.m3u8?token=abc"},
+        )
+        assert r_var.status_code == 200
+        assert 'URI="/api/cctv/cameras/cam-proxy-hls/hls/segment?path=720p%2Finit.mp4"' in r_var.text
+        assert "/api/cctv/cameras/cam-proxy-hls/hls/segment?path=720p%2Fseg001.m4s%3Ftk%3D1" in r_var.text
+
+        r_seg = client.get(
+            "/api/cctv/cameras/cam-proxy-hls/hls/segment",
+            params={"path": "720p/seg001.m4s?tk=1"},
+        )
+        assert r_seg.status_code == 200 and r_seg.content == b"M4SBYTES"
+        assert calls == [
+            "https://hls.cctv.example/live/cawang/index.m3u8",
+            "https://hls.cctv.example/live/cawang/720p/media.m3u8?token=abc",
+            "https://hls.cctv.example/live/cawang/720p/seg001.m4s?tk=1",
+        ]
+
+
+def test_hls_rejects_cross_host_segment() -> None:
+    bad_manifest = "#EXTM3U\n#EXTINF:4.0,\nhttps://evil.other.example/seg.ts\n"
+
+    async def fake_fetcher(url: str, headers: dict, max_bytes: int, timeout: float) -> tuple[bytes, str]:
+        return bad_manifest.encode("utf-8"), "application/vnd.apple.mpegurl"
+
+    app = create_app(
+        MemoryStore(),
+        Settings(cctv_mock_mode=False),
+        cctv_registry=_sample_registry(),
+        cctv_fetcher=fake_fetcher,
+    )
+    with TestClient(app) as client:
+        assert client.get("/api/cctv/cameras/cam-proxy-hls/hls/index.m3u8").status_code == 502
+        assert client.get("/api/cctv/cameras/cam-proxy-hls/hls/segment?path=https://evil.other.example/seg.ts").status_code == 400
+
+
+def test_probe_cctv_registry_classification_offline() -> None:
+    import httpx
+    from scripts.probe_cctv_registry import probe_candidate
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url) == "https://open.example/live.m3u8":
+            return httpx.Response(
+                200,
+                content=b"#EXTM3U\n#EXT-X-VERSION:3\n",
+                headers={"Content-Type": "application/vnd.apple.mpegurl", "Access-Control-Allow-Origin": "*"},
+            )
+        if str(req.url) == "http://atcs.example/cam.m3u8":
+            return httpx.Response(
+                200,
+                content=b"#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n",
+                headers={"Content-Type": "application/x-mpegurl"},
+            )
+        if str(req.url) == "https://closed.example/snap.jpg":
+            return httpx.Response(200, content=b"\xff\xd8\xff\xe0JPEG", headers={"Content-Type": "image/jpeg"})
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    c_direct, s_direct = probe_candidate(
+        {"camera_id": "c1", "provider_id": "p", "lon": 106.8, "lat": -6.2, "url": "https://open.example/live.m3u8"},
+        client=client,
+        resolve_dns=False,
+    )
+    assert c_direct["enabled"] is True
+    assert c_direct["stream_type"] == "hls"
+    assert c_direct["delivery_mode"] == "direct"
+    assert s_direct["status"] == "online"
+
+    c_proxy_hls, _ = probe_candidate(
+        {"camera_id": "c2", "provider_id": "p", "lon": 106.8, "lat": -6.2, "url": "http://atcs.example/cam.m3u8"},
+        client=client,
+        resolve_dns=False,
+    )
+    assert c_proxy_hls["enabled"] is True
+    assert c_proxy_hls["delivery_mode"] == "proxy_hls"
+
+    c_proxy_snap, _ = probe_candidate(
+        {"camera_id": "c3", "provider_id": "p", "lon": 106.8, "lat": -6.2, "url": "https://closed.example/snap.jpg"},
+        client=client,
+        resolve_dns=False,
+    )
+    assert c_proxy_snap["enabled"] is True
+    assert c_proxy_snap["stream_type"] == "snapshot"
+    assert c_proxy_snap["delivery_mode"] == "proxy_snapshot"
+
+    c_ssrf, s_ssrf = probe_candidate(
+        {"camera_id": "c4", "provider_id": "p", "lon": 106.8, "lat": -6.2, "url": "http://127.0.0.1/internal.m3u8"},
+        client=client,
+        resolve_dns=False,
+    )
+    assert c_ssrf["enabled"] is False
+    assert s_ssrf["status"].startswith("blocked:")

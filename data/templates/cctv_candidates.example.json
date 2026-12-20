@@ -1,0 +1,48 @@
+{
+  "providers": [
+    {
+      "provider_id": "dishub_dki",
+      "name": "Dishub DKI Jakarta",
+      "source_type": "atcs_dishub",
+      "cors_policy": "restricted",
+      "referer_required": false,
+      "tos_note": "Ganti dengan portal resmi Dishub DKI / Jakarta Smart City."
+    },
+    {
+      "provider_id": "atcs_depok",
+      "name": "ATCS Dishub Depok",
+      "source_type": "atcs_dishub",
+      "cors_policy": "restricted",
+      "referer_required": true,
+      "tos_note": "Ganti dengan portal resmi ATCS Kota Depok."
+    }
+  ],
+  "cameras": [
+    {
+      "camera_id": "cam-dki-bundaran-hi",
+      "provider_id": "dishub_dki",
+      "name": "Bundaran HI",
+      "corridor": "Sudirman-Thamrin",
+      "zone": "Jakarta Pusat",
+      "lon": 106.823,
+      "lat": -6.195,
+      "bearing": 180.0,
+      "url": "https://example.invalid/hls/bundaran-hi/index.m3u8",
+      "referer_header": null,
+      "poll_ttl_sec": 8
+    },
+    {
+      "camera_id": "cam-depok-margonda",
+      "provider_id": "atcs_depok",
+      "name": "Simpang Margonda",
+      "corridor": "Margonda Raya",
+      "zone": "Depok",
+      "lon": 106.8322,
+      "lat": -6.3738,
+      "bearing": 0.0,
+      "url": "https://example.invalid/snap/margonda.jpg",
+      "referer_header": "https://example.invalid/",
+      "poll_ttl_sec": 10
+    }
+  ]
+}

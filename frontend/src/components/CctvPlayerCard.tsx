@@ -2,8 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
-import { RefreshCw, Video, X } from 'lucide-react';
+import { ExternalLink, RefreshCw, Video, WifiOff, X } from 'lucide-react';
 import type { CctvCamera } from '@/types/transit';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://127.0.0.1:8000';
+
+function resolveStreamUrl(url?: string | null): string | null {
+  if (!url) return null;
+  return url.startsWith('/') ? `${API_BASE}${url}` : url;
+}
 
 interface CctvPlayerCardProps {
   camera: CctvCamera;
@@ -53,11 +60,29 @@ function formatCheckedAtWib(iso?: string | null): string {
 
 export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [status, setStatus] = useState<'loading' | 'playing' | 'snapshot' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'playing' | 'snapshot' | 'offline' | 'embed' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
+  const [forceRetryOffline, setForceRetryOffline] = useState(false);
 
-  // Initialize HLS or snapshot mode strictly on-demand while card is mounted
+  const normalizedStreamUrl = resolveStreamUrl(camera.stream_url) ?? '';
+  const normalizedSnapshotUrl = resolveStreamUrl(camera.snapshot_url);
+  const isEmbed = camera.delivery_mode === 'embed';
+  const isDirect = camera.delivery_mode === 'direct';
+
   useEffect(() => {
+    setForceRetryOffline(false);
+  }, [camera.camera_id]);
+
+  // Initialize HLS, snapshot, embed, or offline state strictly on-demand while card is mounted
+  useEffect(() => {
+    if (isEmbed) {
+      setStatus('embed');
+      return;
+    }
+    if (camera.status === 'offline' && !forceRetryOffline) {
+      setStatus('offline');
+      return;
+    }
     if (camera.stream_type === 'snapshot') {
       setStatus('snapshot');
       return;
@@ -70,26 +95,26 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
     setStatus('loading');
 
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = camera.stream_url;
+      video.src = normalizedStreamUrl;
       video
         .play()
         .then(() => setStatus('playing'))
-        .catch(() => setStatus(camera.snapshot_url ? 'snapshot' : 'error'));
+        .catch(() => setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error'));
     } else if (Hls.isSupported()) {
       hls = new Hls({ lowLatencyMode: true, maxBufferLength: 6 });
-      hls.loadSource(camera.stream_url);
+      hls.loadSource(normalizedStreamUrl);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         video
           .play()
           .then(() => setStatus('playing'))
-          .catch(() => setStatus(camera.snapshot_url ? 'snapshot' : 'error'));
+          .catch(() => setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error'));
       });
       hls.on(Hls.Events.ERROR, (_, data) => {
-        if (data.fatal) setStatus(camera.snapshot_url ? 'snapshot' : 'error');
+        if (data.fatal) setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error');
       });
     } else {
-      setStatus(camera.snapshot_url ? 'snapshot' : 'error');
+      setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error');
     }
 
     // Cleanup wajib: hentikan stream segera saat kartu ditutup atau kamera diganti
@@ -102,7 +127,16 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
       video.removeAttribute('src');
       video.load();
     };
-  }, [camera.camera_id, camera.stream_type, camera.stream_url, camera.snapshot_url, reloadKey]);
+  }, [
+    camera.camera_id,
+    camera.status,
+    camera.stream_type,
+    normalizedStreamUrl,
+    normalizedSnapshotUrl,
+    isEmbed,
+    forceRetryOffline,
+    reloadKey,
+  ]);
 
   // Auto-refresh snapshot every ~8s (respecting poll_ttl_sec) ONLY when card is open and tab is visible
   useEffect(() => {
@@ -128,9 +162,10 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
     };
   }, [status, camera.camera_id, camera.poll_ttl_sec]);
 
-  const snapshotBase = camera.snapshot_url ?? camera.stream_url;
+  const snapshotBase = normalizedSnapshotUrl ?? (normalizedStreamUrl || null);
   const camHealth = CAMERA_STATUS_META[camera.status] ?? CAMERA_STATUS_META.online;
   const checkedLabel = formatCheckedAtWib(camera.checked_at);
+  const deliveryBadge = isEmbed ? 'Embed' : isDirect ? 'Direct' : 'Proxy';
 
   return (
     <article
@@ -172,19 +207,57 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
       </header>
 
       <div className="flex items-center justify-between gap-2">
-        <span
-          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono text-[11px] font-medium ${camHealth.badgeClass}`}
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${camHealth.dotClass}`} />
-          {camHealth.label}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono text-[11px] font-medium ${camHealth.badgeClass}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${camHealth.dotClass}`} />
+            {camHealth.label}
+          </span>
+          <span className="px-2 py-0.5 rounded-full border border-outline bg-surface-container font-mono text-[11px] text-on-surface-variant">
+            {deliveryBadge}
+          </span>
+        </div>
         <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
           {checkedLabel}
         </span>
       </div>
 
       <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-outline">
-        {status === 'snapshot' && snapshotBase ? (
+        {status === 'offline' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-surface-container/90 text-on-surface p-4 text-center">
+            <WifiOff className="w-6 h-6 text-error" />
+            <p className="text-xs font-medium">Kamera sedang offline atau tidak merespons.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setForceRetryOffline(true);
+                setReloadKey((k) => k + 1);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-90"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        ) : status === 'embed' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 bg-surface-container/90 text-on-surface p-4 text-center">
+            <Video className="w-6 h-6 text-secondary" />
+            <p className="text-xs text-on-surface-variant">
+              Stream ini hanya tersedia melalui portal resmi penyedia.
+            </p>
+            {normalizedStreamUrl && (
+              <a
+                href={normalizedStreamUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-white text-xs font-semibold hover:opacity-90"
+              >
+                <span>Buka Portal Resmi</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
+        ) : status === 'snapshot' && snapshotBase ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={appendCacheBuster(snapshotBase, reloadKey)}
@@ -195,28 +268,34 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
           <video ref={videoRef} muted playsInline controls className="w-full h-full object-cover" />
         )}
 
-        <div className="absolute top-2 left-2 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/70 text-white font-mono text-[11px]">
-          <span
-            className={`w-2 h-2 rounded-full ${
-              status === 'playing'
-                ? 'bg-red-500 animate-pulse'
-                : status === 'snapshot'
-                ? 'bg-secondary'
-                : 'bg-warning'
-            }`}
-          />
-          {status === 'playing'
-            ? 'LIVE HLS'
-            : status === 'snapshot'
-            ? 'SNAPSHOT'
-            : status === 'loading'
-            ? 'MEMUAT...'
-            : 'STREAM GAGAL'}
-        </div>
+        {status !== 'offline' && status !== 'embed' && (
+          <div className="absolute top-2 left-2 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/70 text-white font-mono text-[11px]">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                status === 'playing'
+                  ? 'bg-red-500 animate-pulse'
+                  : status === 'snapshot'
+                  ? 'bg-secondary'
+                  : 'bg-warning'
+              }`}
+            />
+            {status === 'playing'
+              ? 'LIVE HLS'
+              : status === 'snapshot'
+              ? 'SNAPSHOT'
+              : status === 'loading'
+              ? 'MEMUAT...'
+              : 'STREAM GAGAL'}
+          </div>
+        )}
       </div>
 
       <p className="text-[11px] text-on-surface-variant">
-        {status === 'snapshot'
+        {status === 'offline'
+          ? 'Stream tidak dimuat otomatis saat kamera offline untuk menghemat kuota.'
+          : status === 'embed'
+          ? 'Tautan eksternal dibuka langsung di tab baru sesuai ketentuan penyedia.'
+          : status === 'snapshot'
           ? `Refresh otomatis tiap ${Math.max(3, camera.poll_ttl_sec ?? 8)} dtk saat kartu terbuka & tab aktif.`
           : 'Stream on-demand aktif hanya saat kartu terbuka dan otomatis terputus saat ditutup.'}
       </p>

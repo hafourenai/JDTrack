@@ -32,6 +32,13 @@ htmlcov/
 .tmp/
 data/static/
 *.log
+*.har
+*_Archive *.json
+depok_cookies.json
+depok_session.json
+depok_state.json
+data/cctv_candidates.json
+data/real/transjakarta/gtfs.zip
 
 # Local external tooling
 .tools/

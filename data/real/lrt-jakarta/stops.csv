@@ -1,0 +1,7 @@
+stop_id,name,lat,lon,default_dwell_s
+PGD,Pegangsaan Dua,-6.1553321,106.9154245,30
+BVU,Boulevard Utara,-6.1592804,106.9061340,30
+BVS,Boulevard Selatan,-6.1690222,106.8999998,30
+PLM,Pulomas,-6.1770771,106.8935721,30
+EQS,Equestrian,-6.1837401,106.8913085,30
+VLD,Velodrome,-6.1923177,106.8911730,30

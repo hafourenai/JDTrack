@@ -1,0 +1,10 @@
+stop_id,name,lat,lon,default_dwell_s
+DPK,Depok,-6.4049,106.8172,25
+DPB,Depok Baru,-6.3911,106.8217,25
+POC,Pondok Cina,-6.3690,106.8322,25
+UI,Universitas Indonesia,-6.3606,106.8318,25
+MRI,Manggarai,-6.2099,106.8502,40
+CKI,Cikini,-6.1984,106.8413,25
+GDD,Gondangdia,-6.1860,106.8326,25
+JUA,Juanda,-6.1667,106.8305,25
+JAKK,Jakarta Kota,-6.1376,106.8146,30

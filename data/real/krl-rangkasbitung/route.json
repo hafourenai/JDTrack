@@ -1,0 +1,16 @@
+{
+  "preset": "krl-rangkasbitung",
+  "namespace": "KRL",
+  "route_id": "RANGKAS",
+  "short_name": "R",
+  "long_name": "KRL Commuter Line Rangkasbitung (Rangkasbitung – Serpong – Tanah Abang)",
+  "operator_code": "KCI",
+  "mode_category": "rail",
+  "color_hex": "#16A34A",
+  "car_count": 10,
+  "car_length_m": 20.0,
+  "dir0_headsign": "Tanah Abang",
+  "dir1_headsign": "Rangkasbitung",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

@@ -1,0 +1,16 @@
+{
+  "preset": "krl-bogor",
+  "namespace": "KRL",
+  "route_id": "BOGOR",
+  "short_name": "B",
+  "long_name": "KRL Commuter Line Bogor (Bogor – Jakarta Kota)",
+  "operator_code": "KCI",
+  "mode_category": "rail",
+  "color_hex": "#E30A16",
+  "car_count": 10,
+  "car_length_m": 20.0,
+  "dir0_headsign": "Jakarta Kota",
+  "dir1_headsign": "Bogor",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

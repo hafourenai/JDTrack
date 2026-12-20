@@ -1,6 +1,6 @@
 """Small, dependency free geometry helpers. Coordinates are (longitude, latitude)."""
 from bisect import bisect_right
-from math import atan2, cos, degrees, radians, sin, sqrt
+from math import atan2, cos, degrees, pi, radians, sin, sqrt
 from typing import Sequence
 
 Coord = tuple[float, float]
@@ -46,10 +46,14 @@ def interpolate_on_pattern(coords: Sequence[Coord], cum: Sequence[float],
     return a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), bearing_deg(a, b)
 
 
-def project_distance_m(coords: Sequence[Coord], cum: Sequence[float], point: Coord) -> float:
-    """Project onto segments in a local plane; suitable for city scale patterns."""
+def project_point_with_offset(
+    coords: Sequence[Coord], cum: Sequence[float], point: Coord
+) -> tuple[float, float, float, float]:
+    """Project point onto polyline, returning (dist_along_m, offset_m, snapped_lon, snapped_lat)."""
     scale = cos(radians(point[1]))
-    best_sq, best_dist = float("inf"), 0.0
+    best_sq = float("inf")
+    best_dist = 0.0
+    best_lon, best_lat = coords[0]
     for i, (a, b) in enumerate(zip(coords, coords[1:])):
         ax, ay = (a[0] - point[0]) * scale, a[1] - point[1]
         dx, dy = (b[0] - a[0]) * scale, b[1] - a[1]
@@ -57,8 +61,17 @@ def project_distance_m(coords: Sequence[Coord], cum: Sequence[float], point: Coo
         t = max(0.0, min(1.0, -(ax * dx + ay * dy) / denom)) if denom else 0.0
         sq = (ax + t * dx) ** 2 + (ay + t * dy) ** 2
         if sq < best_sq:
-            best_sq, best_dist = sq, cum[i] + t * (cum[i + 1] - cum[i])
-    return best_dist
+            best_sq = sq
+            best_dist = cum[i] + t * (cum[i + 1] - cum[i])
+            best_lon = a[0] + t * (b[0] - a[0])
+            best_lat = a[1] + t * (b[1] - a[1])
+    offset_m = haversine_m(point, (best_lon, best_lat))
+    return best_dist, offset_m, best_lon, best_lat
+
+
+def project_distance_m(coords: Sequence[Coord], cum: Sequence[float], point: Coord) -> float:
+    """Project onto segments in a local plane; suitable for city scale patterns."""
+    return project_point_with_offset(coords, cum, point)[0]
 
 
 def locate_stop(coords: Sequence[Coord], cum: Sequence[float], point: Coord,
@@ -72,3 +85,49 @@ def locate_stop(coords: Sequence[Coord], cum: Sequence[float], point: Coord,
                     "ST_SetSRID(ST_MakePoint(%s,%s),4326))", (wkt, *point))
         fraction = float(cur.fetchone()[0])
     return fraction * cum[-1]
+
+
+def offset_polyline_m(coords: Sequence[Coord], offset_m: float) -> list[Coord]:
+    """Offset a (lon, lat) polyline laterally by offset_m metres (+ = left of travel)."""
+    if len(coords) < 2 or offset_m == 0.0:
+        return list(coords)
+
+    m_per_deg_lat = (pi / 180.0) * EARTH_M
+    seg_normals: list[tuple[float, float]] = []
+    for a, b in zip(coords, coords[1:]):
+        mid_lat = 0.5 * (a[1] + b[1])
+        m_per_deg_lon = m_per_deg_lat * max(0.01, cos(radians(mid_lat)))
+        dx = (b[0] - a[0]) * m_per_deg_lon
+        dy = (b[1] - a[1]) * m_per_deg_lat
+        length = sqrt(dx * dx + dy * dy)
+        if length == 0.0:
+            seg_normals.append((0.0, 0.0))
+        else:
+            # Left-hand perpendicular unit vector (-ty, tx)
+            seg_normals.append((-dy / length, dx / length))
+
+    result: list[Coord] = []
+    max_miter = 1.5 * abs(offset_m)
+    for i, (lon, lat) in enumerate(coords):
+        if i == 0:
+            nx, ny = seg_normals[0]
+            shift_x, shift_y = nx * offset_m, ny * offset_m
+        elif i == len(coords) - 1:
+            nx, ny = seg_normals[-1]
+            shift_x, shift_y = nx * offset_m, ny * offset_m
+        else:
+            n1x, n1y = seg_normals[i - 1]
+            n2x, n2y = seg_normals[i]
+            bx, by = n1x + n2x, n1y + n2y
+            blen = sqrt(bx * bx + by * by)
+            if blen < 1e-6:
+                shift_x, shift_y = n2x * offset_m, n2y * offset_m
+            else:
+                ux, uy = bx / blen, by / blen
+                denom = max(0.5, ux * n2x + uy * n2y)
+                dist = max(-max_miter, min(max_miter, offset_m / denom))
+                shift_x, shift_y = ux * dist, uy * dist
+
+        m_per_deg_lon = m_per_deg_lat * max(0.01, cos(radians(lat)))
+        result.append((lon + shift_x / m_per_deg_lon, lat + shift_y / m_per_deg_lat))
+    return result

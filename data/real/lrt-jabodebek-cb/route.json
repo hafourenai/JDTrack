@@ -1,0 +1,16 @@
+{
+  "preset": "lrt-jabodebek-cb",
+  "namespace": "LRT",
+  "route_id": "CB",
+  "short_name": "CB",
+  "long_name": "LRT Jabodebek Lin Cibubur (Harjamukti – Dukuh Atas)",
+  "operator_code": "LRTJ",
+  "mode_category": "rail",
+  "color_hex": "#059669",
+  "car_count": 6,
+  "car_length_m": 18.0,
+  "dir0_headsign": "Dukuh Atas",
+  "dir1_headsign": "Harjamukti",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

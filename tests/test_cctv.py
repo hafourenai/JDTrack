@@ -1,0 +1,354 @@
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.api.cctv import MAX_SNAPSHOT_BYTES, PayloadTooLargeError, rewrite_hls_manifest
+from backend.api.main import create_app
+from backend.cctv_registry import CctvCameraSpec, CctvProvider, CctvRegistry, build_jabodetabek_seed, parse_registry_payload
+from backend.cctv_security import SsrfBlockedError, validate_upstream_url
+from backend.config import Settings
+from backend.store import MemoryStore
+from backend.workers.cctv_health import FAILURE_THRESHOLD, check_once
+
+
+def _sample_registry() -> CctvRegistry:
+    providers = {
+        "dishub": CctvProvider(
+            provider_id="dishub",
+            name="Dishub DKI",
+            source_type="atcs_dishub",
+            cors_policy="restricted",
+            referer_required=True,
+        ),
+        "open": CctvProvider(
+            provider_id="open",
+            name="Open ATCS",
+            source_type="atcs_dishub",
+            cors_policy="open",
+        ),
+    }
+    cameras = {
+        "cam-direct": CctvCameraSpec(
+            camera_id="cam-direct",
+            provider_id="open",
+            name="Direct Camera",
+            corridor="Sudirman",
+            zone="Jakarta Pusat",
+            lon=106.823,
+            lat=-6.195,
+            delivery_mode="direct",
+            stream_type="hls",
+            upstream_stream_url="https://public.cctv.example/direct/index.m3u8",
+            upstream_snapshot_url="https://public.cctv.example/direct/snap.jpg",
+        ),
+        "cam-proxy-snap": CctvCameraSpec(
+            camera_id="cam-proxy-snap",
+            provider_id="dishub",
+            name="Proxy Snapshot",
+            corridor="Gatot Subroto",
+            zone="Jakarta Selatan",
+            lon=106.814,
+            lat=-6.220,
+            delivery_mode="proxy_snapshot",
+            stream_type="snapshot",
+            upstream_snapshot_url="https://secret.cctv.example/snap/semanggi.jpg",
+            referer_header="https://secret.cctv.example/portal",
+            poll_ttl_sec=8,
+        ),
+        "cam-proxy-hls": CctvCameraSpec(
+            camera_id="cam-proxy-hls",
+            provider_id="dishub",
+            name="Proxy HLS",
+            corridor="Cawang",
+            zone="Jakarta Timur",
+            lon=106.871,
+            lat=-6.249,
+            delivery_mode="proxy_hls",
+            stream_type="hls",
+            upstream_stream_url="https://hls.cctv.example/live/cawang/index.m3u8",
+            upstream_snapshot_url="https://hls.cctv.example/live/cawang/thumb.jpg",
+            referer_header="https://hls.cctv.example/",
+        ),
+        "cam-ssrf": CctvCameraSpec(
+            camera_id="cam-ssrf",
+            provider_id="dishub",
+            name="Blocked Internal",
+            corridor="Internal",
+            zone="Jakarta Barat",
+            lon=106.790,
+            lat=-6.167,
+            delivery_mode="proxy_snapshot",
+            stream_type="snapshot",
+            upstream_snapshot_url="http://169.254.169.254/latest/meta-data/",
+        ),
+        "cam-disabled": CctvCameraSpec(
+            camera_id="cam-disabled",
+            provider_id="open",
+            name="Disabled",
+            corridor="Hidden",
+            zone="Depok",
+            lon=106.830,
+            lat=-6.370,
+            delivery_mode="proxy_snapshot",
+            stream_type="snapshot",
+            upstream_snapshot_url="https://public.cctv.example/disabled.jpg",
+            enabled=False,
+        ),
+    }
+    return CctvRegistry(providers=providers, cameras=cameras)
+
+
+def test_list_cameras_url_resolution_filters_and_etag() -> None:
+    store = MemoryStore()
+    store.set_cctv_health(
+        "cam-proxy-snap",
+        {"status": "degraded", "latency_ms": 2100.0, "consecutive_failures": 1, "checked_at": "2026-12-19T01:00:00+07:00"},
+    )
+    app = create_app(store, Settings(cctv_mock_mode=False), cctv_registry=_sample_registry())
+
+    with TestClient(app) as client:
+        resp = client.get("/api/cctv/cameras")
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "public, max-age=30"
+        etag = resp.headers["etag"]
+        assert client.get("/api/cctv/cameras", headers={"If-None-Match": etag}).status_code == 304
+
+        cams = {c["camera_id"]: c for c in resp.json()["cameras"]}
+        assert "cam-disabled" not in cams
+
+        assert cams["cam-direct"]["stream_url"] == "https://public.cctv.example/direct/index.m3u8"
+        assert cams["cam-proxy-snap"]["stream_url"] == "/api/cctv/cameras/cam-proxy-snap/snapshot"
+        assert cams["cam-proxy-snap"]["snapshot_url"] == "/api/cctv/cameras/cam-proxy-snap/snapshot"
+        assert cams["cam-proxy-snap"]["status"] == "degraded"
+        assert "secret.cctv.example" not in str(cams["cam-proxy-snap"])
+        assert "referer_header" not in cams["cam-proxy-snap"]
+        assert cams["cam-proxy-hls"]["stream_url"] == "/api/cctv/cameras/cam-proxy-hls/hls/index.m3u8"
+
+        # Filter bbox (Jakarta Pusat & Selatan only)
+        bbox_resp = client.get("/api/cctv/cameras?bbox=106.80,-6.23,106.84,-6.18")
+        assert bbox_resp.status_code == 200
+        bbox_ids = {c["camera_id"] for c in bbox_resp.json()["cameras"]}
+        assert bbox_ids == {"cam-direct", "cam-proxy-snap"}
+
+        # Filter zone & status
+        status_resp = client.get("/api/cctv/cameras?status=degraded")
+        assert [c["camera_id"] for c in status_resp.json()["cameras"]] == ["cam-proxy-snap"]
+        zone_resp = client.get("/api/cctv/cameras?zone=Jakarta%20Timur")
+        assert [c["camera_id"] for c in zone_resp.json()["cameras"]] == ["cam-proxy-hls"]
+
+        # Direct camera cannot use proxy snapshot endpoint
+        assert client.get("/api/cctv/cameras/cam-direct/snapshot").status_code == 403
+        # Disabled camera returns 404
+        assert client.get("/api/cctv/cameras/cam-disabled/snapshot").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "http://127.0.0.1/cam.jpg",
+        "http://localhost/cam.jpg",
+        "http://10.0.0.5/cam.jpg",
+        "http://192.168.1.10/cam.jpg",
+        "http://172.16.0.1/cam.jpg",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[::1]/cam.jpg",
+        "http://[::ffff:127.0.0.1]/cam.jpg",
+        "file:///etc/passwd",
+        "ftp://public.example/cam.jpg",
+        "http://user:pass@public.example/cam.jpg",
+    ],
+)
+def test_ssrf_validator_rejects_private_and_non_http(bad_url: str) -> None:
+    with pytest.raises(SsrfBlockedError):
+        validate_upstream_url(bad_url, resolve_dns=False)
+
+
+def test_ssrf_blocked_on_snapshot_endpoint() -> None:
+    called = False
+
+    async def fake_fetcher(url: str, headers: dict, max_bytes: int, timeout: float) -> tuple[bytes, str]:
+        nonlocal called
+        called = True
+        return b"should-not-happen", "image/jpeg"
+
+    app = create_app(
+        MemoryStore(),
+        Settings(cctv_mock_mode=False),
+        cctv_registry=_sample_registry(),
+        cctv_fetcher=fake_fetcher,
+    )
+    with TestClient(app) as client:
+        resp = client.get("/api/cctv/cameras/cam-ssrf/snapshot")
+        assert resp.status_code == 403
+        assert called is False
+
+
+def test_snapshot_cache_and_request_coalescing() -> None:
+    call_count = 0
+    seen_referers: list[str | None] = []
+
+    async def fake_fetcher(url: str, headers: dict, max_bytes: int, timeout: float) -> tuple[bytes, str]:
+        nonlocal call_count
+        call_count += 1
+        seen_referers.append(headers.get("Referer"))
+        await asyncio.sleep(0.05)
+        return b"\xff\xd8\xff\xe0FAKEJPEG", "image/jpeg"
+
+    app = create_app(
+        MemoryStore(),
+        Settings(cctv_mock_mode=False),
+        cctv_registry=_sample_registry(),
+        cctv_fetcher=fake_fetcher,
+    )
+
+    async def run_concurrent() -> tuple[bytes, bytes, bytes]:
+        import httpx
+
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            r1, r2 = await asyncio.gather(
+                client.get("/api/cctv/cameras/cam-proxy-snap/snapshot"),
+                client.get("/api/cctv/cameras/cam-proxy-snap/snapshot"),
+            )
+            r3 = await client.get("/api/cctv/cameras/cam-proxy-snap/snapshot")
+            assert r1.status_code == 200 and r2.status_code == 200 and r3.status_code == 200
+            assert r3.headers["x-cache"] == "HIT"
+            return r1.content, r2.content, r3.content
+
+    b1, b2, b3 = asyncio.run(run_concurrent())
+    assert call_count == 1
+    assert seen_referers == ["https://secret.cctv.example/portal"]
+    assert b1 == b2 == b3 == b"\xff\xd8\xff\xe0FAKEJPEG"
+
+
+def test_snapshot_mock_mode_and_size_cap() -> None:
+    mock_app = create_app(
+        MemoryStore(),
+        Settings(cctv_mock_mode=True),
+        cctv_registry=_sample_registry(),
+    )
+    with TestClient(mock_app) as client:
+        resp = client.get("/api/cctv/cameras/cam-proxy-snap/snapshot")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("image/svg+xml")
+        assert b"MOCK LIVE" in resp.content
+        assert b"Proxy Snapshot" in resp.content
+
+    async def oversized_fetcher(url: str, headers: dict, max_bytes: int, timeout: float) -> tuple[bytes, str]:
+        assert max_bytes == MAX_SNAPSHOT_BYTES
+        raise PayloadTooLargeError("exceeded 2MB")
+
+    capped_app = create_app(
+        MemoryStore(),
+        Settings(cctv_mock_mode=False),
+        cctv_registry=_sample_registry(),
+        cctv_fetcher=oversized_fetcher,
+    )
+    with TestClient(capped_app) as client:
+        assert client.get("/api/cctv/cameras/cam-proxy-snap/snapshot").status_code == 502
+
+
+def test_hls_manifest_rewrite_and_segment_confinement() -> None:
+    manifest = (
+        "#EXTM3U\n"
+        "#EXT-X-VERSION:3\n"
+        '#EXT-X-KEY:METHOD=AES-128,URI="enc.key"\n'
+        "#EXTINF:4.0,\n"
+        "seg001.ts\n"
+        "#EXTINF:4.0,\n"
+        "sub/seg002.ts\n"
+    )
+    rewritten = rewrite_hls_manifest(
+        manifest,
+        "https://hls.cctv.example/live/cawang/index.m3u8",
+        "cam-proxy-hls",
+    )
+    assert 'URI="/api/cctv/cameras/cam-proxy-hls/hls/segment?path=enc.key"' in rewritten
+    assert "/api/cctv/cameras/cam-proxy-hls/hls/segment?path=seg001.ts" in rewritten
+    assert "/api/cctv/cameras/cam-proxy-hls/hls/segment?path=sub%2Fseg002.ts" in rewritten
+
+    requested_urls: list[str] = []
+
+    async def fake_fetcher(url: str, headers: dict, max_bytes: int, timeout: float) -> tuple[bytes, str]:
+        requested_urls.append(url)
+        if url.endswith("index.m3u8"):
+            return manifest.encode("utf-8"), "application/vnd.apple.mpegurl"
+        return b"TSBYTES", "video/mp2t"
+
+    app = create_app(
+        MemoryStore(),
+        Settings(cctv_mock_mode=False),
+        cctv_registry=_sample_registry(),
+        cctv_fetcher=fake_fetcher,
+    )
+    with TestClient(app) as client:
+        m_resp = client.get("/api/cctv/cameras/cam-proxy-hls/hls/index.m3u8")
+        assert m_resp.status_code == 200
+        assert "/api/cctv/cameras/cam-proxy-hls/hls/segment?path=seg001.ts" in m_resp.text
+
+        s_resp = client.get("/api/cctv/cameras/cam-proxy-hls/hls/segment?path=seg001.ts")
+        assert s_resp.status_code == 200 and s_resp.content == b"TSBYTES"
+
+        # Block traversal and arbitrary external URLs
+        assert client.get("/api/cctv/cameras/cam-proxy-hls/hls/segment?path=../../etc/passwd").status_code == 400
+        assert client.get("/api/cctv/cameras/cam-proxy-hls/hls/segment?path=https://evil.example/a.ts").status_code == 400
+        assert client.get("/api/cctv/cameras/cam-proxy-hls/hls/segment?path=/abs/seg.ts").status_code == 400
+        assert requested_urls == [
+            "https://hls.cctv.example/live/cawang/index.m3u8",
+            "https://hls.cctv.example/live/cawang/seg001.ts",
+        ]
+
+
+def test_health_worker_circuit_breaker() -> None:
+    store = MemoryStore()
+    registry = _sample_registry()
+    cam = registry.cameras["cam-proxy-snap"]
+    base_time = datetime(2026, 12, 19, 8, 0, tzinfo=timezone.utc)
+    probe_calls = 0
+    should_fail = True
+
+    async def fake_probe(c: CctvCameraSpec) -> float:
+        nonlocal probe_calls
+        probe_calls += 1
+        if should_fail:
+            raise TimeoutError("simulated timeout")
+        return 42.0
+
+    # Failures 1 & 2 -> degraded
+    r1 = asyncio.run(check_once(store, [cam], fake_probe, now=base_time, interval_sec=180))
+    assert r1[cam.camera_id]["status"] == "degraded"
+    assert r1[cam.camera_id]["consecutive_failures"] == 1
+
+    r2 = asyncio.run(check_once(store, [cam], fake_probe, now=base_time + timedelta(seconds=180), interval_sec=180))
+    assert r2[cam.camera_id]["status"] == "degraded"
+    assert r2[cam.camera_id]["consecutive_failures"] == 2
+
+    # Failure 3 -> trips circuit breaker to offline (backoff 360s)
+    r3 = asyncio.run(check_once(store, [cam], fake_probe, now=base_time + timedelta(seconds=360), interval_sec=180))
+    assert r3[cam.camera_id]["status"] == "offline"
+    assert r3[cam.camera_id]["consecutive_failures"] == FAILURE_THRESHOLD
+    assert probe_calls == 3
+
+    # Check during backoff window (only +180s later < 360s) -> skipped!
+    r4 = asyncio.run(check_once(store, [cam], fake_probe, now=base_time + timedelta(seconds=540), interval_sec=180))
+    assert r4[cam.camera_id]["status"] == "offline"
+    assert probe_calls == 3
+
+    # Check after backoff expires -> recovers to online
+    should_fail = False
+    r5 = asyncio.run(check_once(store, [cam], fake_probe, now=base_time + timedelta(seconds=800), interval_sec=180))
+    assert r5[cam.camera_id]["status"] == "online"
+    assert r5[cam.camera_id]["consecutive_failures"] == 0
+    assert r5[cam.camera_id]["latency_ms"] == 42.0
+    assert probe_calls == 4
+
+
+def test_jabodetabek_seed_validates() -> None:
+    seed = build_jabodetabek_seed()
+    assert seed["_illustrative_sample"] is True
+    registry = parse_registry_payload(seed)
+    assert len(registry.cameras) >= 8
+    modes = {c.delivery_mode for c in registry.cameras.values()}
+    assert {"direct", "proxy_snapshot", "proxy_hls"}.issubset(modes)

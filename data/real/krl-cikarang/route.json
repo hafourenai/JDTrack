@@ -1,0 +1,16 @@
+{
+  "preset": "krl-cikarang",
+  "namespace": "KRL",
+  "route_id": "CIKARANG",
+  "short_name": "C",
+  "long_name": "KRL Commuter Line Cikarang (Cikarang – Bekasi – Manggarai – Kampung Bandan)",
+  "operator_code": "KCI",
+  "mode_category": "rail",
+  "color_hex": "#2563EB",
+  "car_count": 10,
+  "car_length_m": 20.0,
+  "dir0_headsign": "Kampung Bandan",
+  "dir1_headsign": "Cikarang",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

@@ -1,0 +1,16 @@
+{
+  "preset": "mrt-ns",
+  "namespace": "MRT",
+  "route_id": "NS",
+  "short_name": "M",
+  "long_name": "MRT Jakarta Lebak Bulus Grab – Bundaran HI Bank DKI",
+  "operator_code": "MRTJ",
+  "mode_category": "rail",
+  "color_hex": "#1D4ED8",
+  "car_count": 6,
+  "car_length_m": 20.0,
+  "dir0_headsign": "Bundaran HI",
+  "dir1_headsign": "Lebak Bulus",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

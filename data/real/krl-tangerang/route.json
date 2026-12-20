@@ -1,0 +1,16 @@
+{
+  "preset": "krl-tangerang",
+  "namespace": "KRL",
+  "route_id": "TANGERANG",
+  "short_name": "T",
+  "long_name": "KRL Commuter Line Tangerang (Tangerang – Duri)",
+  "operator_code": "KCI",
+  "mode_category": "rail",
+  "color_hex": "#9333EA",
+  "car_count": 8,
+  "car_length_m": 20.0,
+  "dir0_headsign": "Duri",
+  "dir1_headsign": "Tangerang",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

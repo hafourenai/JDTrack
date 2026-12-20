@@ -31,9 +31,23 @@ def import_data(url: str, data: dict[str, Any]) -> None:
         cur.executemany("""INSERT INTO transit_pattern_stops VALUES (%s,%s,%s,%s,%s)
             ON CONFLICT DO NOTHING""", [(p["pattern_id"], s["stop_seq"], s["stop_id"],
             s["stop_dist_m"], s["dwell_sec"]) for p in data["patterns"] for s in p["stops"]])
-        cur.executemany("""INSERT INTO transit_trips VALUES (%s,%s,%s,%s,%s,%s)
-            ON CONFLICT DO NOTHING""", [(t["trip_id"], t["route_id"], t["pattern_id"],
-            t["service_mask"], t["start_sec"], t["end_sec"]) for t in data["trips"]])
+        cur.executemany("""INSERT INTO transit_trips
+            (trip_id, route_id, pattern_id, service_mask, start_sec, end_sec,
+             train_number, headsign, car_count, car_length_m)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            ON CONFLICT (trip_id) DO UPDATE SET
+                route_id = EXCLUDED.route_id,
+                pattern_id = EXCLUDED.pattern_id,
+                service_mask = EXCLUDED.service_mask,
+                start_sec = EXCLUDED.start_sec,
+                end_sec = EXCLUDED.end_sec,
+                train_number = EXCLUDED.train_number,
+                headsign = EXCLUDED.headsign,
+                car_count = EXCLUDED.car_count,
+                car_length_m = EXCLUDED.car_length_m""",
+            [(t["trip_id"], t["route_id"], t["pattern_id"], t["service_mask"],
+              t["start_sec"], t["end_sec"], t.get("train_number"), t.get("headsign"),
+              int(t.get("car_count", 1)), float(t.get("car_length_m", 20.0))) for t in data["trips"]])
         cur.executemany("""INSERT INTO transit_stop_times VALUES (%s,%s,%s,%s)
             ON CONFLICT DO NOTHING""", [(t["trip_id"], t["stop_seq"], t["arrival_sec"],
             t["departure_sec"]) for t in data["stop_times"]])
@@ -62,7 +76,9 @@ def load_data(url: str, weekday: int | None = None) -> dict[str, Any]:
         trips = query("SELECT * FROM transit_trips" if weekday is None else
                       "SELECT * FROM transit_trips WHERE (service_mask & %s) <> 0",
                       () if weekday is None else (1 << weekday,))
-        return dict(routes=routes, patterns=patterns, trips=trips,
+        return dict(routes=routes,
+                    stops=query("SELECT stop_id, name, ST_X(geom) AS lon, ST_Y(geom) AS lat, default_dwell_s FROM transit_stops"),
+                    patterns=patterns, trips=trips,
                     stop_times=query("SELECT * FROM transit_stop_times ORDER BY trip_id, stop_seq"),
                     corridors=query("SELECT corridor_id, name, zone, freeflow_speed_mps, typical_speed_mps FROM traffic_corridors"),
                     corridor_map=query("SELECT * FROM pattern_corridor_map ORDER BY pattern_id, start_dist_m"))
@@ -70,4 +86,11 @@ def load_data(url: str, weekday: int | None = None) -> dict[str, Any]:
 
 def load_corridors(url: str) -> list[dict]:
     with psycopg.connect(url, row_factory=dict_row) as conn:
-        return list(conn.execute("SELECT corridor_id, name, zone, freeflow_speed_mps, typical_speed_mps FROM traffic_corridors").fetchall())
+        return list(
+            conn.execute(
+                "SELECT corridor_id, name, zone, freeflow_speed_mps, typical_speed_mps, "
+                "ST_Y(sample_origin) AS start_lat, ST_X(sample_origin) AS start_lon, "
+                "ST_Y(sample_dest) AS end_lat, ST_X(sample_dest) AS end_lon "
+                "FROM traffic_corridors"
+            ).fetchall()
+        )

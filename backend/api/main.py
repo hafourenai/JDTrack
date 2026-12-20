@@ -7,13 +7,22 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from backend.api.cctv import UpstreamFetcher, create_cctv_router
+from backend.api.crowd import create_crowd_router
 from backend.api.live import TickHub, feed_summary, serve_live
+from backend.cctv_registry import CctvRegistry, load_active_registry
 from backend.config import Settings
+from backend.corridors import build_jabodetabek_30_corridors
 from backend.store import MemoryStore, RedisError, RedisStore, Store
+
+WIB = ZoneInfo("Asia/Jakarta")
 
 STATIC_NAME = re.compile(r"^(core|rest|patterns)-[a-f0-9]{16}\.json$")
 IMMUTABLE = "public, max-age=31536000, immutable"
@@ -62,7 +71,13 @@ def quality(header: str, encoding: str) -> float:
                              1 if encoding == "identity" else q.get("*", 0)))
 
 
-def create_app(store: Store | None = None, settings: Settings | None = None) -> FastAPI:
+def create_app(
+    store: Store | None = None,
+    settings: Settings | None = None,
+    cctv_registry: CctvRegistry | None = None,
+    cctv_fetcher: UpstreamFetcher | None = None,
+    transit_data: dict[str, Any] | None = None,
+) -> FastAPI:
     settings = settings or Settings()
     store = store or RedisStore(settings.redis_url)
     hub = TickHub(settings.max_connections)
@@ -84,6 +99,15 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
                 await task
 
     app = FastAPI(title="Transit simulation", lifespan=lifespan)
+    origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
     app.state.hub = hub
     app.state.store = store
     app.state.static_version = read_version(settings.static_dir)
@@ -92,10 +116,11 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     def meta() -> dict:
         try:
             feed = feed_summary(store)
+            sim_ts = store.sim_time()
         except RedisError as exc:
             raise HTTPException(503, "State store unavailable") from exc
         return {**feed, "static_version": app.state.static_version,
-                "server_time": datetime.now(timezone.utc).isoformat()}
+                "server_time": sim_ts or datetime.now(timezone.utc).isoformat()}
 
     @app.get("/api/static/{filename}")
     def static_file(filename: str, request: Request) -> Response:
@@ -124,9 +149,64 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             return Response(status_code=304, headers=headers)
         return FileResponse(path, media_type="application/json", headers=headers)
 
+    corridors_base = (
+        transit_data.get("corridors") if transit_data and transit_data.get("corridors") else build_jabodetabek_30_corridors()
+    )
+
+    @app.get("/api/traffic/corridors")
+    def traffic_corridors() -> dict[str, Any]:
+        try:
+            live_map = store.traffic()
+        except RedisError as exc:
+            raise HTTPException(503, "State store unavailable") from exc
+
+        now_wib = datetime.now(WIB)
+        hour = now_wib.hour
+        items: list[dict[str, Any]] = []
+        latest_ts: str | None = None
+        for c in corridors_base:
+            cid = c["corridor_id"]
+            free_flow = float(c.get("freeflow_speed_mps") or 14.0)
+            typical = float(c["typical_speed_mps"][hour])
+            entry = live_map.get(cid) or {}
+            speed = float(entry.get("speed_mps", typical))
+            ratio = float(
+                entry.get(
+                    "congestion_ratio",
+                    round(min(1.0, max(0.0, speed / max(free_flow, 0.01))), 3),
+                )
+            )
+            source = entry.get("source") or ("tomtom" if entry.get("has_live_traffic") else "historical_mock")
+            updated_at = entry.get("updated_at") or now_wib.isoformat()
+            if entry.get("updated_at") and (latest_ts is None or entry["updated_at"] > latest_ts):
+                latest_ts = entry["updated_at"]
+            items.append(
+                {
+                    "corridor_id": cid,
+                    "name": c["name"],
+                    "zone": c["zone"],
+                    "coords": [list(pt) for pt in c.get("coords", [])],
+                    "speed_mps": round(speed, 2),
+                    "free_flow_mps": round(free_flow, 2),
+                    "congestion_ratio": round(ratio, 3),
+                    "source": source,
+                    "updated_at": updated_at,
+                }
+            )
+        return {"updated_at": latest_ts or now_wib.isoformat(), "corridors": items}
+
     @app.websocket("/api/live")
     async def live(ws: WebSocket) -> None:
         await serve_live(ws, store, hub, app.state.static_version)
+
+    registry = cctv_registry if cctv_registry is not None else load_active_registry(settings)
+    app.state.cctv_registry = registry
+    app.include_router(
+        create_cctv_router(store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher)
+    )
+    app.include_router(
+        create_crowd_router(store, settings.static_dir, transit_data=transit_data)
+    )
 
     return app
 

@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Mode Siang (06:00 - 17:59 WIB) */
+  --map-canvas: 237 242 247;
+  --surface: 255 255 255;
+  --on-surface: 15 23 42;
+  --surface-container: 241 245 249;
+  --on-surface-variant: 71 85 105;
+  --outline: 226 232 240;
+  --outline-variant: 203 213 225;
+
+  --primary: 5 150 105;
+  --on-primary: 255 255 255;
+  --primary-container: 209 250 229;
+  --on-primary-container: 6 95 70;
+
+  --crowd: 2 132 199;
+  --secondary: 8 145 178;
+  --secondary-container: 207 250 254;
+  --on-secondary-container: 21 94 117;
+
+  --warning: 217 119 6;
+  --warning-container: 254 243 199;
+  --on-warning-container: 146 64 14;
+
+  --error: 220 38 38;
+}
+
+.dark {
+  /* Mode Malam (18:00 - 05:59 WIB) */
+  --map-canvas: 11 16 27;
+  --surface: 18 24 38;
+  --on-surface: 241 245 249;
+  --surface-container: 26 34 52;
+  --on-surface-variant: 148 163 184;
+  --outline: 30 41 59;
+  --outline-variant: 51 65 85;
+
+  --primary: 16 185 129;
+  --on-primary: 0 33 19;
+  --primary-container: 0 56 36;
+  --on-primary-container: 111 251 190;
+
+  --crowd: 56 189 248;
+  --secondary: 6 182 212;
+  --secondary-container: 0 54 64;
+  --on-secondary-container: 172 237 255;
+
+  --warning: 245 158 11;
+  --warning-container: 71 42 0;
+  --on-warning-container: 255 221 184;
+
+  --error: 255 84 73;
+}
+
+.custom-scroll::-webkit-scrollbar { width: 4px; }
+.custom-scroll::-webkit-scrollbar-track { background: transparent; }
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--outline-variant));
+  border-radius: 9999px;
+}

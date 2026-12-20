@@ -53,3 +53,14 @@ def test_invalid_view() -> None:
             ws.receive_json()
             ws.send_json({"type": "view", "bbox": [100, -7, 110, -6], "zoom": 12})
             assert ws.receive_json()["code"] == "invalid_view"
+
+
+def test_cors_headers() -> None:
+    with TestClient(create_app(MemoryStore())) as client:
+        for origin in ("http://localhost:3000", "http://127.0.0.1:3000"):
+            response = client.get("/api/meta", headers={"Origin": origin})
+            assert response.status_code == 200
+            assert response.headers.get("access-control-allow-origin") == origin
+        disallowed = client.get("/api/meta", headers={"Origin": "https://evil.example"})
+        assert disallowed.status_code == 200
+        assert "access-control-allow-origin" not in disallowed.headers

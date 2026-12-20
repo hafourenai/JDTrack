@@ -1,0 +1,32 @@
+{
+  "trains": [
+    {
+      "train_number": "1192",
+      "origin": "DP",
+      "destination": "JAKK",
+      "car_count": 10,
+      "stops": [
+        { "station_name": "DP", "time_wib": "07:00" },
+        { "station_name": "DPB", "time_wib": "07:03" },
+        { "station_name": "Pondok Cina", "time_wib": "07:06" },
+        { "station_name": "UI", "time_wib": "07:08" },
+        { "station_name": "MRI", "time_wib": "07:30" },
+        { "station_name": "Stasiun Gondangdia", "time_wib": "07:37" },
+        { "station_name": "JAKK", "time_wib": "07:47" }
+      ]
+    },
+    {
+      "train_number": "1507",
+      "origin": "Jakarta Kota",
+      "destination": "Bogor",
+      "car_count": 10,
+      "stops": [
+        { "station_name": "JAKK", "time_wib": "23:45" },
+        { "station_name": "MRI", "time_wib": "23:57" },
+        { "station_name": "Depok Baru", "time_wib": "00:15" },
+        { "station_name": "Depok", "time_wib": "00:19" },
+        { "station_name": "Bogor", "time_wib": "00:42" }
+      ]
+    }
+  ]
+}

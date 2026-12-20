@@ -1,0 +1,143 @@
+export type VehicleSource =
+  | 'live_gps'
+  | 'crowd'
+  | 'schedule_traffic_sim'
+  | 'schedule_sim';
+
+export interface MetaResponse {
+  connected: boolean;
+  active_vehicles: number;
+  counts_by_source: Partial<Record<VehicleSource, number>>;
+  static_version: string;
+  server_time: string; // ISO-8601
+}
+
+export interface VehicleState {
+  vehicle_id: string;
+  route_id: string;
+  pattern_id: string;
+  lat: number;
+  lon: number;
+  bearing: number;
+  speed_mps: number;
+  delay_sec: number; // backend range: -120..2700
+  source: VehicleSource;
+  confidence: number; // backend range: 0..1
+  grid?: string;
+  updated_at: string;
+  // Enriched timetable & articulated rail fields
+  mode_category?: 'rail' | 'brt' | 'mixed' | string;
+  train_number?: string | null;
+  headsign?: string | null;
+  car_count?: number;
+  car_length_m?: number;
+  dist_m?: number;
+  status?: 'STOPPED_AT' | 'IN_TRANSIT';
+  prev_stop_name?: string | null;
+  next_stop_name?: string | null;
+  next_arrival_sec?: number | null;
+  eta_next_stop_sec?: number | null;
+}
+
+export interface RouteItem {
+  route_id: string;
+  short_name: string;
+  long_name: string;
+  mode: 'TransJakarta' | 'KRL' | 'MRT' | 'LRT' | 'Feeder' | string;
+  mode_category?: 'rail' | 'brt' | 'mixed' | string;
+  operator_code?: string;
+  traffic_weight?: number;
+  color: string; // normalized '#RRGGBB'
+}
+
+export interface StopItem {
+  stop_id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  default_dwell_s?: number;
+  routes: string[];
+  next_departures?: Array<{
+    route_id: string;
+    headsign: string;
+    scheduled_time: string;
+    delay_sec?: number;
+  }>;
+}
+
+export interface PatternPoint {
+  lon: number;
+  lat: number;
+  cum_dist_m: number;
+}
+
+export interface PatternStopRef {
+  stop_seq: number;
+  stop_id: string;
+  stop_dist_m: number;
+  dwell_sec: number;
+}
+
+export interface PatternItem {
+  pattern_id: string;
+  route_id: string;
+  direction_id?: number;
+  total_length_m?: number;
+  points: PatternPoint[];
+  stops?: PatternStopRef[];
+}
+
+export interface CctvCamera {
+  camera_id: string;
+  name: string;
+  corridor: string;
+  zone?: string;
+  operator: string;
+  lat: number;
+  lon: number;
+  bearing?: number | null;
+  stream_type: 'hls' | 'snapshot';
+  stream_url: string;
+  snapshot_url?: string | null;
+  status: 'online' | 'degraded' | 'offline';
+  delivery_mode?: 'direct' | 'proxy_snapshot' | 'proxy_hls' | 'embed';
+  poll_ttl_sec?: number;
+  checked_at?: string | null;
+}
+
+export type WsInboundMessage =
+  | { type: 'hello'; protocol_version: number; static_version: string }
+  | {
+      type: 'feed';
+      connected: boolean;
+      active_vehicles: number;
+      counts_by_source: Partial<Record<VehicleSource, number>>;
+    }
+  | {
+      type: 'snap';
+      bbox: [number, number, number, number] | number[];
+      vehicles: VehicleState[];
+      truncated: boolean;
+    }
+  | {
+      type: 'delta';
+      vehicles: VehicleState[];
+      removed: string[];
+      truncated: boolean;
+    }
+  | { type: 'error'; code: string };
+
+export interface TrafficCorridor {
+  corridor_id: string;
+  name: string;
+  zone: string;
+  coords: [number, number][];
+  speed_mps: number;
+  free_flow_mps: number;
+  congestion_ratio: number;
+  source: 'tomtom' | 'historical_mock' | string;
+  updated_at: string;
+}
+
+export type NavTab = 'peta' | 'rute' | 'halte' | 'cctv';
+export type ThemePreference = 'auto' | 'light' | 'dark';

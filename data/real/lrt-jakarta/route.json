@@ -1,0 +1,16 @@
+{
+  "preset": "lrt-jakarta",
+  "namespace": "LRTJ",
+  "route_id": "S",
+  "short_name": "S",
+  "long_name": "LRT Jakarta (Pegangsaan Dua – Velodrome)",
+  "operator_code": "LRTJKT",
+  "mode_category": "rail",
+  "color_hex": "#EA580C",
+  "car_count": 2,
+  "car_length_m": 17.0,
+  "dir0_headsign": "Velodrome",
+  "dir1_headsign": "Pegangsaan Dua",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

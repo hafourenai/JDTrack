@@ -1,0 +1,16 @@
+{
+  "preset": "lrt-jabodebek-bk",
+  "namespace": "LRT",
+  "route_id": "BK",
+  "short_name": "BK",
+  "long_name": "LRT Jabodebek Lin Bekasi (Jatimulya – Dukuh Atas)",
+  "operator_code": "LRTJ",
+  "mode_category": "rail",
+  "color_hex": "#0D9488",
+  "car_count": 6,
+  "car_length_m": 18.0,
+  "dir0_headsign": "Dukuh Atas",
+  "dir1_headsign": "Jatimulya",
+  "geometry_source": "osm",
+  "parallel_offset_m": 4.5
+}

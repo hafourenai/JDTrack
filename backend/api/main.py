@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from backend.api.cctv import UpstreamFetcher, create_cctv_router
 from backend.api.crowd import create_crowd_router
 from backend.api.live import TickHub, feed_summary, serve_live
+from backend.cctv_depok import run_depok_keepalive_loop
 from backend.cctv_registry import CctvRegistry, load_active_registry
 from backend.config import Settings
 from backend.corridors import build_jabodetabek_30_corridors
@@ -81,36 +82,48 @@ def create_app(
     settings = settings or Settings()
     store = store or RedisStore(settings.redis_url)
     hub = TickHub(settings.max_connections)
+    registry = cctv_registry if cctv_registry is not None else load_active_registry(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         task = None
+        depok_task = None
         if isinstance(store, MemoryStore):
             loop = asyncio.get_running_loop()
             store.on_tick = lambda: loop.call_soon_threadsafe(hub.notify)
         else:
             task = asyncio.create_task(hub.listen(settings.redis_url))
+        if cctv_fetcher is None and not settings.cctv_mock_mode:
+            depok_task = asyncio.create_task(run_depok_keepalive_loop(registry, store=store, settings=settings))
         yield
         if isinstance(store, MemoryStore):
             store.on_tick = None
-        if task:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+        for bg in (task, depok_task):
+            if bg:
+                bg.cancel()
+                with suppress(asyncio.CancelledError):
+                    await bg
 
     app = FastAPI(title="Transit simulation", lifespan=lifespan)
     origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
-    if origins:
+    origin_regex = settings.cors_origin_regex.strip() or None
+    if origins or origin_regex:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
+            allow_origin_regex=origin_regex,
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
+            expose_headers=["ETag", "X-Cache", "Content-Encoding"],
         )
     app.state.hub = hub
     app.state.store = store
     app.state.static_version = read_version(settings.static_dir)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
 
     @app.get("/api/meta")
     def meta() -> dict:
@@ -199,10 +212,11 @@ def create_app(
     async def live(ws: WebSocket) -> None:
         await serve_live(ws, store, hub, app.state.static_version)
 
-    registry = cctv_registry if cctv_registry is not None else load_active_registry(settings)
     app.state.cctv_registry = registry
     app.include_router(
-        create_cctv_router(store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher)
+        create_cctv_router(
+            store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher, settings=settings
+        )
     )
     app.include_router(
         create_crowd_router(store, settings.static_dir, transit_data=transit_data)

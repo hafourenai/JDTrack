@@ -78,7 +78,7 @@ def _load_crowd_index(static_dir: Path, transit_data: dict[str, Any] | None) -> 
     manifest = static_dir / "manifest.json"
     if manifest.is_file():
         try:
-            return CrowdIndex(load_snapshots(str(static_dir)))
+            return CrowdIndex(load_snapshots(str(static_dir), include_rest=False))
         except Exception:
             pass
     return CrowdIndex()

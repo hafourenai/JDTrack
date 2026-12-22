@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.cctv import MAX_SNAPSHOT_BYTES, PayloadTooLargeError, rewrite_hls_manifest
 from backend.api.main import create_app
-from backend.cctv_registry import CctvCameraSpec, CctvProvider, CctvRegistry, build_jabodetabek_seed, parse_registry_payload
+from backend.cctv_registry import CctvCameraSpec, CctvProvider, CctvRegistry, build_jabodetabek_seed, load_registry_file, parse_registry_payload
 from backend.cctv_security import SsrfBlockedError, validate_upstream_url
 from backend.config import Settings
 from backend.store import MemoryStore
@@ -485,3 +485,378 @@ def test_probe_cctv_registry_classification_offline() -> None:
     )
     assert c_ssrf["enabled"] is False
     assert s_ssrf["status"].startswith("blocked:")
+
+
+def test_capture_depok_merge_and_atomic_write(tmp_path) -> None:
+    import json
+    from scripts.capture_depok_cctv import atomic_write_json, merge_cookies, merge_session_data
+
+    existing_cookies = [
+        {"name": "laravel_session", "value": "old", "domain": "dishub.depok.go.id", "path": "/"},
+        {"name": "XSRF-TOKEN", "value": "keep", "domain": "dishub.depok.go.id", "path": "/"},
+    ]
+    incoming_cookies = [
+        {"name": "laravel_session", "value": "new", "domain": "dishub.depok.go.id", "path": "/"},
+    ]
+    merged_c = {c["name"]: c["value"] for c in merge_cookies(existing_cookies, incoming_cookies)}
+    assert merged_c == {"laravel_session": "new", "XSRF-TOKEN": "keep"}
+
+    existing_session = {
+        "m3u8_urls": ["https://dishub.depok.go.id/vi/1010903.m3u8"],
+        "ip": "10.10.90.3",
+        "client_token": "tok1",
+        "_token": "csrf1",
+        "user_agent": "UA1",
+        "ip_map": {"1010903": "10.10.90.3"},
+    }
+    updated_session = merge_session_data(
+        existing_session,
+        {
+            "m3u8_urls": ["https://dishub.depok.go.id/vi/20228060.m3u8"],
+            "ip": "20.22.80.60",
+            "ip_map": {"20228060": "20.22.80.60"},
+        },
+    )
+    assert updated_session["m3u8_urls"] == [
+        "https://dishub.depok.go.id/vi/1010903.m3u8",
+        "https://dishub.depok.go.id/vi/20228060.m3u8",
+    ]
+    assert updated_session["ip_map"] == {"1010903": "10.10.90.3", "20228060": "20.22.80.60"}
+    assert updated_session["client_token"] == "tok1"
+    assert updated_session["_token"] == "csrf1"
+
+    out_file = tmp_path / "depok_session.json"
+    atomic_write_json(out_file, updated_session)
+    assert json.loads(out_file.read_text(encoding="utf-8"))["ip_map"]["1010903"] == "10.10.90.3"
+    assert not (tmp_path / ".depok_session.json.tmp").exists()
+
+
+def test_depok_session_auto_reload_and_partial_upload_safety(tmp_path) -> None:
+    import json
+    import time
+    from backend import cctv_depok
+
+    cctv_depok._session_signature = None
+    cctv_depok._cached_session = None
+    cctv_depok._cached_cookies = None
+
+    sess_path = tmp_path / "depok_session.json"
+    cook_path = tmp_path / "depok_cookies.json"
+    sess_path.write_text(json.dumps({"_token": "csrf-v1", "client_token": "ct-1"}), encoding="utf-8")
+    cook_path.write_text(json.dumps([{"name": "sid", "value": "v1"}]), encoding="utf-8")
+
+    s1, c1 = cctv_depok._load_session_bundle(tmp_path)
+    assert s1 is not None and s1["_token"] == "csrf-v1"
+    assert c1 is not None and c1[0]["value"] == "v1"
+
+    # Simulate partial scp write (invalid JSON) — must keep previous valid session
+    time.sleep(0.02)
+    sess_path.write_text('{"_token": "partial', encoding="utf-8")
+    s_partial, c_partial = cctv_depok._load_session_bundle(tmp_path)
+    assert s_partial is not None and s_partial["_token"] == "csrf-v1"
+    assert c_partial is not None and c_partial[0]["value"] == "v1"
+
+    # Complete valid upload — auto-reloads immediately
+    time.sleep(0.02)
+    sess_path.write_text(json.dumps({"_token": "csrf-v2", "client_token": "ct-2"}), encoding="utf-8")
+    cook_path.write_text(json.dumps([{"name": "sid", "value": "v2"}]), encoding="utf-8")
+    s2, c2 = cctv_depok._load_session_bundle(tmp_path)
+    assert s2 is not None and s2["_token"] == "csrf-v2"
+    assert c2 is not None and c2[0]["value"] == "v2"
+
+
+def test_curated_filter_all_param_and_standby_manifest_response() -> None:
+    providers = {
+        "atcs_depok": CctvProvider(provider_id="atcs_depok", name="ATCS Depok", source_type="atcs_dishub"),
+    }
+    cameras = {
+        "cam-depok-1010903": CctvCameraSpec(
+            camera_id="cam-depok-1010903",
+            provider_id="atcs_depok",
+            name="Margo City",
+            corridor="Margonda",
+            zone="Depok",
+            lon=106.834,
+            lat=-6.369,
+            delivery_mode="proxy_hls",
+            stream_type="hls",
+            upstream_stream_url="https://dishub.depok.go.id/vi/1010903.m3u8",
+            featured=True,
+        ),
+        "cam-depok-10109034": CctvCameraSpec(
+            camera_id="cam-depok-10109034",
+            provider_id="atcs_depok",
+            name="Simpang GDC 1",
+            corridor="GDC",
+            zone="Depok",
+            lon=106.816,
+            lat=-6.410,
+            delivery_mode="proxy_hls",
+            stream_type="hls",
+            upstream_stream_url="https://dishub.depok.go.id/vi/10109034.m3u8",
+            featured=False,
+        ),
+    }
+    store = MemoryStore()
+    store.set_cctv_health("cam-depok-1010903", {"status": "standby", "stream_state": "standby"})
+
+    async def failing_fetcher(url: str, headers: dict, max_bytes: int, timeout: float) -> tuple[bytes, str]:
+        from backend.api.cctv import UpstreamFetchError
+        raise UpstreamFetchError("Upstream HTTP 404")
+
+    app = create_app(
+        store,
+        Settings(cctv_mock_mode=False, cctv_curated_only=True),
+        cctv_registry=CctvRegistry(providers=providers, cameras=cameras),
+        cctv_fetcher=failing_fetcher,
+    )
+    with TestClient(app) as client:
+        default_ids = [c["camera_id"] for c in client.get("/api/cctv/cameras").json()["cameras"]]
+        assert default_ids == ["cam-depok-1010903"]
+
+        all_ids = [c["camera_id"] for c in client.get("/api/cctv/cameras?all=true").json()["cameras"]]
+        assert set(all_ids) == {"cam-depok-1010903", "cam-depok-10109034"}
+
+        standby_resp = client.get("/api/cctv/cameras/cam-depok-1010903/hls/index.m3u8")
+        assert standby_resp.status_code == 503
+        assert standby_resp.json()["detail"]["stream_state"] == "standby"
+
+
+def test_keepalive_sends_heartbeats_to_all_live_featured_despite_single_failure(tmp_path, monkeypatch) -> None:
+    import json
+    import httpx
+    from backend import cctv_depok
+
+    cctv_depok._last_heartbeat_at.clear()
+    cctv_depok._session_signature = None
+    cctv_depok._cached_session = None
+    cctv_depok._cached_cookies = None
+    cctv_depok._last_standby_ids = None
+
+    (tmp_path / "depok_session.json").write_text(
+        json.dumps({"_token": "csrf1", "client_token": "ct1", "user_agent": "UA"}),
+        encoding="utf-8",
+    )
+    (tmp_path / "depok_cookies.json").write_text(
+        json.dumps([{"name": "laravel_session", "value": "ok"}]),
+        encoding="utf-8",
+    )
+
+    providers = {"atcs_depok": CctvProvider(provider_id="atcs_depok", name="ATCS Depok", source_type="atcs_dishub")}
+    cameras = {
+        "cam-depok-1010903": CctvCameraSpec(
+            camera_id="cam-depok-1010903", provider_id="atcs_depok", name="Cam A", corridor="Depok",
+            zone="Depok", lon=106.83, lat=-6.37, delivery_mode="proxy_hls", stream_type="hls",
+            upstream_stream_url="https://dishub.depok.go.id/vi/1010903.m3u8", featured=True,
+        ),
+        "cam-depok-20228060": CctvCameraSpec(
+            camera_id="cam-depok-20228060", provider_id="atcs_depok", name="Cam B", corridor="Depok",
+            zone="Depok", lon=106.83, lat=-6.37, delivery_mode="proxy_hls", stream_type="hls",
+            upstream_stream_url="https://dishub.depok.go.id/vi/20228060.m3u8", featured=True,
+        ),
+        "cam-depok-10109011": CctvCameraSpec(
+            camera_id="cam-depok-10109011", provider_id="atcs_depok", name="Cam Standby", corridor="Depok",
+            zone="Depok", lon=106.82, lat=-6.39, delivery_mode="proxy_hls", stream_type="hls",
+            upstream_stream_url="https://dishub.depok.go.id/vi/10109011.m3u8", featured=True,
+        ),
+    }
+    hb_ips: list[str] = []
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.cookies = httpx.Cookies()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            return httpx.Response(
+                200,
+                json={
+                    "cameras": [
+                        {"ip": "10.10.90.3", "status_on": 1, "exists": 1},
+                        {"ip": "20.22.80.60", "status_on": 1, "exists": 1},
+                        {"ip": "10.10.90.11", "status_on": 1, "exists": 0},
+                    ]
+                },
+                request=httpx.Request("GET", url),
+            )
+
+        async def post(self, url, data=None, **kwargs):
+            ip = (data or {}).get("ip", "")
+            hb_ips.append(ip)
+            if ip == "10.10.90.3":
+                raise httpx.ReadTimeout("simulated timeout on first camera")
+            return httpx.Response(200, json={"success": True}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(cctv_depok.httpx, "AsyncClient", FakeClient)
+    store = MemoryStore()
+
+    async def run_one_cycle():
+        task = asyncio.create_task(
+            cctv_depok.run_depok_keepalive_loop(
+                CctvRegistry(providers=providers, cameras=cameras),
+                tmp_path,
+                store=store,
+                settings=Settings(cctv_curated_only=True),
+                interval_sec=0.05,
+                status_poll_sec=45.0,
+            )
+        )
+        await asyncio.sleep(0.08)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_one_cycle())
+    assert "10.10.90.3" in hb_ips
+    assert "20.22.80.60" in hb_ips
+    assert "10.10.90.11" not in hb_ips
+    # Failed camera (10.10.90.3) must NOT have _last_heartbeat_at updated; succeeded (20.22.80.60) MUST
+    assert "10.10.90.3" not in cctv_depok._last_heartbeat_at
+    assert "20.22.80.60" in cctv_depok._last_heartbeat_at
+    health = store.cctv_health()
+    assert health["cam-depok-1010903"]["stream_state"] == "live"
+    assert health["cam-depok-10109011"]["stream_state"] == "standby"
+
+
+def test_heartbeat_success_false_and_invalid_json_treated_as_failure(tmp_path, caplog) -> None:
+    import logging
+    import httpx
+    from backend import cctv_depok
+
+    cctv_depok._last_heartbeat_at.clear()
+
+    class StubClient:
+        def __init__(self, responses):
+            self._responses = iter(responses)
+            self.cookies = httpx.Cookies()
+
+        async def post(self, url, **kwargs):
+            return next(self._responses)
+
+    sem = asyncio.Semaphore(2)
+    cookies_path = tmp_path / "depok_cookies.json"
+
+    async def run_checks():
+        c1 = StubClient([
+            httpx.Response(200, json={"success": False, "message": "stale"}, request=httpx.Request("POST", "https://dishub.depok.go.id/cctv/heartbeat")),
+            httpx.Response(200, text="<html>not json</html>", request=httpx.Request("POST", "https://dishub.depok.go.id/cctv/heartbeat")),
+            httpx.Response(200, json={"success": True}, request=httpx.Request("POST", "https://dishub.depok.go.id/cctv/heartbeat")),
+        ])
+        with caplog.at_level(logging.WARNING):
+            r_false = await cctv_depok._send_single_heartbeat(c1, sem, "10.10.90.3", "ct", "csrf", "UA", cookies_path, tmp_path)
+            r_invalid = await cctv_depok._send_single_heartbeat(c1, sem, "10.10.90.4", "ct", "csrf", "UA", cookies_path, tmp_path)
+            r_ok = await cctv_depok._send_single_heartbeat(c1, sem, "10.10.90.5", "ct", "csrf", "UA", cookies_path, tmp_path)
+        return r_false, r_invalid, r_ok
+
+    r_false, r_invalid, r_ok = asyncio.run(run_checks())
+    assert r_false == ("10.10.90.3", False)
+    assert r_invalid == ("10.10.90.4", False)
+    assert r_ok == ("10.10.90.5", True)
+    assert "10.10.90.3" in caplog.text
+    assert "10.10.90.4" in caplog.text
+
+
+def test_keepalive_grace_window_on_exists_flicker(tmp_path, monkeypatch) -> None:
+    import json
+    import httpx
+    from backend import cctv_depok
+
+    cctv_depok._last_heartbeat_at.clear()
+    cctv_depok._session_signature = None
+    cctv_depok._cached_session = None
+    cctv_depok._cached_cookies = None
+    cctv_depok._last_standby_ids = None
+
+    (tmp_path / "depok_session.json").write_text(
+        json.dumps({"_token": "csrf1", "client_token": "ct1", "user_agent": "UA"}),
+        encoding="utf-8",
+    )
+    (tmp_path / "depok_cookies.json").write_text(
+        json.dumps([{"name": "laravel_session", "value": "ok"}]),
+        encoding="utf-8",
+    )
+    providers = {"atcs_depok": CctvProvider(provider_id="atcs_depok", name="ATCS Depok", source_type="atcs_dishub")}
+    cameras = {
+        "cam-depok-1010903": CctvCameraSpec(
+            camera_id="cam-depok-1010903", provider_id="atcs_depok", name="Cam A", corridor="Depok",
+            zone="Depok", lon=106.83, lat=-6.37, delivery_mode="proxy_hls", stream_type="hls",
+            upstream_stream_url="https://dishub.depok.go.id/vi/1010903.m3u8", featured=True,
+        ),
+    }
+
+    # Poll 1: exists=1 (sets grace=2); Poll 2 & 3: exists=0 (still in grace); Poll 4: exists=0 (grace exhausted)
+    poll_states = iter([1, 0, 0, 0, 0])
+    hb_calls = 0
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.cookies = httpx.Cookies()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            ex = next(poll_states, 0)
+            return httpx.Response(
+                200,
+                json={"cameras": [{"ip": "10.10.90.3", "status_on": 1, "exists": ex}]},
+                request=httpx.Request("GET", url),
+            )
+
+        async def post(self, url, data=None, **kwargs):
+            nonlocal hb_calls
+            hb_calls += 1
+            return httpx.Response(200, json={"success": True}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(cctv_depok.httpx, "AsyncClient", FakeClient)
+
+    async def run_cycles():
+        task = asyncio.create_task(
+            cctv_depok.run_depok_keepalive_loop(
+                CctvRegistry(providers=providers, cameras=cameras),
+                tmp_path,
+                settings=Settings(cctv_curated_only=True),
+                interval_sec=0.02,
+                status_poll_sec=0.01,
+                grace_polls=2,
+            )
+        )
+        await asyncio.sleep(0.14)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_cycles())
+    # Initial live poll (1) + 2 grace polls (2, 3) = exactly 3 heartbeats; poll 4+ must stop
+    assert hb_calls == 3
+
+
+def test_serve_live_suppresses_websocket_disconnect_on_close() -> None:
+    from fastapi import WebSocketDisconnect
+    from backend.api.live import TickHub, serve_live
+
+    class AbruptWs:
+        async def accept(self):
+            pass
+
+        async def send_json(self, msg):
+            pass
+
+        async def receive_json(self):
+            raise WebSocketDisconnect(code=1006)
+
+        async def close(self):
+            raise WebSocketDisconnect(code=1006)
+
+    store = MemoryStore()
+    hub = TickHub(10)
+    asyncio.run(serve_live(AbruptWs(), store, hub, "0123456789abcdef"))
+    assert len(hub.queues) == 0

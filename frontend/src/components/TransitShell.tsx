@@ -20,6 +20,7 @@ import {
   Radio,
   Route as RouteIcon,
   Search,
+  Compass,
   Sun,
   SunMoon,
   Video,
@@ -32,6 +33,7 @@ import { useTransitFeed } from '@/hooks/useTransitFeed';
 import { haversineDistanceM } from '@/lib/polylineAnim';
 import { TransitMap } from './TransitMap';
 import { CctvPlayerCard } from './CctvPlayerCard';
+import { API_BASE } from '@/lib/env';
 import type { CctvCamera, NavTab, VehicleSource, VehicleState } from '@/types/transit';
 
 const SOURCE_META: Record<
@@ -104,7 +106,6 @@ const SHEET_TITLES: Record<Exclude<NavTab, 'peta'>, string> = {
 };
 
 const hexColor = (c: string) => (c.startsWith('#') ? c : `#${c}`);
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://127.0.0.1:8000';
 
 function formatDelay(delaySec: number): { text: string; className: string } {
   if (delaySec < -60) {
@@ -118,7 +119,10 @@ function formatDelay(delaySec: number): { text: string; className: string } {
 
 export function TransitShell() {
   const mapRef = useRef<MapLibreMap | null>(null);
+  const [mapPitch, setMapPitch] = useState(0);
   const sheetDragStartYRef = useRef<number | null>(null);
+
+  const [showAllCameras, setShowAllCameras] = useState(false);
 
   const {
     meta,
@@ -134,7 +138,7 @@ export function TransitShell() {
     animatedMapRef,
     patternMapRef,
     sendViewport,
-  } = useTransitFeed();
+  } = useTransitFeed(showAllCameras);
 
   const { preference, resolvedTheme, clockLabel, cyclePreference } = useTimeTheme(
     meta?.server_time
@@ -558,7 +562,24 @@ export function TransitShell() {
       )}
 
       {activeTab === 'cctv' && (
-        <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
+        <>
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAllCameras((v) => !v)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                showAllCameras
+                  ? 'bg-secondary-container text-on-secondary-container border-secondary/50'
+                  : 'bg-surface-container border-outline text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              {showAllCameras ? 'Menampilkan semua titik aktif' : 'Hanya titik utama (22)'}
+            </button>
+            <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+              {filteredCameras.length} kamera
+            </span>
+          </div>
+          <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
           {filteredCameras.length === 0 ? (
             <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant flex flex-col items-center gap-1.5">
               <Video className="w-5 h-5 text-on-surface-variant/70" />
@@ -591,6 +612,8 @@ export function TransitShell() {
                     className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
                       cam.status === 'online'
                         ? 'bg-primary'
+                        : cam.status === 'standby'
+                        ? 'bg-sky-400'
                         : cam.status === 'degraded'
                         ? 'bg-warning'
                         : 'bg-error'
@@ -606,7 +629,8 @@ export function TransitShell() {
               </button>
             ))
           )}
-        </div>
+          </div>
+        </>
       )}
     </>
   );
@@ -642,6 +666,7 @@ export function TransitShell() {
             setSelectedCameraFallback(cam);
           }}
           mapInstanceRef={mapRef}
+          onPitchChange={setMapPitch}
         />
       </main>
 
@@ -1054,7 +1079,7 @@ export function TransitShell() {
 
             <footer className="pt-2 border-t border-outline flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
               <span>Arah {Math.round(selectedVehicle.bearing)}°</span>
-              <span>Update {new Date(selectedVehicle.updated_at).toLocaleTimeString('id-ID')}</span>
+              <span>Update {new Date(selectedVehicle.updated_at).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta' })}</span>
             </footer>
           </article>
         )}
@@ -1099,6 +1124,25 @@ export function TransitShell() {
         </aside>
 
         <div className="flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface/90 backdrop-blur-md border border-outline shadow-sm">
+          <button
+            type="button"
+            aria-label="Toggle tampilan 2D atau 3D"
+            title={Math.round(mapPitch) > 0 ? 'Kembali ke 2D' : 'Aktifkan 3D'}
+            onClick={() => {
+              const map = mapRef.current;
+              if (!map) return;
+              const is3d = map.getPitch() > 0;
+              map.easeTo({ pitch: is3d ? 0 : 52, zoom: is3d ? map.getZoom() : Math.max(15, map.getZoom()), duration: 650 });
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container font-mono text-[10px] font-bold"
+          >{mapPitch > 0 ? '2D' : '3D'}</button>
+          <button
+            type="button"
+            aria-label="Reset orientasi utara"
+            title="Reset orientasi utara"
+            onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 500 })}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container"
+          ><Compass className="w-4 h-4" /></button>
           <button
             type="button"
             aria-label="Perbesar peta"

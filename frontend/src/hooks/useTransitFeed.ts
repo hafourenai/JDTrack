@@ -22,8 +22,7 @@ import type {
   WsInboundMessage,
 } from '@/types/transit';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://127.0.0.1:8000';
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? 'ws://127.0.0.1:8000/api/live';
+import { API_BASE, WS_URL } from '@/lib/env';
 const STATIC_VERSION_RE = /^[a-f0-9]{16}$/;
 export const MAX_BBOX_SPAN = 0.44;
 const VIEW_DEBOUNCE_MS = 250;
@@ -82,7 +81,7 @@ export function clampViewportBbox(
   return { bbox: [rw, rs, re, rn], clamped };
 }
 
-export function useTransitFeed() {
+export function useTransitFeed(showAllCameras = false) {
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [isTruncated, setIsTruncated] = useState(false);
@@ -193,7 +192,10 @@ export function useTransitFeed() {
     let active = true;
     const fetchCctv = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/cctv/cameras`, { cache: 'no-store' });
+        const url = showAllCameras
+          ? `${API_BASE}/api/cctv/cameras?all=true`
+          : `${API_BASE}/api/cctv/cameras`;
+        const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: RawRestPayload = await res.json();
         if (!active) return;
@@ -216,7 +218,7 @@ export function useTransitFeed() {
       active = false;
       window.clearInterval(id);
     };
-  }, []);
+  }, [showAllCameras]);
 
   // 3. WebSocket /api/live with exponential backoff
   useEffect(() => {

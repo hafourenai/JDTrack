@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { ExternalLink, RefreshCw, Video, WifiOff, X } from 'lucide-react';
 import type { CctvCamera } from '@/types/transit';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://127.0.0.1:8000';
+import { API_BASE } from '@/lib/env';
 
 function resolveStreamUrl(url?: string | null): string | null {
   if (!url) return null;
@@ -21,6 +20,12 @@ const CAMERA_STATUS_META: Record<
   CctvCamera['status'],
   { label: string; dotClass: string; badgeClass: string }
 > = {
+  standby: {
+    label: 'Standby',
+    dotClass: 'bg-sky-600 dark:bg-sky-400',
+    badgeClass:
+      'bg-sky-100 border-sky-300 text-sky-900 dark:bg-sky-950/80 dark:border-sky-500/50 dark:text-sky-200',
+  },
   online: {
     label: 'Online',
     dotClass: 'bg-primary',
@@ -60,7 +65,7 @@ function formatCheckedAtWib(iso?: string | null): string {
 
 export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [status, setStatus] = useState<'loading' | 'playing' | 'snapshot' | 'offline' | 'embed' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'playing' | 'snapshot' | 'offline' | 'standby' | 'embed' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
   const [forceRetryOffline, setForceRetryOffline] = useState(false);
 
@@ -79,6 +84,10 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
       setStatus('embed');
       return;
     }
+    if (camera.status === 'standby' && !forceRetryOffline) {
+      setStatus('standby');
+      return;
+    }
     if (camera.status === 'offline' && !forceRetryOffline) {
       setStatus('offline');
       return;
@@ -92,6 +101,7 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
     if (!video) return;
 
     let hls: Hls | null = null;
+    let visibilityCleanup = () => {};
     setStatus('loading');
 
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -113,12 +123,24 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (data.fatal) setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error');
       });
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          hls?.stopLoad();
+          video.pause();
+        } else {
+          hls?.startLoad();
+          void video.play().catch(() => setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error'));
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      visibilityCleanup = () => document.removeEventListener('visibilitychange', onVisibilityChange);
     } else {
       setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error');
     }
 
     // Cleanup wajib: hentikan stream segera saat kartu ditutup atau kamera diganti
     return () => {
+      visibilityCleanup();
       if (hls) {
         hls.stopLoad();
         hls.destroy();
@@ -130,6 +152,7 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
   }, [
     camera.camera_id,
     camera.status,
+    camera.stream_state,
     camera.stream_type,
     normalizedStreamUrl,
     normalizedSnapshotUrl,
@@ -224,7 +247,51 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
       </div>
 
       <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-outline">
-        {status === 'offline' ? (
+        {status === 'standby' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-slate-900/95 text-slate-100 p-4 text-center">
+            <Video className="w-6 h-6 text-sky-300 shrink-0" />
+            <p className="text-xs font-semibold text-slate-100">Standby (Stream Tidur)</p>
+            <p className="text-[11px] leading-relaxed text-slate-300">
+              Kamera aktif di jaringan Dishub Depok tetapi stream HLS sedang standby. Tidak memutar otomatis agar hemat kuota.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setForceRetryOffline(true);
+                setStatus('loading');
+                setReloadKey((k) => k + 1);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-90"
+            >
+              Coba Muat Stream
+            </button>
+          </div>
+        ) : status === 'error' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-slate-950/95 text-slate-100 p-4 text-center">
+            <WifiOff className="w-6 h-6 text-amber-400 shrink-0" />
+            <p className="text-xs font-semibold text-slate-100">
+              {camera.status === 'standby' || camera.stream_state === 'standby'
+                ? 'Stream Masih Standby'
+                : 'Stream Tidak Tersedia'}
+            </p>
+            <p className="text-[11px] leading-relaxed text-slate-300">
+              {camera.status === 'standby' || camera.stream_state === 'standby'
+                ? 'Server Dishub Depok melaporkan stream belum dibangunkan (exists=0).'
+                : 'Gagal memuat stream video dari kamera ini.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setForceRetryOffline(true);
+                setStatus('loading');
+                setReloadKey((k) => k + 1);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-90"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        ) : status === 'offline' ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-surface-container/90 text-on-surface p-4 text-center">
             <WifiOff className="w-6 h-6 text-error" />
             <p className="text-xs font-medium">Kamera sedang offline atau tidak merespons.</p>
@@ -268,7 +335,7 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
           <video ref={videoRef} muted playsInline controls className="w-full h-full object-cover" />
         )}
 
-        {status !== 'offline' && status !== 'embed' && (
+        {(status === 'playing' || status === 'snapshot' || status === 'loading') && (
           <div className="absolute top-2 left-2 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/70 text-white font-mono text-[11px]">
             <span
               className={`w-2 h-2 rounded-full ${
@@ -283,16 +350,18 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
               ? 'LIVE HLS'
               : status === 'snapshot'
               ? 'SNAPSHOT'
-              : status === 'loading'
-              ? 'MEMUAT...'
-              : 'STREAM GAGAL'}
+              : 'MEMUAT...'}
           </div>
         )}
       </div>
 
       <p className="text-[11px] text-on-surface-variant">
-        {status === 'offline'
+        {status === 'standby'
+          ? 'Stream standby tidak diputar otomatis; klik Coba Muat Stream jika baru dibangunkan.'
+          : status === 'offline'
           ? 'Stream tidak dimuat otomatis saat kamera offline untuk menghemat kuota.'
+          : status === 'error'
+          ? 'Stream gagal dimuat atau belum aktif di server penyedia.'
           : status === 'embed'
           ? 'Tautan eksternal dibuka langsung di tab baru sesuai ketentuan penyedia.'
           : status === 'snapshot'

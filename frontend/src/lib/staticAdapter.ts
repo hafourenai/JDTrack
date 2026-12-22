@@ -52,7 +52,9 @@ export interface RawCamera {
   stream_type?: 'hls' | 'snapshot' | string;
   stream_url?: string;
   snapshot_url?: string | null;
-  status?: 'online' | 'degraded' | 'offline' | string;
+  status?: 'online' | 'standby' | 'degraded' | 'offline' | string;
+  stream_state?: 'live' | 'standby' | 'offline';
+  featured?: boolean;
   delivery_mode?: 'direct' | 'proxy_snapshot' | 'proxy_hls' | 'embed' | string;
   poll_ttl_sec?: number;
   checked_at?: string | null;
@@ -278,8 +280,8 @@ export function adaptRest(rawRest: RawRestPayload | null | undefined): { cameras
       continue;
     }
     const streamType: 'hls' | 'snapshot' = c.stream_type === 'snapshot' ? 'snapshot' : 'hls';
-    const status: 'online' | 'degraded' | 'offline' =
-      c.status === 'degraded' || c.status === 'offline' ? c.status : 'online';
+    const status: 'online' | 'standby' | 'degraded' | 'offline' =
+      c.status === 'standby' || c.status === 'degraded' || c.status === 'offline' ? c.status : 'online';
     const deliveryMode =
       c.delivery_mode === 'direct' ||
       c.delivery_mode === 'proxy_snapshot' ||
@@ -301,6 +303,8 @@ export function adaptRest(rawRest: RawRestPayload | null | undefined): { cameras
       stream_url: c.stream_url,
       snapshot_url: typeof c.snapshot_url === 'string' ? c.snapshot_url : undefined,
       status,
+      stream_state: c.stream_state ?? (status === 'standby' ? 'standby' : status === 'offline' ? 'offline' : 'live'),
+      featured: c.featured,
       delivery_mode: deliveryMode,
       poll_ttl_sec: typeof c.poll_ttl_sec === 'number' ? c.poll_ttl_sec : undefined,
       checked_at: typeof c.checked_at === 'string' ? c.checked_at : null,

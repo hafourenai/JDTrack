@@ -19,6 +19,7 @@ class Settings:
     cors_origins: str = field(
         default_factory=lambda: os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     )
+    cors_origin_regex: str = field(default_factory=lambda: os.getenv("CORS_ORIGIN_REGEX", ""))
     cctv_registry_path: Path = field(
         default_factory=lambda: Path(os.getenv("CCTV_REGISTRY_PATH", "data/cctv_registry.json"))
     )
@@ -28,6 +29,8 @@ class Settings:
     cctv_mock_mode: bool = field(
         default_factory=lambda: os.getenv("CCTV_MOCK_MODE", "0") == "1"
     )
+    cctv_curated_only: bool = field(default_factory=lambda: os.getenv("CCTV_CURATED_ONLY", "1") == "1")
+    depok_featured_camera_ids: str = field(default_factory=lambda: os.getenv("DEPOK_FEATURED_CAMERA_IDS", ""))
     sim_time_start_wib: str = field(
         default_factory=lambda: os.getenv("SIM_TIME_START_WIB", "").strip()
     )

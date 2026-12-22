@@ -22,9 +22,11 @@ export function useTimeTheme(serverTimeIso?: string) {
   const [preference, setPreference] = useState<ThemePreference>('auto');
   // Selisih server - klien (ms) agar jam mengikuti server_time dari /api/meta
   const [offsetMs, setOffsetMs] = useState(0);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
+  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
+    setIsMounted(true);
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === 'auto' || saved === 'light' || saved === 'dark') setPreference(saved);
   }, []);
@@ -41,8 +43,8 @@ export function useTimeTheme(serverTimeIso?: string) {
     return () => window.clearInterval(timer);
   }, []);
 
-  const clock = getJakartaClock(nowMs + offsetMs);
-  const isDaytime = clock.hour >= 6 && clock.hour < 18;
+  const clock = getJakartaClock(nowMs ? nowMs + offsetMs : 0);
+  const isDaytime = isMounted && clock.hour >= 6 && clock.hour < 18;
   const resolvedTheme: 'light' | 'dark' =
     preference === 'auto' ? (isDaytime ? 'light' : 'dark') : preference;
 

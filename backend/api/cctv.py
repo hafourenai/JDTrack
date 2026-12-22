@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import math
+import os
 import posixpath
 import re
 from collections.abc import Awaitable, Callable
@@ -17,7 +18,9 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
-from backend.cctv_registry import CctvCameraSpec, CctvRegistry
+from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera, maybe_send_depok_heartbeat
+from backend.cctv_registry import CctvCameraSpec, CctvRegistry, is_camera_curated
+from backend.config import Settings
 from backend.cctv_security import SsrfBlockedError, validate_upstream_url
 from backend.store import RedisError, Store
 
@@ -29,7 +32,7 @@ SNAPSHOT_TIMEOUT_SEC = 5.0
 MANIFEST_TIMEOUT_SEC = 5.0
 SEGMENT_TIMEOUT_SEC = 8.0
 MANIFEST_CACHE_TTL_SEC = 2
-VALID_STATUSES = {"online", "degraded", "offline"}
+VALID_STATUSES = {"online", "standby", "degraded", "offline"}
 ALLOWED_SEGMENT_EXTS = {".ts", ".m4s", ".mp4", ".aac", ".m3u8", ".vtt", ".key"}
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -50,12 +53,13 @@ class PayloadTooLargeError(UpstreamFetchError):
 
 
 async def httpx_upstream_fetcher(
-    url: str, headers: dict[str, str], max_bytes: int, timeout_sec: float
+    url: str, headers: dict[str, str], max_bytes: int, timeout_sec: float,
+    *, proxy: str | None = None,
 ) -> tuple[bytes, str]:
     """Fetch an upstream resource with SSRF validation, no redirects, and strict byte cap."""
     validate_upstream_url(url, resolve_dns=True)
     try:
-        async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False, proxy=proxy) as client:
             async with client.stream("GET", url, headers=headers) as resp:
                 if resp.status_code >= 400 or 300 <= resp.status_code < 400:
                     raise UpstreamFetchError(f"Upstream HTTP {resp.status_code}")
@@ -222,6 +226,8 @@ def _upstream_headers(cam: CctvCameraSpec) -> dict[str, str]:
     headers = {"User-Agent": BROWSER_USER_AGENT}
     if cam.referer_header:
         headers["Referer"] = cam.referer_header
+    if is_depok_camera(cam):
+        headers.update(get_depok_upstream_headers())
     return headers
 
 
@@ -231,12 +237,24 @@ def create_cctv_router(
     *,
     mock_mode: bool = False,
     fetcher: UpstreamFetcher | None = None,
+    settings: Settings | None = None,
 ) -> APIRouter:
     """Create the `/api/cctv` FastAPI router bound to a store and immutable registry."""
     router = APIRouter(prefix="/api/cctv", tags=["cctv"])
     locks: dict[str, asyncio.Lock] = {cid: asyncio.Lock() for cid in registry.cameras}
     active_fetcher = fetcher or httpx_upstream_fetcher
     enforce_dns = fetcher is None
+    app_settings = settings or Settings()
+
+    async def fetch_upstream(
+        cam: CctvCameraSpec, url: str, headers: dict[str, str], max_bytes: int, timeout: float
+    ) -> tuple[bytes, str]:
+        if fetcher is None and is_depok_camera(cam):
+            return await httpx_upstream_fetcher(
+                url, headers, max_bytes, timeout,
+                proxy=os.getenv("DEPOK_PROXY_URL", "").strip() or None,
+            )
+        return await active_fetcher(url, headers, max_bytes, timeout)
 
     def require_camera(camera_id: str) -> CctvCameraSpec:
         cam = registry.cameras.get(camera_id)
@@ -250,11 +268,14 @@ def create_cctv_router(
         bbox: str | None = Query(default=None),
         zone: str | None = Query(default=None),
         status: str | None = Query(default=None),
+        include_uncurated: bool = Query(default=False),
+        all: bool = Query(default=False),
     ) -> Response:
         bounds = _parse_bbox(bbox) if bbox else None
+        show_all = include_uncurated or all
         status_filter = status.lower().strip() if status else None
         if status_filter and status_filter not in VALID_STATUSES:
-            raise HTTPException(400, "status must be one of online, degraded, offline")
+            raise HTTPException(400, "status must be one of online, standby, degraded, offline")
         zone_filter = zone.lower().strip() if zone else None
 
         try:
@@ -266,6 +287,8 @@ def create_cctv_router(
         for cam in registry.cameras.values():
             if not cam.enabled:
                 continue
+            if not show_all and not is_camera_curated(cam, app_settings):
+                continue
             if bounds is not None:
                 w, s, e, n = bounds
                 if not (w <= cam.lon <= e and s <= cam.lat <= n):
@@ -276,6 +299,9 @@ def create_cctv_router(
             cam_status = str(health.get("status", "online"))
             if cam_status not in VALID_STATUSES:
                 cam_status = "online"
+            stream_state = str(health.get("stream_state", "live" if cam_status == "online" else "standby" if cam_status == "standby" else "offline"))
+            if stream_state not in {"live", "standby", "offline"}:
+                stream_state = "offline"
             if status_filter and cam_status != status_filter:
                 continue
 
@@ -295,6 +321,8 @@ def create_cctv_router(
                     "stream_url": stream_url,
                     "snapshot_url": snapshot_url,
                     "status": cam_status,
+                    "stream_state": stream_state,
+                    "featured": cam.featured,
                     "delivery_mode": cam.delivery_mode,
                     "poll_ttl_sec": cam.poll_ttl_sec,
                     "checked_at": health.get("checked_at"),
@@ -352,8 +380,8 @@ def create_cctv_router(
                     raise HTTPException(404, "No snapshot URL configured for camera")
                 try:
                     validate_upstream_url(upstream, resolve_dns=enforce_dns)
-                    body, content_type = await active_fetcher(
-                        upstream, _upstream_headers(cam), MAX_SNAPSHOT_BYTES, SNAPSHOT_TIMEOUT_SEC
+                    body, content_type = await fetch_upstream(
+                        cam, upstream, _upstream_headers(cam), MAX_SNAPSHOT_BYTES, SNAPSHOT_TIMEOUT_SEC
                     )
                 except SsrfBlockedError as exc:
                     raise HTTPException(403, str(exc)) from exc
@@ -407,8 +435,10 @@ def create_cctv_router(
 
             try:
                 validate_upstream_url(target_url, resolve_dns=enforce_dns)
-                body, _ = await active_fetcher(
-                    target_url, _upstream_headers(cam), MAX_MANIFEST_BYTES, MANIFEST_TIMEOUT_SEC
+                if enforce_dns:
+                    await maybe_send_depok_heartbeat(cam)
+                body, _ = await fetch_upstream(
+                    cam, target_url, _upstream_headers(cam), MAX_MANIFEST_BYTES, MANIFEST_TIMEOUT_SEC
                 )
                 rewritten = rewrite_hls_manifest(
                     body.decode("utf-8"),
@@ -419,6 +449,18 @@ def create_cctv_router(
             except SsrfBlockedError as exc:
                 raise HTTPException(403, str(exc)) from exc
             except (UpstreamFetchError, UnicodeDecodeError) as exc:
+                try:
+                    health = (await asyncio.to_thread(store.cctv_health)).get(cam.camera_id, {})
+                except RedisError:
+                    health = {}
+                if health.get("stream_state") == "standby" or health.get("status") == "standby":
+                    raise HTTPException(
+                        503,
+                        detail={
+                            "message": "Camera stream is currently standby (exists=0)",
+                            "stream_state": "standby",
+                        },
+                    ) from exc
                 raise HTTPException(502, str(exc)) from exc
 
             try:
@@ -518,8 +560,8 @@ def create_cctv_router(
 
         try:
             validate_upstream_url(target_url, resolve_dns=enforce_dns)
-            body, content_type = await active_fetcher(
-                target_url, _upstream_headers(cam), MAX_SEGMENT_BYTES, SEGMENT_TIMEOUT_SEC
+            body, content_type = await fetch_upstream(
+                cam, target_url, _upstream_headers(cam), MAX_SEGMENT_BYTES, SEGMENT_TIMEOUT_SEC
             )
         except SsrfBlockedError as exc:
             raise HTTPException(403, str(exc)) from exc

@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS cctv_cameras (
     upstream_snapshot_url text,
     referer_header text,
     poll_ttl_sec smallint NOT NULL DEFAULT 8 CHECK (poll_ttl_sec BETWEEN 1 AND 300),
-    enabled boolean NOT NULL DEFAULT true
+    enabled boolean NOT NULL DEFAULT true,
+    featured boolean NOT NULL DEFAULT true
 );
 
 CREATE INDEX IF NOT EXISTS cctv_cameras_geom_idx ON cctv_cameras USING gist (geom);

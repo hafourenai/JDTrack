@@ -154,5 +154,5 @@ async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) ->
                 task.cancel()
                 with suppress(asyncio.CancelledError, Exception):
                     await task
-        with suppress(RuntimeError):
+        with suppress(WebSocketDisconnect, RuntimeError):
             await ws.close()

@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 DEPOK_BASE_URL = "https://dishub.depok.go.id"
 DEPOK_REFERER = f"{DEPOK_BASE_URL}/cctv"
 HEARTBEAT_INTERVAL_SEC = 20.0
+HEARTBEAT_GRACE_POLLS = 3
 _last_heartbeat_at: dict[str, float] = {}
 _auth_backoff_until = 0.0
 _auth_backoff_sec = 60.0
@@ -231,28 +232,45 @@ async def _send_single_heartbeat(
     ip: str,
     token: str,
     csrf: str,
+    user_agent: str,
     cookies_path: Path,
     base: Path,
-) -> bool:
+) -> tuple[str, bool]:
     """Send heartbeat for one IP with fault isolation so one failure never blocks others."""
     async with sem:
         try:
             resp = await client.post(
                 f"{DEPOK_BASE_URL}/cctv/heartbeat",
                 data={"ip": ip, "client_token": token, "_token": csrf},
-                headers={"Origin": DEPOK_BASE_URL, "X-Requested-With": "XMLHttpRequest"},
+                headers={
+                    "Origin": DEPOK_BASE_URL,
+                    "Referer": DEPOK_REFERER,
+                    "X-Requested-With": "XMLHttpRequest",
+                    "User-Agent": user_agent,
+                },
             )
             if resp.status_code in (401, 403, 419):
                 _mark_auth_expired()
                 log.warning("Depok heartbeat auth expired (HTTP %s) on ip=%s", resp.status_code, ip)
-                return False
+                return ip, False
             if resp.status_code >= 400:
                 log.warning("Depok heartbeat HTTP %s for ip=%s", resp.status_code, ip)
-            else:
-                _persist_cookies_if_updated(resp, client, cookies_path, base)
+                return ip, False
+            try:
+                body = resp.json()
+            except ValueError:
+                snippet = resp.text[:120].replace("\n", " ")
+                log.warning("Depok heartbeat invalid JSON for ip=%s: %s", ip, snippet)
+                return ip, False
+            if not isinstance(body, dict) or body.get("success") is False:
+                snippet = resp.text[:120].replace("\n", " ")
+                log.warning("Depok heartbeat rejected for ip=%s: %s", ip, snippet)
+                return ip, False
+            _persist_cookies_if_updated(resp, client, cookies_path, base)
+            return ip, True
         except httpx.HTTPError as exc:
-            log.debug("Depok heartbeat error for ip=%s: %s", ip, exc)
-        return True
+            log.warning("Depok heartbeat error for ip=%s: %s", ip, exc)
+            return ip, False
 
 
 async def run_depok_keepalive_loop(
@@ -262,7 +280,8 @@ async def run_depok_keepalive_loop(
     store: Store | None = None,
     settings: Settings | None = None,
     interval_sec: float = HEARTBEAT_INTERVAL_SEC,
-    status_poll_sec: float = 45.0,
+    status_poll_sec: float = HEARTBEAT_INTERVAL_SEC,
+    grace_polls: int = HEARTBEAT_GRACE_POLLS,
 ) -> None:
     global _missing_session_warned, _last_standby_ids, _cached_session
     depok_cameras = {cam.camera_id: cam for cam in registry.cameras.values() if is_depok_camera(cam)}
@@ -273,6 +292,9 @@ async def run_depok_keepalive_loop(
     last_status_poll = -status_poll_sec
     ip_map: dict[str, str] = {}
     live_ips: set[str] = set()
+    standby_count = 0
+    grace_remaining: dict[str, int] = {}
+    last_counts: tuple[int, int] | None = None
     hb_semaphore = asyncio.Semaphore(4)
 
     while True:
@@ -293,9 +315,10 @@ async def run_depok_keepalive_loop(
                 continue
 
             cookies_path = base / "depok_cookies.json"
+            user_agent = str(session.get("user_agent") or "Mozilla/5.0")
             async with httpx.AsyncClient(
                 cookies=_cookies_jar_from_list(cookies),
-                headers={"User-Agent": str(session.get("user_agent") or "Mozilla/5.0"), "Referer": DEPOK_REFERER},
+                headers={"User-Agent": user_agent, "Referer": DEPOK_REFERER},
                 timeout=8,
                 **_proxy_options(),
             ) as client:
@@ -327,17 +350,24 @@ async def run_depok_keepalive_loop(
                             continue
                         number = _camera_num(cam)
                         record = by_num.get(number, {})
+                        ip_val = str(record.get("ip") or ip_map.get(number) or "").strip()
                         exists = int(record.get("exists", 0) or 0) == 1
                         status_on = int(record.get("status_on", 0) or 0) == 1
                         if status_on and exists:
                             state, status = "live", "online"
-                            if record.get("ip"):
-                                live_ips.add(str(record["ip"]).strip())
+                            if ip_val:
+                                live_ips.add(ip_val)
+                                grace_remaining[ip_val] = grace_polls
                         elif status_on:
                             state, status = "standby", "standby"
                             standby.add(cid)
+                            if ip_val and grace_remaining.get(ip_val, 0) > 0:
+                                grace_remaining[ip_val] -= 1
+                                live_ips.add(ip_val)
                         else:
                             state, status = "offline", "offline"
+                            if ip_val:
+                                grace_remaining.pop(ip_val, None)
                         if store is not None:
                             await asyncio.to_thread(
                                 store.set_cctv_health,
@@ -348,6 +378,7 @@ async def run_depok_keepalive_loop(
                                     "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                                 },
                             )
+                    standby_count = len(standby)
                     frozen = frozenset(standby)
                     if standby and frozen != _last_standby_ids:
                         log.warning("Depok curated cameras in standby: %s", ", ".join(sorted(standby)))
@@ -369,20 +400,43 @@ async def run_depok_keepalive_loop(
                     for ip in sorted(live_ips)
                     if time.monotonic() - _last_heartbeat_at.get(ip, 0.0) >= interval_sec - 2.0
                 ]
-                for ip in due_ips:
-                    _last_heartbeat_at[ip] = time.monotonic()
+                ok_count = 0
+                failed_count = 0
                 if due_ips:
-                    await asyncio.gather(
+                    results = await asyncio.gather(
                         *(
                             _send_single_heartbeat(
-                                client, hb_semaphore, ip, token, csrf, cookies_path, base
+                                client, hb_semaphore, ip, token, csrf, user_agent, cookies_path, base
                             )
                             for ip in due_ips
                         ),
                         return_exceptions=True,
                     )
+                    hb_done_at = time.monotonic()
+                    for res in results:
+                        if isinstance(res, tuple):
+                            ip, ok = res
+                            if ok:
+                                _last_heartbeat_at[ip] = hb_done_at
+                                ok_count += 1
+                            else:
+                                failed_count += 1
+                        else:
+                            failed_count += 1
+
+                cur_counts = (len(live_ips), standby_count)
+                if due_ips or cur_counts != last_counts:
+                    log.info(
+                        "Depok heartbeat cycle: targeted=%d ok=%d failed=%d live=%d standby=%d",
+                        len(due_ips),
+                        ok_count,
+                        failed_count,
+                        len(live_ips),
+                        standby_count,
+                    )
+                    last_counts = cur_counts
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            log.debug("Depok keep-alive cycle failed: %s", exc)
+            log.warning("Depok keep-alive cycle failed: %s", exc)
         await asyncio.sleep(interval_sec)

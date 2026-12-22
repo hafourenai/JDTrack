@@ -106,17 +106,24 @@ def create_app(
 
     app = FastAPI(title="Transit simulation", lifespan=lifespan)
     origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
-    if origins:
+    origin_regex = settings.cors_origin_regex.strip() or None
+    if origins or origin_regex:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
+            allow_origin_regex=origin_regex,
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
+            expose_headers=["ETag", "X-Cache", "Content-Encoding"],
         )
     app.state.hub = hub
     app.state.store = store
     app.state.static_version = read_version(settings.static_dir)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
 
     @app.get("/api/meta")
     def meta() -> dict:

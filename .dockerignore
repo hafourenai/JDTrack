@@ -1,0 +1,18 @@
+.git/
+.venv/
+venv/
+frontend/
+node_modules/
+.tmp/
+.tools/
+tests/
+docs/
+*.har
+*_Archive *.json
+depok_*.json
+.env*
+data/static/
+data/real/
+data/cctv_candidates.json
+__pycache__/
+.pytest_cache/

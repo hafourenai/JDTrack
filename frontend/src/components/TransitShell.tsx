@@ -32,6 +32,7 @@ import { useTransitFeed } from '@/hooks/useTransitFeed';
 import { haversineDistanceM } from '@/lib/polylineAnim';
 import { TransitMap } from './TransitMap';
 import { CctvPlayerCard } from './CctvPlayerCard';
+import { API_BASE } from '@/lib/env';
 import type { CctvCamera, NavTab, VehicleSource, VehicleState } from '@/types/transit';
 
 const SOURCE_META: Record<
@@ -104,7 +105,6 @@ const SHEET_TITLES: Record<Exclude<NavTab, 'peta'>, string> = {
 };
 
 const hexColor = (c: string) => (c.startsWith('#') ? c : `#${c}`);
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://127.0.0.1:8000';
 
 function formatDelay(delaySec: number): { text: string; className: string } {
   if (delaySec < -60) {

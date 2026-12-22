@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import math
+import os
 import posixpath
 import re
 from collections.abc import Awaitable, Callable
@@ -51,12 +52,13 @@ class PayloadTooLargeError(UpstreamFetchError):
 
 
 async def httpx_upstream_fetcher(
-    url: str, headers: dict[str, str], max_bytes: int, timeout_sec: float
+    url: str, headers: dict[str, str], max_bytes: int, timeout_sec: float,
+    *, proxy: str | None = None,
 ) -> tuple[bytes, str]:
     """Fetch an upstream resource with SSRF validation, no redirects, and strict byte cap."""
     validate_upstream_url(url, resolve_dns=True)
     try:
-        async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False, proxy=proxy) as client:
             async with client.stream("GET", url, headers=headers) as resp:
                 if resp.status_code >= 400 or 300 <= resp.status_code < 400:
                     raise UpstreamFetchError(f"Upstream HTTP {resp.status_code}")
@@ -241,6 +243,16 @@ def create_cctv_router(
     active_fetcher = fetcher or httpx_upstream_fetcher
     enforce_dns = fetcher is None
 
+    async def fetch_upstream(
+        cam: CctvCameraSpec, url: str, headers: dict[str, str], max_bytes: int, timeout: float
+    ) -> tuple[bytes, str]:
+        if fetcher is None and is_depok_camera(cam):
+            return await httpx_upstream_fetcher(
+                url, headers, max_bytes, timeout,
+                proxy=os.getenv("DEPOK_PROXY_URL", "").strip() or None,
+            )
+        return await active_fetcher(url, headers, max_bytes, timeout)
+
     def require_camera(camera_id: str) -> CctvCameraSpec:
         cam = registry.cameras.get(camera_id)
         if cam is None or not cam.enabled:
@@ -355,8 +367,8 @@ def create_cctv_router(
                     raise HTTPException(404, "No snapshot URL configured for camera")
                 try:
                     validate_upstream_url(upstream, resolve_dns=enforce_dns)
-                    body, content_type = await active_fetcher(
-                        upstream, _upstream_headers(cam), MAX_SNAPSHOT_BYTES, SNAPSHOT_TIMEOUT_SEC
+                    body, content_type = await fetch_upstream(
+                        cam, upstream, _upstream_headers(cam), MAX_SNAPSHOT_BYTES, SNAPSHOT_TIMEOUT_SEC
                     )
                 except SsrfBlockedError as exc:
                     raise HTTPException(403, str(exc)) from exc
@@ -412,8 +424,8 @@ def create_cctv_router(
                 validate_upstream_url(target_url, resolve_dns=enforce_dns)
                 if enforce_dns:
                     await maybe_send_depok_heartbeat(cam)
-                body, _ = await active_fetcher(
-                    target_url, _upstream_headers(cam), MAX_MANIFEST_BYTES, MANIFEST_TIMEOUT_SEC
+                body, _ = await fetch_upstream(
+                    cam, target_url, _upstream_headers(cam), MAX_MANIFEST_BYTES, MANIFEST_TIMEOUT_SEC
                 )
                 rewritten = rewrite_hls_manifest(
                     body.decode("utf-8"),
@@ -523,8 +535,8 @@ def create_cctv_router(
 
         try:
             validate_upstream_url(target_url, resolve_dns=enforce_dns)
-            body, content_type = await active_fetcher(
-                target_url, _upstream_headers(cam), MAX_SEGMENT_BYTES, SEGMENT_TIMEOUT_SEC
+            body, content_type = await fetch_upstream(
+                cam, target_url, _upstream_headers(cam), MAX_SEGMENT_BYTES, SEGMENT_TIMEOUT_SEC
             )
         except SsrfBlockedError as exc:
             raise HTTPException(403, str(exc)) from exc

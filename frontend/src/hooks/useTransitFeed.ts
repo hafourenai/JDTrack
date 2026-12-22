@@ -22,8 +22,7 @@ import type {
   WsInboundMessage,
 } from '@/types/transit';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://127.0.0.1:8000';
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? 'ws://127.0.0.1:8000/api/live';
+import { API_BASE, WS_URL } from '@/lib/env';
 const STATIC_VERSION_RE = /^[a-f0-9]{16}$/;
 export const MAX_BBOX_SPAN = 0.44;
 const VIEW_DEBOUNCE_MS = 250;

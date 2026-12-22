@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import datetime, timedelta
@@ -10,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera
 from backend.cctv_registry import CctvCameraSpec, load_active_registry
 from backend.cctv_security import validate_upstream_url
 from backend.config import Settings
@@ -46,9 +48,16 @@ async def default_http_probe(cam: CctvCameraSpec) -> float:
     headers = {"User-Agent": "JDTrack-CCTV-Health/1.0"}
     if cam.referer_header:
         headers["Referer"] = cam.referer_header
+    proxy = None
+    if is_depok_camera(cam):
+        depok_headers = get_depok_upstream_headers()
+        if not depok_headers:
+            raise RuntimeError("Depok session/cookies missing")
+        headers.update(depok_headers)
+        proxy = os.getenv("DEPOK_PROXY_URL", "").strip() or None
 
     start = time.monotonic()
-    async with httpx.AsyncClient(timeout=PROBE_TIMEOUT_SEC, follow_redirects=False) as client:
+    async with httpx.AsyncClient(timeout=PROBE_TIMEOUT_SEC, follow_redirects=False, proxy=proxy) as client:
         async with client.stream("GET", target, headers=headers) as resp:
             latency_ms = (time.monotonic() - start) * 1000.0
             if resp.status_code >= 400 or 300 <= resp.status_code < 400:

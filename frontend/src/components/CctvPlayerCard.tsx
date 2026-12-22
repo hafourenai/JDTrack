@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { ExternalLink, RefreshCw, Video, WifiOff, X } from 'lucide-react';
 import type { CctvCamera } from '@/types/transit';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://127.0.0.1:8000';
+import { API_BASE } from '@/lib/env';
 
 function resolveStreamUrl(url?: string | null): string | null {
   if (!url) return null;
@@ -92,6 +91,7 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
     if (!video) return;
 
     let hls: Hls | null = null;
+    let visibilityCleanup = () => {};
     setStatus('loading');
 
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -113,12 +113,24 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (data.fatal) setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error');
       });
+      const onVisibilityChange = () => {
+        if (document.hidden) {
+          hls?.stopLoad();
+          video.pause();
+        } else {
+          hls?.startLoad();
+          void video.play().catch(() => setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error'));
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      visibilityCleanup = () => document.removeEventListener('visibilitychange', onVisibilityChange);
     } else {
       setStatus(normalizedSnapshotUrl ? 'snapshot' : 'error');
     }
 
     // Cleanup wajib: hentikan stream segera saat kartu ditutup atau kamera diganti
     return () => {
+      visibilityCleanup();
       if (hls) {
         hls.stopLoad();
         hls.destroy();

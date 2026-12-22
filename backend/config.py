@@ -19,6 +19,7 @@ class Settings:
     cors_origins: str = field(
         default_factory=lambda: os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     )
+    cors_origin_regex: str = field(default_factory=lambda: os.getenv("CORS_ORIGIN_REGEX", ""))
     cctv_registry_path: Path = field(
         default_factory=lambda: Path(os.getenv("CCTV_REGISTRY_PATH", "data/cctv_registry.json"))
     )

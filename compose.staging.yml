@@ -1,0 +1,96 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-transit}
+      POSTGRES_USER: ${POSTGRES_USER:-transit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    command: ["postgres", "-c", "shared_buffers=192MB", "-c", "work_mem=4MB", "-c", "max_connections=40", "-c", "max_wal_size=256MB"]
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - transit_db:/var/lib/postgresql/data
+      - ./db/migrations/001_transit_simulation.sql:/docker-entrypoint-initdb.d/001_transit_simulation.sql:ro
+      - ./db/migrations/002_cctv_registry.sql:/docker-entrypoint-initdb.d/002_cctv_registry.sql:ro
+      - ./db/migrations/003_timetable_details.sql:/docker-entrypoint-initdb.d/003_timetable_details.sql:ro
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transit -d transit"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: &rotated_logs
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "192mb", "--maxmemory-policy", "volatile-lru", "--save", "", "--appendonly", "no"]
+    expose: ["6379"]
+    mem_limit: 256m
+    logging: *rotated_logs
+  api:
+    image: jdtrack-backend:staging
+    build:
+      context: .
+      dockerfile: deploy/staging/Dockerfile.backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-transit}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-transit}
+      STATIC_DIR: /app/data/static
+      DEPOK_SESSION_DIR: /app/.tmp
+    command: ["uvicorn", "backend.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--loop", "uvloop", "--ws-max-size", "4096", "--ws-max-queue", "4"]
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./.tmp:/app/.tmp
+      - ./data/static:/app/data/static:ro
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    mem_limit: 384m
+    logging: *rotated_logs
+  transit_simulator:
+    image: jdtrack-backend:staging
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-transit}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-transit}
+    command: ["python", "-m", "backend.workers.transit_simulator"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    mem_limit: 256m
+    healthcheck: { disable: true }
+    logging: *rotated_logs
+  traffic_poller:
+    image: jdtrack-backend:staging
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment: { REDIS_URL: redis://redis:6379/0 }
+    command: ["python", "-m", "backend.workers.traffic_poller"]
+    depends_on: { redis: { condition: service_started } }
+    mem_limit: 128m
+    healthcheck: { disable: true }
+    logging: *rotated_logs
+  cctv_health:
+    image: jdtrack-backend:staging
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment: { REDIS_URL: redis://redis:6379/0, DEPOK_SESSION_DIR: /app/.tmp }
+    command: ["python", "-m", "backend.workers.cctv_health"]
+    volumes: ["./.tmp:/app/.tmp:ro"]
+    depends_on: { redis: { condition: service_started } }
+    mem_limit: 128m
+    healthcheck: { disable: true }
+    logging: *rotated_logs
+volumes:
+  transit_db:

@@ -399,15 +399,18 @@ def flush_to_redis(
     return store.flush([s for s in states if s.vehicle_id not in overrides])
 
 
-def load_snapshots(path: str) -> dict:
+def load_snapshots(path: str, include_rest: bool = True) -> dict:
     import json
     from pathlib import Path
 
     root = Path(path)
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     data: dict = {}
-    for name in ("core", "patterns", "rest"):
-        data.update(json.loads((root / manifest["files"][name]).read_text(encoding="utf-8")))
+    names = ("core", "patterns", "rest") if include_rest else ("core", "patterns")
+    for name in names:
+        filename = manifest.get("files", {}).get(name)
+        if filename:
+            data.update(json.loads((root / filename).read_text(encoding="utf-8")))
     return data
 
 

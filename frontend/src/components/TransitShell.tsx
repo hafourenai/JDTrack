@@ -610,7 +610,9 @@ export function TransitShell() {
                   <span
                     aria-hidden="true"
                     className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
-                      cam.status === 'online'
+                      cam.stream_state === 'starting'
+                        ? 'bg-amber-500 animate-pulse'
+                        : cam.status === 'online'
                         ? 'bg-primary'
                         : cam.status === 'standby'
                         ? 'bg-sky-400'
@@ -623,7 +625,16 @@ export function TransitShell() {
                 <div className="min-w-0 flex-1">
                   <div className="font-headline text-sm font-semibold truncate">{cam.name}</div>
                   <div className="font-mono text-xs text-on-surface-variant truncate">
-                    {cam.operator} · {cam.corridor}
+                    {cam.operator} ·{' '}
+                    {cam.stream_state === 'starting'
+                      ? 'Menyalakan'
+                      : cam.status === 'online'
+                      ? 'Live'
+                      : cam.status === 'standby'
+                      ? 'Standby'
+                      : cam.status === 'degraded'
+                      ? 'Degraded'
+                      : 'Offline'}
                   </div>
                 </div>
               </button>

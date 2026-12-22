@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import re
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
@@ -72,6 +73,17 @@ def quality(header: str, encoding: str) -> float:
                              1 if encoding == "identity" else q.get("*", 0)))
 
 
+def _ensure_backend_logging() -> None:
+    pkg_log = logging.getLogger("backend")
+    if pkg_log.level == logging.NOTSET:
+        pkg_log.setLevel(logging.INFO)
+    if not pkg_log.handlers and not logging.getLogger().handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     [%(name)s] %(message)s"))
+        pkg_log.addHandler(handler)
+        pkg_log.propagate = False
+
+
 def create_app(
     store: Store | None = None,
     settings: Settings | None = None,
@@ -79,6 +91,7 @@ def create_app(
     cctv_fetcher: UpstreamFetcher | None = None,
     transit_data: dict[str, Any] | None = None,
 ) -> FastAPI:
+    _ensure_backend_logging()
     settings = settings or Settings()
     store = store or RedisStore(settings.redis_url)
     hub = TickHub(settings.max_connections)

@@ -195,7 +195,12 @@ export function TransitMap({
     type: 'FeatureCollection',
     features: camerasRef.current.map((c) => ({
       type: 'Feature',
-      properties: { camera_id: c.camera_id, name: c.name, status: c.status },
+      properties: {
+        camera_id: c.camera_id,
+        name: c.name,
+        status: c.status,
+        visual_status: c.stream_state === 'starting' ? 'starting' : c.status,
+      },
       geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
     })),
   });
@@ -469,8 +474,22 @@ export function TransitMap({
         layout: { visibility: cctvVis },
         paint: {
           'circle-radius': 7,
-          'circle-color': ['match', ['get', 'status'], 'offline', '#7F1D1D', 'standby', '#0C4A6E', isDark ? '#003640' : '#FFFFFF'],
-          'circle-stroke-color': ['match', ['get', 'status'], 'offline', '#EF4444', 'standby', '#38BDF8', isDark ? '#06B6D4' : '#0891B2'],
+          'circle-color': [
+            'match',
+            ['get', 'visual_status'],
+            'offline', '#7F1D1D',
+            'starting', '#78350F',
+            'standby', '#0C4A6E',
+            isDark ? '#003640' : '#FFFFFF',
+          ],
+          'circle-stroke-color': [
+            'match',
+            ['get', 'visual_status'],
+            'offline', '#EF4444',
+            'starting', '#F59E0B',
+            'standby', '#38BDF8',
+            isDark ? '#06B6D4' : '#0891B2',
+          ],
           'circle-stroke-width': 2.5,
         },
       });

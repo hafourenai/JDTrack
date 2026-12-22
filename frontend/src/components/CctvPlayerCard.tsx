@@ -20,6 +20,11 @@ const CAMERA_STATUS_META: Record<
   CctvCamera['status'],
   { label: string; dotClass: string; badgeClass: string }
 > = {
+  standby: {
+    label: 'Standby',
+    dotClass: 'bg-sky-400',
+    badgeClass: 'bg-sky-400/10 border-sky-400/40 text-sky-300',
+  },
   online: {
     label: 'Online',
     dotClass: 'bg-primary',
@@ -59,7 +64,7 @@ function formatCheckedAtWib(iso?: string | null): string {
 
 export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [status, setStatus] = useState<'loading' | 'playing' | 'snapshot' | 'offline' | 'embed' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'playing' | 'snapshot' | 'offline' | 'standby' | 'embed' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
   const [forceRetryOffline, setForceRetryOffline] = useState(false);
 
@@ -76,6 +81,10 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
   useEffect(() => {
     if (isEmbed) {
       setStatus('embed');
+      return;
+    }
+    if (camera.status === 'standby') {
+      setStatus('standby');
       return;
     }
     if (camera.status === 'offline' && !forceRetryOffline) {
@@ -142,6 +151,7 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
   }, [
     camera.camera_id,
     camera.status,
+    camera.stream_state,
     camera.stream_type,
     normalizedStreamUrl,
     normalizedSnapshotUrl,
@@ -236,7 +246,14 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
       </div>
 
       <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-outline">
-        {status === 'offline' ? (
+        {status === 'standby' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-sky-950/40 text-on-surface p-4 text-center">
+            <Video className="w-6 h-6 text-sky-300" />
+            <p className="text-xs font-semibold">Standby (Stream Tidur)</p>
+            <p className="text-[11px] text-on-surface-variant">Kamera aktif di jaringan Dishub Depok tetapi stream HLS sedang standby. Tidak memutar otomatis agar hemat kuota.</p>
+            <button type="button" onClick={() => { setForceRetryOffline(true); setStatus('loading'); setReloadKey((k) => k + 1); }} className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-90">Coba Muat Stream</button>
+          </div>
+        ) : status === 'offline' ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-surface-container/90 text-on-surface p-4 text-center">
             <WifiOff className="w-6 h-6 text-error" />
             <p className="text-xs font-medium">Kamera sedang offline atau tidak merespons.</p>

@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera
+from backend.cctv_registry import is_camera_curated
 from backend.cctv_registry import CctvCameraSpec, load_active_registry
 from backend.cctv_security import validate_upstream_url
 from backend.config import Settings
@@ -90,13 +91,18 @@ async def check_once(
     checked_at = (now or datetime.now(WIB)).astimezone(WIB)
     active_probe: ProbeFn = probe if probe is not None else (mock_probe if mock_mode else default_http_probe)
     existing_map = await asyncio.to_thread(store.cctv_health)
+    settings = Settings()
     results: dict[str, dict] = {}
+    depok_missing_warned = False
 
     for cam in cameras:
-        if not cam.enabled:
+        if not cam.enabled or not is_camera_curated(cam, settings):
             continue
 
         prev = existing_map.get(cam.camera_id, {})
+        if is_depok_camera(cam) and prev.get("stream_state") in {"standby", "offline"}:
+            results[cam.camera_id] = dict(prev)
+            continue
         prev_failures = int(prev.get("consecutive_failures", 0) or 0)
         next_check_at = _parse_iso(prev.get("next_check_at"))
 
@@ -116,6 +122,11 @@ async def check_once(
                 "next_check_at": (checked_at + timedelta(seconds=interval_sec)).isoformat(),
             }
         except Exception as exc:
+            if is_depok_camera(cam) and "session/cookies missing" in str(exc):
+                if not depok_missing_warned:
+                    log.warning("Depok CCTV health probes skipped: session/cookies missing")
+                    depok_missing_warned = True
+                continue
             failures = prev_failures + 1
             if failures < FAILURE_THRESHOLD:
                 status = "degraded"

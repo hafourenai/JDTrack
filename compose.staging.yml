@@ -62,11 +62,12 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       DATABASE_URL: postgresql://${POSTGRES_USER:-transit}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-transit}
+      SIM_USE_SNAPSHOTS: "0"
     command: ["python", "-m", "backend.workers.transit_simulator"]
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
-    mem_limit: 256m
+    mem_limit: 640m
     healthcheck: { disable: true }
     logging: *rotated_logs
   traffic_poller:

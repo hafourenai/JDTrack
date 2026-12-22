@@ -20,6 +20,7 @@ import {
   Radio,
   Route as RouteIcon,
   Search,
+  Compass,
   Sun,
   SunMoon,
   Video,
@@ -118,6 +119,7 @@ function formatDelay(delaySec: number): { text: string; className: string } {
 
 export function TransitShell() {
   const mapRef = useRef<MapLibreMap | null>(null);
+  const [mapPitch, setMapPitch] = useState(0);
   const sheetDragStartYRef = useRef<number | null>(null);
 
   const {
@@ -591,6 +593,8 @@ export function TransitShell() {
                     className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
                       cam.status === 'online'
                         ? 'bg-primary'
+                        : cam.status === 'standby'
+                        ? 'bg-sky-400'
                         : cam.status === 'degraded'
                         ? 'bg-warning'
                         : 'bg-error'
@@ -642,6 +646,7 @@ export function TransitShell() {
             setSelectedCameraFallback(cam);
           }}
           mapInstanceRef={mapRef}
+          onPitchChange={setMapPitch}
         />
       </main>
 
@@ -1054,7 +1059,7 @@ export function TransitShell() {
 
             <footer className="pt-2 border-t border-outline flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
               <span>Arah {Math.round(selectedVehicle.bearing)}°</span>
-              <span>Update {new Date(selectedVehicle.updated_at).toLocaleTimeString('id-ID')}</span>
+              <span>Update {new Date(selectedVehicle.updated_at).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta' })}</span>
             </footer>
           </article>
         )}
@@ -1099,6 +1104,25 @@ export function TransitShell() {
         </aside>
 
         <div className="flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface/90 backdrop-blur-md border border-outline shadow-sm">
+          <button
+            type="button"
+            aria-label="Toggle tampilan 2D atau 3D"
+            title={Math.round(mapPitch) > 0 ? 'Kembali ke 2D' : 'Aktifkan 3D'}
+            onClick={() => {
+              const map = mapRef.current;
+              if (!map) return;
+              const is3d = map.getPitch() > 0;
+              map.easeTo({ pitch: is3d ? 0 : 52, zoom: is3d ? map.getZoom() : Math.max(15, map.getZoom()), duration: 650 });
+            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container font-mono text-[10px] font-bold"
+          >{mapPitch > 0 ? '2D' : '3D'}</button>
+          <button
+            type="button"
+            aria-label="Reset orientasi utara"
+            title="Reset orientasi utara"
+            onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 500 })}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container"
+          ><Compass className="w-4 h-4" /></button>
           <button
             type="button"
             aria-label="Perbesar peta"

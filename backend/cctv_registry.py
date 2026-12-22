@@ -46,6 +46,7 @@ class CctvCameraSpec(BaseModel):
     referer_header: str | None = None
     poll_ttl_sec: int = Field(default=8, ge=1, le=300)
     enabled: bool = True
+    featured: bool = True
 
 
 @dataclass(frozen=True)
@@ -124,10 +125,10 @@ def import_registry_db(database_url: str, registry: CctvRegistry) -> None:
                 INSERT INTO cctv_cameras (
                     camera_id, provider_id, name, corridor, zone, geom, bearing,
                     delivery_mode, stream_type, upstream_stream_url, upstream_snapshot_url,
-                    referer_header, poll_ttl_sec, enabled
+                    referer_header, poll_ttl_sec, enabled, featured
                 ) VALUES (
                     %s, %s, %s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326), %s,
-                    %s, %s, %s, %s, %s, %s, %s
+                    %s, %s, %s, %s, %s, %s, %s, %s
                 )
                 ON CONFLICT (camera_id) DO UPDATE SET
                     provider_id = EXCLUDED.provider_id,
@@ -142,7 +143,8 @@ def import_registry_db(database_url: str, registry: CctvRegistry) -> None:
                     upstream_snapshot_url = EXCLUDED.upstream_snapshot_url,
                     referer_header = EXCLUDED.referer_header,
                     poll_ttl_sec = EXCLUDED.poll_ttl_sec,
-                    enabled = EXCLUDED.enabled
+                    enabled = EXCLUDED.enabled,
+                    featured = EXCLUDED.featured
                 """,
                 (
                     c.camera_id,
@@ -160,11 +162,12 @@ def import_registry_db(database_url: str, registry: CctvRegistry) -> None:
                     c.referer_header,
                     c.poll_ttl_sec,
                     c.enabled,
+                    c.featured,
                 ),
             )
 
 
-def load_registry_db(database_url: str) -> CctvRegistry:
+def load_registry_db(database_url: str, registry_file: Path | None = None) -> CctvRegistry:
     import psycopg
     from psycopg.rows import dict_row
 
@@ -172,27 +175,40 @@ def load_registry_db(database_url: str) -> CctvRegistry:
         providers = {
             row["provider_id"]: CctvProvider.model_validate(row)
             for row in conn.execute(
-                """
-                SELECT provider_id, name, source_type, cors_policy, referer_required, tos_note
-                FROM cctv_providers
-                ORDER BY provider_id
-                """
+                "SELECT provider_id, name, source_type, cors_policy, referer_required, tos_note FROM cctv_providers ORDER BY provider_id"
             ).fetchall()
         }
-        cameras = {
-            row["camera_id"]: CctvCameraSpec.model_validate(row)
-            for row in conn.execute(
-                """
-                SELECT camera_id, provider_id, name, corridor, zone,
-                       ST_X(geom) AS lon, ST_Y(geom) AS lat, bearing,
-                       delivery_mode, stream_type, upstream_stream_url,
-                       upstream_snapshot_url, referer_header, poll_ttl_sec, enabled
-                FROM cctv_cameras
-                ORDER BY camera_id
-                """
+        try:
+            rows = conn.execute(
+                """SELECT camera_id, provider_id, name, corridor, zone, ST_X(geom) AS lon, ST_Y(geom) AS lat,
+                          bearing, delivery_mode, stream_type, upstream_stream_url, upstream_snapshot_url,
+                          referer_header, poll_ttl_sec, enabled, featured FROM cctv_cameras ORDER BY camera_id"""
             ).fetchall()
-        }
+        except psycopg.errors.UndefinedColumn:
+            rows = conn.execute(
+                """SELECT camera_id, provider_id, name, corridor, zone, ST_X(geom) AS lon, ST_Y(geom) AS lat,
+                          bearing, delivery_mode, stream_type, upstream_stream_url, upstream_snapshot_url,
+                          referer_header, poll_ttl_sec, enabled FROM cctv_cameras ORDER BY camera_id"""
+            ).fetchall()
+        cameras = {row["camera_id"]: CctvCameraSpec.model_validate(row) for row in rows}
+    if registry_file is not None:
+        try:
+            local = load_registry_file(registry_file)
+            cameras = {cid: cam.model_copy(update={"featured": local.cameras[cid].featured}) if cid in local.cameras else cam for cid, cam in cameras.items()}
+        except Exception as exc:
+            log.warning("Featured flags unavailable from %s: %s", registry_file, exc)
     return CctvRegistry(providers=providers, cameras=cameras)
+
+
+def is_camera_curated(cam: CctvCameraSpec, settings: Settings) -> bool:
+    override = {item.strip() for item in settings.depok_featured_camera_ids.split(",") if item.strip()}
+    if cam.provider_id == "atcs_depok" and override:
+        return cam.camera_id in override
+    if cam.provider_id == "atcs_depok" and not settings.cctv_curated_only:
+        return True
+    if cam.provider_id == "bsw_kotabogor":
+        return cam.featured
+    return cam.featured
 
 
 def load_active_registry(settings: Settings) -> CctvRegistry:
@@ -200,7 +216,7 @@ def load_active_registry(settings: Settings) -> CctvRegistry:
     if os.getenv("SIM_USE_SNAPSHOTS") == "1":
         return load_registry_file(settings.cctv_registry_path)
     try:
-        return load_registry_db(settings.database_url)
+        return load_registry_db(settings.database_url, settings.cctv_registry_path)
     except Exception as exc:
         log.warning("CCTV DB unavailable (%s); falling back to %s", exc, settings.cctv_registry_path)
         return load_registry_file(settings.cctv_registry_path)

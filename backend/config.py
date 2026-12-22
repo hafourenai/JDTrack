@@ -29,6 +29,8 @@ class Settings:
     cctv_mock_mode: bool = field(
         default_factory=lambda: os.getenv("CCTV_MOCK_MODE", "0") == "1"
     )
+    cctv_curated_only: bool = field(default_factory=lambda: os.getenv("CCTV_CURATED_ONLY", "1") == "1")
+    depok_featured_camera_ids: str = field(default_factory=lambda: os.getenv("DEPOK_FEATURED_CAMERA_IDS", ""))
     sim_time_start_wib: str = field(
         default_factory=lambda: os.getenv("SIM_TIME_START_WIB", "").strip()
     )

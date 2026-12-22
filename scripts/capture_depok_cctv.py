@@ -17,7 +17,7 @@ DEFAULT_DIR = Path(".tmp")
 CCTV_URL = "https://dishub.depok.go.id/cctv"
 
 
-async def capture(out_dir: Path, cctv_url: str) -> None:
+async def capture(out_dir: Path, cctv_url: str, *, registry_path: Path | None = None, only_featured: bool = False) -> None:
     try:
         from playwright.async_api import async_playwright
     except ImportError as exc:
@@ -33,6 +33,12 @@ async def capture(out_dir: Path, cctv_url: str) -> None:
 
     m3u8_urls: list[str] = []
     heartbeat_params: dict[str, str] = {}
+    camera_ips: dict[str, str] = {}
+    curated_ids: set[str] = set()
+    if only_featured and registry_path is not None:
+        from backend.cctv_registry import load_registry_file
+        registry = load_registry_file(registry_path)
+        curated_ids = {cam.camera_id.removeprefix("cam-depok-") for cam in registry.cameras.values() if cam.provider_id == "atcs_depok" and cam.featured}
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=False)
@@ -53,6 +59,20 @@ async def capture(out_dir: Path, cctv_url: str) -> None:
                     print("[POST]", req.url.split("/")[-1], {k: heartbeat_params.get(k) for k in ("ip", "client_token")})
 
         def on_response(resp: Any) -> None:
+            if "/cctv/statuses" in resp.url and resp.status == 200:
+                try:
+                    payload = resp.json()
+                    for cam in payload.get("cameras", []):
+                        if cam.get("ip"):
+                            camera_ips[str(cam["ip"]).replace(".", "")] = str(cam["ip"])
+                except Exception:
+                    pass
+                if only_featured:
+                    records = {str(cam.get("ip", "")).replace(".", ""): cam for cam in payload.get("cameras", [])}
+                    for camera_num in sorted(curated_ids):
+                        record = records.get(camera_num, {})
+                        state = "LIVE" if record.get("status_on") == 1 and record.get("exists") == 1 else "STANDBY"
+                        print(f"[{state}] cam-depok-{camera_num}")
             if ".m3u8" in resp.url and "dishub.depok.go.id" in resp.url and resp.status == 200:
                 ct = (resp.headers.get("content-type") or "").lower()
                 if "mpegurl" in ct or "text/plain" in ct:
@@ -95,6 +115,7 @@ async def capture(out_dir: Path, cctv_url: str) -> None:
             "client_token": heartbeat_params.get("client_token"),
             "_token": heartbeat_params.get("_token"),
             "user_agent": user_agent,
+            "ip_map": {key: camera_ips[key] for key in curated_ids if key in camera_ips} if only_featured else camera_ips,
         }
         session_path.write_text(json.dumps(session_data, indent=2), encoding="utf-8")
 
@@ -109,8 +130,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Capture Dishub Depok CCTV session after manual reCAPTCHA.")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_DIR, help="Directory for saved cookies/session.")
     parser.add_argument("--url", default=CCTV_URL, help="Target CCTV page URL.")
+    parser.add_argument("--only-featured", action="store_true", help="Show and persist only featured registry cameras.")
+    parser.add_argument("--registry", type=Path, default=Path("data/cctv_registry.json"), help="CCTV registry JSON path.")
     args = parser.parse_args()
-    asyncio.run(capture(args.out_dir, args.url))
+    asyncio.run(capture(args.out_dir, args.url, registry_path=args.registry, only_featured=args.only_featured))
 
 
 if __name__ == "__main__":

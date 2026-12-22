@@ -22,13 +22,11 @@ import type {
 } from '@/types/transit';
 
 const STYLE_LIGHT =
-  process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT ??
-  'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+  process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT ?? 'https://tiles.openfreemap.org/styles/positron';
 const STYLE_DARK =
-  process.env.NEXT_PUBLIC_MAP_STYLE_DARK ??
-  'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+  process.env.NEXT_PUBLIC_MAP_STYLE_DARK ?? 'https://tiles.openfreemap.org/styles/dark';
 
-const TEXT_FONT = ['Montserrat Regular'];
+const TEXT_FONT = ['Noto Sans Regular'];
 
 interface TransitMapProps {
   theme: 'light' | 'dark';
@@ -51,6 +49,7 @@ interface TransitMapProps {
   onSelectVehicle: (vehicle: VehicleState) => void;
   onSelectCamera: (camera: CctvCamera) => void;
   mapInstanceRef: React.MutableRefObject<MapLibreMap | null>;
+  onPitchChange?: (pitch: number) => void;
 }
 
 const isEstimated = (s: VehicleState['source']) =>
@@ -77,6 +76,7 @@ export function TransitMap({
   onSelectVehicle,
   onSelectCamera,
   mapInstanceRef,
+  onPitchChange,
 }: TransitMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const currentStyleRef = useRef<'light' | 'dark'>(theme);
@@ -222,6 +222,41 @@ export function TransitMap({
   const attachCustomLayers = (map: MapLibreMap, activeTheme: 'light' | 'dark') => {
     const isDark = activeTheme === 'dark';
     const cctvVis = showCctvRef.current ? 'visible' : 'none';
+    map.setSky({
+      'sky-color': isDark ? '#050811' : '#BAE6FD',
+      'horizon-color': isDark ? '#0F172A' : '#F0F9FF',
+      'fog-color': isDark ? '#0F172A' : '#F0F9FF',
+      'sky-horizon-blend': 0.35,
+      'horizon-fog-blend': 0.2,
+      'fog-ground-blend': 0.15,
+    });
+    const buildingLayerId = 'jdtrack-3d-buildings';
+    for (const layer of map.getStyle().layers) {
+      if (layer.type === 'fill-extrusion' && layer.id !== buildingLayerId) {
+        map.setLayoutProperty(layer.id, 'visibility', 'none');
+      }
+    }
+    if (!map.getLayer(buildingLayerId) && map.getSource('openmaptiles')) {
+      const firstLabel = map.getStyle().layers.find(
+        (layer) => layer.type === 'symbol' && Boolean(layer.layout?.['text-field'])
+      )?.id;
+      map.addLayer({
+        id: buildingLayerId,
+        type: 'fill-extrusion',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        minzoom: 14.5,
+        filter: ['all', ['!=', ['get', 'hide_3d'], true]],
+        paint: {
+          'fill-extrusion-color': isDark ? '#26364D' : '#A7B6C7',
+          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2, ['coalesce', ['get', 'render_height'], ['get', 'height'], 12]],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], ['get', 'min_height'], 0],
+          'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2, 0.82],
+        },
+      }, firstLabel);
+    } else if (map.getLayer(buildingLayerId)) {
+      map.setPaintProperty(buildingLayerId, 'fill-extrusion-color', isDark ? '#26364D' : '#A7B6C7');
+    }
     const trafficVis = showTrafficRef.current ? 'visible' : 'none';
     const estVis = showEstimatedRef.current ? 'visible' : 'none';
 
@@ -434,8 +469,8 @@ export function TransitMap({
         layout: { visibility: cctvVis },
         paint: {
           'circle-radius': 7,
-          'circle-color': isDark ? '#003640' : '#FFFFFF',
-          'circle-stroke-color': isDark ? '#06B6D4' : '#0891B2',
+          'circle-color': ['match', ['get', 'status'], 'offline', '#7F1D1D', 'standby', '#0C4A6E', isDark ? '#003640' : '#FFFFFF'],
+          'circle-stroke-color': ['match', ['get', 'status'], 'offline', '#EF4444', 'standby', '#38BDF8', isDark ? '#06B6D4' : '#0891B2'],
           'circle-stroke-width': 2.5,
         },
       });
@@ -570,6 +605,7 @@ export function TransitMap({
       style: currentStyleRef.current === 'dark' ? STYLE_DARK : STYLE_LIGHT,
       center: [106.8272, -6.1920], // Central Jakarta corridor (Bundaran HI / Gondangdia / Menteng)
       zoom: 12.6,
+      maxPitch: 65,
       attributionControl: false,
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
@@ -586,6 +622,7 @@ export function TransitMap({
     map.on('style.load', () => attachCustomLayers(map, currentStyleRef.current));
     map.on('load', emitBounds);
     map.on('moveend', emitBounds);
+    map.on('pitchend', () => onPitchChange?.(map.getPitch()));
 
     const handleBreakFollow = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent && followVehicleIdRef.current !== null) {

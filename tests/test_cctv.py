@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.cctv import MAX_SNAPSHOT_BYTES, PayloadTooLargeError, rewrite_hls_manifest
 from backend.api.main import create_app
-from backend.cctv_registry import CctvCameraSpec, CctvProvider, CctvRegistry, build_jabodetabek_seed, parse_registry_payload
+from backend.cctv_registry import CctvCameraSpec, CctvProvider, CctvRegistry, build_jabodetabek_seed, load_registry_file, parse_registry_payload
 from backend.cctv_security import SsrfBlockedError, validate_upstream_url
 from backend.config import Settings
 from backend.store import MemoryStore

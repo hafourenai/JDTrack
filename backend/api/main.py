@@ -94,7 +94,7 @@ def create_app(
         else:
             task = asyncio.create_task(hub.listen(settings.redis_url))
         if cctv_fetcher is None and not settings.cctv_mock_mode:
-            depok_task = asyncio.create_task(run_depok_keepalive_loop(registry))
+            depok_task = asyncio.create_task(run_depok_keepalive_loop(registry, store=store, settings=settings))
         yield
         if isinstance(store, MemoryStore):
             store.on_tick = None
@@ -214,7 +214,9 @@ def create_app(
 
     app.state.cctv_registry = registry
     app.include_router(
-        create_cctv_router(store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher)
+        create_cctv_router(
+            store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher, settings=settings
+        )
     )
     app.include_router(
         create_crowd_router(store, settings.static_dir, transit_data=transit_data)

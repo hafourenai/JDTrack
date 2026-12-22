@@ -19,7 +19,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
 from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera, maybe_send_depok_heartbeat
-from backend.cctv_registry import CctvCameraSpec, CctvRegistry
+from backend.cctv_registry import CctvCameraSpec, CctvRegistry, is_camera_curated
+from backend.config import Settings
 from backend.cctv_security import SsrfBlockedError, validate_upstream_url
 from backend.store import RedisError, Store
 
@@ -31,7 +32,7 @@ SNAPSHOT_TIMEOUT_SEC = 5.0
 MANIFEST_TIMEOUT_SEC = 5.0
 SEGMENT_TIMEOUT_SEC = 8.0
 MANIFEST_CACHE_TTL_SEC = 2
-VALID_STATUSES = {"online", "degraded", "offline"}
+VALID_STATUSES = {"online", "standby", "degraded", "offline"}
 ALLOWED_SEGMENT_EXTS = {".ts", ".m4s", ".mp4", ".aac", ".m3u8", ".vtt", ".key"}
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -236,12 +237,14 @@ def create_cctv_router(
     *,
     mock_mode: bool = False,
     fetcher: UpstreamFetcher | None = None,
+    settings: Settings | None = None,
 ) -> APIRouter:
     """Create the `/api/cctv` FastAPI router bound to a store and immutable registry."""
     router = APIRouter(prefix="/api/cctv", tags=["cctv"])
     locks: dict[str, asyncio.Lock] = {cid: asyncio.Lock() for cid in registry.cameras}
     active_fetcher = fetcher or httpx_upstream_fetcher
     enforce_dns = fetcher is None
+    app_settings = settings or Settings()
 
     async def fetch_upstream(
         cam: CctvCameraSpec, url: str, headers: dict[str, str], max_bytes: int, timeout: float
@@ -265,11 +268,12 @@ def create_cctv_router(
         bbox: str | None = Query(default=None),
         zone: str | None = Query(default=None),
         status: str | None = Query(default=None),
+        include_uncurated: bool = Query(default=False),
     ) -> Response:
         bounds = _parse_bbox(bbox) if bbox else None
         status_filter = status.lower().strip() if status else None
         if status_filter and status_filter not in VALID_STATUSES:
-            raise HTTPException(400, "status must be one of online, degraded, offline")
+            raise HTTPException(400, "status must be one of online, standby, degraded, offline")
         zone_filter = zone.lower().strip() if zone else None
 
         try:
@@ -281,6 +285,8 @@ def create_cctv_router(
         for cam in registry.cameras.values():
             if not cam.enabled:
                 continue
+            if not include_uncurated and not is_camera_curated(cam, app_settings):
+                continue
             if bounds is not None:
                 w, s, e, n = bounds
                 if not (w <= cam.lon <= e and s <= cam.lat <= n):
@@ -291,6 +297,9 @@ def create_cctv_router(
             cam_status = str(health.get("status", "online"))
             if cam_status not in VALID_STATUSES:
                 cam_status = "online"
+            stream_state = str(health.get("stream_state", "live" if cam_status == "online" else "standby" if cam_status == "standby" else "offline"))
+            if stream_state not in {"live", "standby", "offline"}:
+                stream_state = "offline"
             if status_filter and cam_status != status_filter:
                 continue
 
@@ -310,6 +319,8 @@ def create_cctv_router(
                     "stream_url": stream_url,
                     "snapshot_url": snapshot_url,
                     "status": cam_status,
+                    "stream_state": stream_state,
+                    "featured": cam.featured,
                     "delivery_mode": cam.delivery_mode,
                     "poll_ttl_sec": cam.poll_ttl_sec,
                     "checked_at": health.get("checked_at"),

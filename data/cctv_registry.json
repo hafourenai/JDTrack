@@ -33,7 +33,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-bogor-108",
@@ -50,7 +51,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-bogor-130",
@@ -67,7 +69,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-bogor-133",
@@ -84,7 +87,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-bogor-134",
@@ -101,7 +105,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-bogor-135",
@@ -118,7 +123,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-bogor-142",
@@ -135,7 +141,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-bogor-143",
@@ -152,7 +159,8 @@
       "upstream_snapshot_url": null,
       "referer_header": null,
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-2022802",
@@ -169,7 +177,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-2022805",
@@ -186,7 +195,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-2022803",
@@ -203,7 +213,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-2022804",
@@ -220,7 +231,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-2022808",
@@ -237,7 +249,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-2022809",
@@ -254,7 +267,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228012",
@@ -271,7 +285,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228016",
@@ -288,7 +303,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-20228020",
@@ -305,7 +321,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228021",
@@ -322,7 +339,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228025",
@@ -339,7 +357,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228024",
@@ -356,7 +375,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-20228030",
@@ -373,7 +393,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10109058",
@@ -390,7 +411,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10109059",
@@ -407,7 +429,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10109034",
@@ -424,7 +447,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10109035",
@@ -441,7 +465,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-10109042",
@@ -458,7 +483,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-10109066",
@@ -475,7 +501,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-1010902",
@@ -492,7 +519,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-1010903",
@@ -509,7 +537,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-10109018",
@@ -526,7 +555,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-103023131",
@@ -543,7 +573,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-1030273",
@@ -560,7 +591,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-10301860",
@@ -577,7 +609,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228010",
@@ -594,7 +627,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228011",
@@ -611,7 +645,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228051",
@@ -628,7 +663,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228052",
@@ -645,7 +681,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228053",
@@ -662,7 +699,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228054",
@@ -679,7 +717,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228060",
@@ -696,7 +735,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-20228061",
@@ -713,7 +753,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228064",
@@ -730,7 +771,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228065",
@@ -747,7 +789,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228067",
@@ -764,7 +807,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228068",
@@ -781,7 +825,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10109060",
@@ -798,7 +843,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10109050",
@@ -815,7 +861,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-10109011",
@@ -832,7 +879,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-10109043",
@@ -849,7 +897,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10109010",
@@ -866,7 +915,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10301869",
@@ -883,7 +933,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10301829",
@@ -900,7 +951,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-10301876",
@@ -917,7 +969,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10301877",
@@ -934,7 +987,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-10301844",
@@ -951,7 +1005,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228014",
@@ -968,7 +1023,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228015",
@@ -985,7 +1041,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228069",
@@ -1002,7 +1059,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-20228013",
@@ -1019,7 +1077,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228017",
@@ -1036,7 +1095,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228022",
@@ -1053,7 +1113,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228023",
@@ -1070,7 +1131,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228062",
@@ -1087,7 +1149,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228026",
@@ -1104,7 +1167,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228027",
@@ -1121,7 +1185,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-2022806",
@@ -1138,7 +1203,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-2022807",
@@ -1155,7 +1221,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228070",
@@ -1172,7 +1239,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228028",
@@ -1189,7 +1257,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-20228029",
@@ -1206,7 +1275,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228063",
@@ -1223,7 +1293,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": true
     },
     {
       "camera_id": "cam-depok-20228056",
@@ -1240,7 +1311,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false
+      "enabled": false,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-20228057",
@@ -1257,7 +1329,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     },
     {
       "camera_id": "cam-depok-1030274",
@@ -1274,7 +1347,8 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": true
+      "enabled": true,
+      "featured": false
     }
   ]
 }

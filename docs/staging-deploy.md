@@ -26,7 +26,7 @@ df -h /
 docker stats --no-stream
 ```
 
-The API is bound only to `127.0.0.1:8000`; expose it through Cloudflare Tunnel or another authenticated/controlled reverse proxy. Postgres is bound to loopback port 5433; Redis is internal to the Compose network.
+The API is bound only to `127.0.0.1:8000`; expose it through Cloudflare Tunnel or another authenticated/controlled reverse proxy. Container memory ceilings total about 2.25 GiB, including a 640 MiB allowance for `transit_simulator`. Postgres is bound to loopback port 5433; Redis is internal to the Compose network.
 
 ## Seed data
 

@@ -99,7 +99,9 @@ export interface CctvCamera {
   stream_type: 'hls' | 'snapshot';
   stream_url: string;
   snapshot_url?: string | null;
-  status: 'online' | 'degraded' | 'offline';
+  status: 'online' | 'standby' | 'degraded' | 'offline';
+  stream_state?: 'live' | 'standby' | 'offline';
+  featured?: boolean;
   delivery_mode?: 'direct' | 'proxy_snapshot' | 'proxy_hls' | 'embed';
   poll_ttl_sec?: number;
   checked_at?: string | null;

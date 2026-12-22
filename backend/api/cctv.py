@@ -269,8 +269,10 @@ def create_cctv_router(
         zone: str | None = Query(default=None),
         status: str | None = Query(default=None),
         include_uncurated: bool = Query(default=False),
+        all: bool = Query(default=False),
     ) -> Response:
         bounds = _parse_bbox(bbox) if bbox else None
+        show_all = include_uncurated or all
         status_filter = status.lower().strip() if status else None
         if status_filter and status_filter not in VALID_STATUSES:
             raise HTTPException(400, "status must be one of online, standby, degraded, offline")
@@ -285,7 +287,7 @@ def create_cctv_router(
         for cam in registry.cameras.values():
             if not cam.enabled:
                 continue
-            if not include_uncurated and not is_camera_curated(cam, app_settings):
+            if not show_all and not is_camera_curated(cam, app_settings):
                 continue
             if bounds is not None:
                 w, s, e, n = bounds
@@ -447,6 +449,18 @@ def create_cctv_router(
             except SsrfBlockedError as exc:
                 raise HTTPException(403, str(exc)) from exc
             except (UpstreamFetchError, UnicodeDecodeError) as exc:
+                try:
+                    health = (await asyncio.to_thread(store.cctv_health)).get(cam.camera_id, {})
+                except RedisError:
+                    health = {}
+                if health.get("stream_state") == "standby" or health.get("status") == "standby":
+                    raise HTTPException(
+                        503,
+                        detail={
+                            "message": "Camera stream is currently standby (exists=0)",
+                            "stream_state": "standby",
+                        },
+                    ) from exc
                 raise HTTPException(502, str(exc)) from exc
 
             try:

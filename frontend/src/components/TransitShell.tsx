@@ -122,6 +122,8 @@ export function TransitShell() {
   const [mapPitch, setMapPitch] = useState(0);
   const sheetDragStartYRef = useRef<number | null>(null);
 
+  const [showAllCameras, setShowAllCameras] = useState(false);
+
   const {
     meta,
     isFeedLive,
@@ -136,7 +138,7 @@ export function TransitShell() {
     animatedMapRef,
     patternMapRef,
     sendViewport,
-  } = useTransitFeed();
+  } = useTransitFeed(showAllCameras);
 
   const { preference, resolvedTheme, clockLabel, cyclePreference } = useTimeTheme(
     meta?.server_time
@@ -560,7 +562,24 @@ export function TransitShell() {
       )}
 
       {activeTab === 'cctv' && (
-        <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
+        <>
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAllCameras((v) => !v)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                showAllCameras
+                  ? 'bg-secondary-container text-on-secondary-container border-secondary/50'
+                  : 'bg-surface-container border-outline text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              {showAllCameras ? 'Menampilkan semua titik aktif' : 'Hanya titik utama (22)'}
+            </button>
+            <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+              {filteredCameras.length} kamera
+            </span>
+          </div>
+          <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
           {filteredCameras.length === 0 ? (
             <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant flex flex-col items-center gap-1.5">
               <Video className="w-5 h-5 text-on-surface-variant/70" />
@@ -610,7 +629,8 @@ export function TransitShell() {
               </button>
             ))
           )}
-        </div>
+          </div>
+        </>
       )}
     </>
   );

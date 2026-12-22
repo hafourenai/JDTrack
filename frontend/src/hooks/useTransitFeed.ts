@@ -81,7 +81,7 @@ export function clampViewportBbox(
   return { bbox: [rw, rs, re, rn], clamped };
 }
 
-export function useTransitFeed() {
+export function useTransitFeed(showAllCameras = false) {
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [isTruncated, setIsTruncated] = useState(false);
@@ -192,7 +192,10 @@ export function useTransitFeed() {
     let active = true;
     const fetchCctv = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/cctv/cameras`, { cache: 'no-store' });
+        const url = showAllCameras
+          ? `${API_BASE}/api/cctv/cameras?all=true`
+          : `${API_BASE}/api/cctv/cameras`;
+        const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: RawRestPayload = await res.json();
         if (!active) return;
@@ -215,7 +218,7 @@ export function useTransitFeed() {
       active = false;
       window.clearInterval(id);
     };
-  }, []);
+  }, [showAllCameras]);
 
   // 3. WebSocket /api/live with exponential backoff
   useEffect(() => {

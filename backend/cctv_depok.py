@@ -24,7 +24,9 @@ HEARTBEAT_INTERVAL_SEC = 20.0
 _last_heartbeat_at: dict[str, float] = {}
 _auth_backoff_until = 0.0
 _auth_backoff_sec = 60.0
-_session_signature: tuple[int, int] | None = None
+_session_signature: tuple[Path, int, int, int, int] | None = None
+_cached_session: dict[str, Any] | None = None
+_cached_cookies: list[dict[str, Any]] | None = None
 _missing_session_warned = False
 _last_standby_ids: frozenset[str] | None = None
 
@@ -38,22 +40,75 @@ def _proxy_options() -> dict[str, str]:
     return {"proxy": proxy} if proxy else {}
 
 
-def _session_state(base: Path) -> bool:
-    global _session_signature, _auth_backoff_until, _auth_backoff_sec
+def _atomic_write_json(path: Path, data: Any) -> None:
+    tmp_path = path.with_name(f".{path.name}.tmp")
+    tmp_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def _refresh_signature(base: Path) -> None:
+    global _session_signature
     try:
-        signature = ((base / "depok_session.json").stat().st_mtime_ns,
-                     (base / "depok_cookies.json").stat().st_mtime_ns)
+        s_stat = (base / "depok_session.json").stat()
+        c_stat = (base / "depok_cookies.json").stat()
+        _session_signature = (
+            base.resolve(),
+            s_stat.st_mtime_ns,
+            s_stat.st_size,
+            c_stat.st_mtime_ns,
+            c_stat.st_size,
+        )
     except OSError:
-        return False
+        pass
+
+
+def _load_session_bundle(base: Path) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None]:
+    """Auto-reload session/cookies when mtime or size changes, safely ignoring partial writes."""
+    global _session_signature, _cached_session, _cached_cookies
+    global _auth_backoff_until, _auth_backoff_sec
+    session_path = base / "depok_session.json"
+    cookies_path = base / "depok_cookies.json"
+    try:
+        s_stat = session_path.stat()
+        c_stat = cookies_path.stat()
+        signature = (
+            base.resolve(),
+            s_stat.st_mtime_ns,
+            s_stat.st_size,
+            c_stat.st_mtime_ns,
+            c_stat.st_size,
+        )
+    except OSError:
+        return None, None
+
     if signature != _session_signature:
+        try:
+            session_obj = json.loads(session_path.read_text(encoding="utf-8"))
+            cookies_obj = json.loads(cookies_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            # Partial upload in progress: keep previous valid bundle if available.
+            return _cached_session, _cached_cookies
+        if not isinstance(session_obj, dict) or not isinstance(cookies_obj, list):
+            return _cached_session, _cached_cookies
+
+        if _session_signature is not None and _session_signature[0] == signature[0]:
+            log.info("Reloaded Dishub Depok session/cookies after file update in %s", base)
         _session_signature = signature
+        _cached_session = session_obj
+        _cached_cookies = cookies_obj
         _auth_backoff_until = 0.0
         _auth_backoff_sec = 60.0
-    return True
+
+    return _cached_session, _cached_cookies
+
+
+def _session_state(base: Path) -> bool:
+    session, cookies = _load_session_bundle(base)
+    return session is not None and cookies is not None
 
 
 def _auth_backoff_active(base: Path) -> bool:
-    _session_state(base)
+    _load_session_bundle(base)
     return time.monotonic() < _auth_backoff_until
 
 
@@ -76,13 +131,16 @@ def _read_json(path: Path) -> Any:
 
 def get_depok_upstream_headers(session_dir: Path | None = None) -> dict[str, str]:
     base = _session_dir(session_dir)
+    session, cookies = _load_session_bundle(base)
+    if session is None:
+        session = _read_json(base / "depok_session.json")
+    if cookies is None:
+        cookies = _read_json(base / "depok_cookies.json")
     headers: dict[str, str] = {}
-    cookies = _read_json(base / "depok_cookies.json")
     if isinstance(cookies, list):
         pairs = [f"{c['name']}={c['value']}" for c in cookies if isinstance(c, dict) and c.get("name") and c.get("value") is not None]
         if pairs:
             headers["Cookie"] = "; ".join(pairs)
-    session = _read_json(base / "depok_session.json")
     if isinstance(session, dict) and session.get("user_agent"):
         headers["User-Agent"] = str(session["user_agent"])
     return headers
@@ -94,22 +152,31 @@ def _camera_num(cam: CctvCameraSpec) -> str:
     return Path(urlsplit(cam.upstream_stream_url or "").path).stem
 
 
-def _load_cookies_jar(path: Path) -> httpx.Cookies:
+def _cookies_jar_from_list(cookies: list[dict[str, Any]] | None) -> httpx.Cookies:
     jar = httpx.Cookies()
-    cookies = _read_json(path)
     if isinstance(cookies, list):
         for c in cookies:
             if isinstance(c, dict) and c.get("name") and c.get("value") is not None:
-                jar.set(str(c["name"]), str(c["value"]), domain=str(c.get("domain") or "dishub.depok.go.id"), path=str(c.get("path") or "/"))
+                jar.set(
+                    str(c["name"]),
+                    str(c["value"]),
+                    domain=str(c.get("domain") or "dishub.depok.go.id"),
+                    path=str(c.get("path") or "/"),
+                )
     return jar
 
 
-def _persist_cookies_if_updated(resp: httpx.Response, client: httpx.AsyncClient, path: Path) -> None:
+def _persist_cookies_if_updated(
+    resp: httpx.Response, client: httpx.AsyncClient, path: Path, base: Path
+) -> None:
+    global _cached_cookies
     if not resp.headers.get("set-cookie"):
         return
     cookies = [{"name": c.name, "value": c.value, "domain": c.domain, "path": c.path} for c in client.cookies.jar]
     try:
-        path.write_text(json.dumps(cookies, indent=2), encoding="utf-8")
+        _atomic_write_json(path, cookies)
+        _cached_cookies = cookies
+        _refresh_signature(base)
     except OSError as exc:
         log.warning("Unable to persist Depok cookies: %s", exc)
 
@@ -118,10 +185,10 @@ async def maybe_send_depok_heartbeat(cam: CctvCameraSpec, session_dir: Path | No
     if not is_depok_camera(cam):
         return
     base = _session_dir(session_dir)
-    if not _session_state(base) or _auth_backoff_active(base):
+    session, cookies = _load_session_bundle(base)
+    if session is None or cookies is None or _auth_backoff_active(base):
         return
-    session = _read_json(base / "depok_session.json")
-    if not isinstance(session, dict) or not session.get("_token") or not session.get("client_token"):
+    if not session.get("_token") or not session.get("client_token"):
         return
     ip = (session.get("ip_map") or {}).get(_camera_num(cam)) if isinstance(session.get("ip_map"), dict) else None
     ip = ip or session.get("ip")
@@ -129,17 +196,63 @@ async def maybe_send_depok_heartbeat(cam: CctvCameraSpec, session_dir: Path | No
         return
     ip = str(ip)
     now = time.monotonic()
-    if now - _last_heartbeat_at.get(str(ip), 0.0) < HEARTBEAT_INTERVAL_SEC:
+    if now - _last_heartbeat_at.get(ip, 0.0) < HEARTBEAT_INTERVAL_SEC:
         return
-    _last_heartbeat_at[str(ip)] = now
-    headers = {"User-Agent": str(session.get("user_agent") or "Mozilla/5.0"), "Referer": DEPOK_REFERER, "Origin": DEPOK_BASE_URL}
-    async with httpx.AsyncClient(cookies=_load_cookies_jar(base / "depok_cookies.json"), headers=headers, timeout=5, **_proxy_options()) as client:
-        resp = await client.post(f"{DEPOK_BASE_URL}/cctv/heartbeat", data={"ip": ip, "client_token": session["client_token"], "_token": session["_token"]})
-        if resp.status_code in (401, 403, 419):
-            _mark_auth_expired()
-            log.warning("Depok heartbeat auth expired (HTTP %s); backing off", resp.status_code)
-        else:
-            _persist_cookies_if_updated(resp, client, base / "depok_cookies.json")
+    _last_heartbeat_at[ip] = now
+    headers = {
+        "User-Agent": str(session.get("user_agent") or "Mozilla/5.0"),
+        "Referer": DEPOK_REFERER,
+        "Origin": DEPOK_BASE_URL,
+        "X-Requested-With": "XMLHttpRequest",
+    }
+    try:
+        async with httpx.AsyncClient(
+            cookies=_cookies_jar_from_list(cookies),
+            headers=headers,
+            timeout=5,
+            **_proxy_options(),
+        ) as client:
+            resp = await client.post(
+                f"{DEPOK_BASE_URL}/cctv/heartbeat",
+                data={"ip": ip, "client_token": session["client_token"], "_token": session["_token"]},
+            )
+            if resp.status_code in (401, 403, 419):
+                _mark_auth_expired()
+                log.warning("Depok heartbeat auth expired (HTTP %s); backing off", resp.status_code)
+            else:
+                _persist_cookies_if_updated(resp, client, base / "depok_cookies.json", base)
+    except httpx.HTTPError as exc:
+        log.debug("Depok on-demand heartbeat failed for ip=%s: %s", ip, exc)
+
+
+async def _send_single_heartbeat(
+    client: httpx.AsyncClient,
+    sem: asyncio.Semaphore,
+    ip: str,
+    token: str,
+    csrf: str,
+    cookies_path: Path,
+    base: Path,
+) -> bool:
+    """Send heartbeat for one IP with fault isolation so one failure never blocks others."""
+    async with sem:
+        try:
+            resp = await client.post(
+                f"{DEPOK_BASE_URL}/cctv/heartbeat",
+                data={"ip": ip, "client_token": token, "_token": csrf},
+                headers={"Origin": DEPOK_BASE_URL, "X-Requested-With": "XMLHttpRequest"},
+            )
+            if resp.status_code in (401, 403, 419):
+                _mark_auth_expired()
+                log.warning("Depok heartbeat auth expired (HTTP %s) on ip=%s", resp.status_code, ip)
+                return False
+            if resp.status_code >= 400:
+                log.warning("Depok heartbeat HTTP %s for ip=%s", resp.status_code, ip)
+            else:
+                _persist_cookies_if_updated(resp, client, cookies_path, base)
+        except httpx.HTTPError as exc:
+            log.debug("Depok heartbeat error for ip=%s: %s", ip, exc)
+        return True
 
 
 async def run_depok_keepalive_loop(
@@ -151,42 +264,61 @@ async def run_depok_keepalive_loop(
     interval_sec: float = HEARTBEAT_INTERVAL_SEC,
     status_poll_sec: float = 45.0,
 ) -> None:
-    global _missing_session_warned, _last_standby_ids
+    global _missing_session_warned, _last_standby_ids, _cached_session
     depok_cameras = {cam.camera_id: cam for cam in registry.cameras.values() if is_depok_camera(cam)}
     if not depok_cameras:
         return
     settings = settings or Settings()
     base = _session_dir(session_dir)
-    last_status_poll = 0.0
+    last_status_poll = -status_poll_sec
     ip_map: dict[str, str] = {}
     live_ips: set[str] = set()
+    hb_semaphore = asyncio.Semaphore(4)
+
     while True:
         try:
-            if not _session_state(base):
+            session, cookies = _load_session_bundle(base)
+            if session is None or cookies is None:
                 if not _missing_session_warned:
                     log.info("Depok session files missing; keep-alive waits for upload")
                     _missing_session_warned = True
                 await asyncio.sleep(interval_sec)
                 continue
             _missing_session_warned = False
-            session = _read_json(base / "depok_session.json")
-            if not isinstance(session, dict) or not session.get("_token"):
+            if not session.get("_token"):
                 await asyncio.sleep(interval_sec)
                 continue
             if _auth_backoff_active(base):
-                await asyncio.sleep(min(interval_sec, max(1, _auth_backoff_until - time.monotonic())))
+                await asyncio.sleep(min(interval_sec, max(1.0, _auth_backoff_until - time.monotonic())))
                 continue
-            async with httpx.AsyncClient(cookies=_load_cookies_jar(base / "depok_cookies.json"), headers={"User-Agent": str(session.get("user_agent") or "Mozilla/5.0"), "Referer": DEPOK_REFERER}, timeout=8, **_proxy_options()) as client:
+
+            cookies_path = base / "depok_cookies.json"
+            async with httpx.AsyncClient(
+                cookies=_cookies_jar_from_list(cookies),
+                headers={"User-Agent": str(session.get("user_agent") or "Mozilla/5.0"), "Referer": DEPOK_REFERER},
+                timeout=8,
+                **_proxy_options(),
+            ) as client:
                 now = time.monotonic()
                 if now - last_status_poll >= status_poll_sec:
-                    response = await client.get(f"{DEPOK_BASE_URL}/cctv/statuses?_={int(time.time() * 1000)}", headers={"X-Requested-With": "XMLHttpRequest"})
+                    response = await client.get(
+                        f"{DEPOK_BASE_URL}/cctv/statuses?_={int(time.time() * 1000)}",
+                        headers={"X-Requested-With": "XMLHttpRequest"},
+                    )
                     if response.status_code in (401, 403, 419):
                         _mark_auth_expired()
+                        log.warning("Depok statuses auth expired (HTTP %s); backing off", response.status_code)
+                        await asyncio.sleep(min(interval_sec, 30.0))
                         continue
                     response.raise_for_status()
                     last_status_poll = now
+                    _persist_cookies_if_updated(response, client, cookies_path, base)
                     records = response.json().get("cameras") or []
-                    ip_map = {number: str(c["ip"]).strip() for c in records if c.get("ip") for number in (str(c["ip"]).replace(".", ""),)}
+                    ip_map = {
+                        str(c["ip"]).replace(".", ""): str(c["ip"]).strip()
+                        for c in records
+                        if c.get("ip")
+                    }
                     by_num = {str(c.get("ip", "")).replace(".", ""): c for c in records if c.get("ip")}
                     standby: set[str] = set()
                     live_ips.clear()
@@ -207,26 +339,48 @@ async def run_depok_keepalive_loop(
                         else:
                             state, status = "offline", "offline"
                         if store is not None:
-                            await asyncio.to_thread(store.set_cctv_health, cid, {"status": status, "stream_state": state, "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+                            await asyncio.to_thread(
+                                store.set_cctv_health,
+                                cid,
+                                {
+                                    "status": status,
+                                    "stream_state": state,
+                                    "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                                },
+                            )
                     frozen = frozenset(standby)
                     if standby and frozen != _last_standby_ids:
                         log.warning("Depok curated cameras in standby: %s", ", ".join(sorted(standby)))
                     _last_standby_ids = frozen
-                    session["ip_map"] = ip_map
-                    try:
-                        (base / "depok_session.json").write_text(json.dumps(session, indent=2), encoding="utf-8")
-                    except OSError as exc:
-                        log.warning("Unable to persist Depok IP map: %s", exc)
+                    if ip_map and session.get("ip_map") != ip_map:
+                        updated_session = dict(session)
+                        updated_session["ip_map"] = ip_map
+                        try:
+                            _atomic_write_json(base / "depok_session.json", updated_session)
+                            _cached_session = updated_session
+                            _refresh_signature(base)
+                        except OSError as exc:
+                            log.warning("Unable to persist Depok IP map: %s", exc)
+
                 token = str(session.get("client_token") or f"v_{secrets.token_hex(8)}")
-                for ip in sorted(live_ips):
-                    if time.monotonic() - _last_heartbeat_at.get(ip, 0.0) < interval_sec - 2:
-                        continue
+                csrf = str(session["_token"])
+                due_ips = [
+                    ip
+                    for ip in sorted(live_ips)
+                    if time.monotonic() - _last_heartbeat_at.get(ip, 0.0) >= interval_sec - 2.0
+                ]
+                for ip in due_ips:
                     _last_heartbeat_at[ip] = time.monotonic()
-                    resp = await client.post(f"{DEPOK_BASE_URL}/cctv/heartbeat", data={"ip": ip, "client_token": token, "_token": session["_token"]}, headers={"Origin": DEPOK_BASE_URL, "X-Requested-With": "XMLHttpRequest"})
-                    if resp.status_code in (401, 403, 419):
-                        _mark_auth_expired()
-                        break
-                    _persist_cookies_if_updated(resp, client, base / "depok_cookies.json")
+                if due_ips:
+                    await asyncio.gather(
+                        *(
+                            _send_single_heartbeat(
+                                client, hb_semaphore, ip, token, csrf, cookies_path, base
+                            )
+                            for ip in due_ips
+                        ),
+                        return_exceptions=True,
+                    )
         except asyncio.CancelledError:
             raise
         except Exception as exc:

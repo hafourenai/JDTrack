@@ -100,9 +100,12 @@ async def check_once(
             continue
 
         prev = existing_map.get(cam.camera_id, {})
-        if is_depok_camera(cam) and prev.get("stream_state") in {"standby", "offline"}:
-            results[cam.camera_id] = dict(prev)
-            continue
+        if is_depok_camera(cam):
+            if prev.get("stream_state") in {"standby", "starting", "offline"} or prev.get("status") == "standby":
+                results[cam.camera_id] = dict(prev)
+                continue
+            if probe is None and not mock_mode and not prev:
+                continue
         prev_failures = int(prev.get("consecutive_failures", 0) or 0)
         next_check_at = _parse_iso(prev.get("next_check_at"))
 
@@ -121,11 +124,25 @@ async def check_once(
                 "checked_at": checked_at.isoformat(),
                 "next_check_at": (checked_at + timedelta(seconds=interval_sec)).isoformat(),
             }
+            if is_depok_camera(cam) and prev.get("stream_state") == "live":
+                record["stream_state"] = "live"
         except Exception as exc:
             if is_depok_camera(cam) and "session/cookies missing" in str(exc):
                 if not depok_missing_warned:
                     log.warning("Depok CCTV health probes skipped: session/cookies missing")
                     depok_missing_warned = True
+                continue
+            if is_depok_camera(cam) and "HTTP 404" in str(exc):
+                record = {
+                    "status": "standby",
+                    "stream_state": "standby",
+                    "latency_ms": None,
+                    "consecutive_failures": 0,
+                    "checked_at": checked_at.isoformat(),
+                    "next_check_at": (checked_at + timedelta(seconds=interval_sec)).isoformat(),
+                }
+                await asyncio.to_thread(store.set_cctv_health, cam.camera_id, record)
+                results[cam.camera_id] = record
                 continue
             failures = prev_failures + 1
             if failures < FAILURE_THRESHOLD:

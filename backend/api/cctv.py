@@ -18,7 +18,14 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
-from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera, maybe_send_depok_heartbeat
+from backend.cctv_depok import (
+    get_depok_upstream_headers,
+    is_depok_auto_start_enabled,
+    is_depok_camera,
+    maybe_send_depok_heartbeat,
+    request_depok_camera_wake,
+    touch_depok_viewer_lease,
+)
 from backend.cctv_registry import CctvCameraSpec, CctvRegistry, is_camera_curated
 from backend.config import Settings
 from backend.cctv_security import SsrfBlockedError, validate_upstream_url
@@ -300,7 +307,7 @@ def create_cctv_router(
             if cam_status not in VALID_STATUSES:
                 cam_status = "online"
             stream_state = str(health.get("stream_state", "live" if cam_status == "online" else "standby" if cam_status == "standby" else "offline"))
-            if stream_state not in {"live", "standby", "offline"}:
+            if stream_state not in {"live", "starting", "standby", "offline"}:
                 stream_state = "offline"
             if status_filter and cam_status != status_filter:
                 continue
@@ -412,6 +419,8 @@ def create_cctv_router(
         except RedisError:
             cached = None
         if cached is not None:
+            if is_depok_camera(cam):
+                touch_depok_viewer_lease(cam)
             body, _ = cached
             return Response(
                 content=body,
@@ -426,12 +435,61 @@ def create_cctv_router(
             except RedisError:
                 cached = None
             if cached is not None:
+                if is_depok_camera(cam):
+                    touch_depok_viewer_lease(cam)
                 body, _ = cached
                 return Response(
                     content=body,
                     media_type="application/vnd.apple.mpegurl",
                     headers={"Cache-Control": f"public, max-age={MANIFEST_CACHE_TTL_SEC}", "X-Cache": "HIT"},
                 )
+
+            health: dict = {}
+            if is_depok_camera(cam) and is_depok_auto_start_enabled() and cache_key_suffix == "index":
+                try:
+                    health = (await asyncio.to_thread(store.cctv_health)).get(cam.camera_id, {})
+                except RedisError:
+                    health = {}
+                if health.get("stream_state") == "offline" or health.get("status") == "offline":
+                    raise HTTPException(
+                        503,
+                        detail={
+                            "message": "Camera is offline (status_on=0)",
+                            "stream_state": "offline",
+                        },
+                    )
+                if health.get("stream_state") == "standby":
+                    try:
+                        validate_upstream_url(target_url, resolve_dns=enforce_dns)
+                    except SsrfBlockedError as exc:
+                        raise HTTPException(403, str(exc)) from exc
+                    wake_state = await request_depok_camera_wake(cam, store=store)
+                    if wake_state == "starting":
+                        raise HTTPException(
+                            503,
+                            detail={
+                                "message": "Camera stream is starting",
+                                "stream_state": "starting",
+                                "retry_after_sec": 3,
+                            },
+                            headers={"Retry-After": "3"},
+                        )
+                    if wake_state == "offline":
+                        raise HTTPException(
+                            503,
+                            detail={
+                                "message": "Camera is offline (status_on=0)",
+                                "stream_state": "offline",
+                            },
+                        )
+                    if wake_state == "unavailable":
+                        raise HTTPException(
+                            503,
+                            detail={
+                                "message": "Camera stream is currently standby (exists=0)",
+                                "stream_state": "standby",
+                            },
+                        )
 
             try:
                 validate_upstream_url(target_url, resolve_dns=enforce_dns)
@@ -453,6 +511,41 @@ def create_cctv_router(
                     health = (await asyncio.to_thread(store.cctv_health)).get(cam.camera_id, {})
                 except RedisError:
                     health = {}
+                if (
+                    is_depok_camera(cam)
+                    and is_depok_auto_start_enabled()
+                    and health.get("stream_state") != "offline"
+                    and health.get("status") != "offline"
+                ):
+                    wake_state = await request_depok_camera_wake(cam, store=store)
+                    if wake_state in {"starting", "ready"}:
+                        raise HTTPException(
+                            503,
+                            detail={
+                                "message": "Camera stream is starting",
+                                "stream_state": "starting",
+                                "retry_after_sec": 3,
+                            },
+                            headers={"Retry-After": "3"},
+                        ) from exc
+                    if wake_state == "offline":
+                        raise HTTPException(
+                            503,
+                            detail={
+                                "message": "Camera is offline (status_on=0)",
+                                "stream_state": "offline",
+                            },
+                        ) from exc
+                if health.get("stream_state") == "starting":
+                    raise HTTPException(
+                        503,
+                        detail={
+                            "message": "Camera stream is starting",
+                            "stream_state": "starting",
+                            "retry_after_sec": 3,
+                        },
+                        headers={"Retry-After": "3"},
+                    ) from exc
                 if health.get("stream_state") == "standby" or health.get("status") == "standby":
                     raise HTTPException(
                         503,
@@ -462,6 +555,22 @@ def create_cctv_router(
                         },
                     ) from exc
                 raise HTTPException(502, str(exc)) from exc
+
+            if is_depok_camera(cam):
+                touch_depok_viewer_lease(cam)
+                if health.get("stream_state") in {"starting", "standby"}:
+                    try:
+                        await asyncio.to_thread(
+                            store.set_cctv_health,
+                            cam.camera_id,
+                            {
+                                "status": "online",
+                                "stream_state": "live",
+                                "checked_at": datetime.now(WIB).isoformat(),
+                            },
+                        )
+                    except RedisError:
+                        pass
 
             try:
                 await asyncio.to_thread(
@@ -567,6 +676,9 @@ def create_cctv_router(
             raise HTTPException(403, str(exc)) from exc
         except UpstreamFetchError as exc:
             raise HTTPException(502, str(exc)) from exc
+
+        if is_depok_camera(cam):
+            touch_depok_viewer_lease(cam)
 
         return Response(
             content=body,

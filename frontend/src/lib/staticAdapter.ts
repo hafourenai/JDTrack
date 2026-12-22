@@ -53,7 +53,7 @@ export interface RawCamera {
   stream_url?: string;
   snapshot_url?: string | null;
   status?: 'online' | 'standby' | 'degraded' | 'offline' | string;
-  stream_state?: 'live' | 'standby' | 'offline';
+  stream_state?: 'live' | 'starting' | 'standby' | 'offline' | string;
   featured?: boolean;
   delivery_mode?: 'direct' | 'proxy_snapshot' | 'proxy_hls' | 'embed' | string;
   poll_ttl_sec?: number;
@@ -303,7 +303,17 @@ export function adaptRest(rawRest: RawRestPayload | null | undefined): { cameras
       stream_url: c.stream_url,
       snapshot_url: typeof c.snapshot_url === 'string' ? c.snapshot_url : undefined,
       status,
-      stream_state: c.stream_state ?? (status === 'standby' ? 'standby' : status === 'offline' ? 'offline' : 'live'),
+      stream_state:
+        c.stream_state === 'live' ||
+        c.stream_state === 'starting' ||
+        c.stream_state === 'standby' ||
+        c.stream_state === 'offline'
+          ? c.stream_state
+          : status === 'standby'
+          ? 'standby'
+          : status === 'offline'
+          ? 'offline'
+          : 'live',
       featured: c.featured,
       delivery_mode: deliveryMode,
       poll_ttl_sec: typeof c.poll_ttl_sec === 'number' ? c.poll_ttl_sec : undefined,

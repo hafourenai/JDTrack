@@ -285,7 +285,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -321,7 +321,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -339,7 +339,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -411,7 +411,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -429,7 +429,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -933,7 +933,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -1077,7 +1077,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -1167,7 +1167,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {
@@ -1185,7 +1185,7 @@
       "upstream_snapshot_url": null,
       "referer_header": "https://dishub.depok.go.id/cctv",
       "poll_ttl_sec": 8,
-      "enabled": false,
+      "enabled": true,
       "featured": false
     },
     {

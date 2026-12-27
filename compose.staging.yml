@@ -38,7 +38,7 @@ services:
       context: .
       dockerfile: deploy/staging/Dockerfile.backend
     restart: unless-stopped
-    env_file: .env
+    env_file: .env.staging
     environment:
       REDIS_URL: redis://redis:6379/0
       DATABASE_URL: postgresql://${POSTGRES_USER:-transit}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-transit}
@@ -58,7 +58,7 @@ services:
     image: jdtrack-backend:staging
     pull_policy: never
     restart: unless-stopped
-    env_file: .env
+    env_file: .env.staging
     environment:
       REDIS_URL: redis://redis:6379/0
       DATABASE_URL: postgresql://${POSTGRES_USER:-transit}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-transit}
@@ -74,7 +74,7 @@ services:
     image: jdtrack-backend:staging
     pull_policy: never
     restart: unless-stopped
-    env_file: .env
+    env_file: .env.staging
     environment: { REDIS_URL: redis://redis:6379/0 }
     command: ["python", "-m", "backend.workers.traffic_poller"]
     depends_on: { redis: { condition: service_started } }
@@ -85,7 +85,7 @@ services:
     image: jdtrack-backend:staging
     pull_policy: never
     restart: unless-stopped
-    env_file: .env
+    env_file: .env.staging
     environment: { REDIS_URL: redis://redis:6379/0, DEPOK_SESSION_DIR: /app/.tmp }
     command: ["python", "-m", "backend.workers.cctv_health"]
     volumes: ["./.tmp:/app/.tmp:ro"]

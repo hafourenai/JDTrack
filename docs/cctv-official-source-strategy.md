@@ -132,6 +132,46 @@ CSV memakai `slug,url,name,lat,lon,location,featured,coordinate_source`; feature
 
 Gunakan `--capture-only` untuk menyimpan tanpa picker, atau `--select` untuk pemilihan noninteraktif. Capture memerlukan terminal interaktif; jangan menjalankannya di CI/sandbox noninteraktif. Tes hanya memakai data dan browser tiruan, tanpa browser nyata/traffic upstream. Tetap gunakan external-link-only jika akses memerlukan sesi browser/DRM, endpoint belum kompatibel, metadata belum terverifikasi atau izin redistribusi belum ada. Proxy HLS memerlukan persetujuan terpisah, endpoint publik yang kompatibel, metadata terverifikasi, dan review allowlist backend; capture tidak mengubah `backend/api/cctv.py`.
 
+### Stage G: log live, WebSocket, dan replay sesi yang sudah ada
+
+Capture lokal pengguna pada halaman Manggarai berisi **0 stream HTTP, 0 API, dan 14 referensi WebSocket unik**, dengan pola yang benar-benar teramati `wss://cctv-stasiun.kemenhub.go.id/api/ws?src=<id>`. Ini bukti transport WebSocket pada sesi tersebut, bukan bukti bahwa HLS tidak tersedia atau izin redistribusi sudah diberikan. ID `src` adalah label dari URL, bukan nama stasiun lengkap atau lokasi kamera yang ditebak. Tidak ada koordinat pada capture ini; semua kandidat tetap `enabled=false`, `needs_coordinates=true`.
+
+Replay sesi lama sepenuhnya offline, tanpa Playwright/Chromium, dan tanpa menulis ulang cookie, storage state, atau raw session. Catalog serta capture report dibangun ulang dengan jumlah `hls`, `dash`, dan `ws`. Pilihan WS disimpan sebagai `.tmp/cctv-capture/djka_official/djka_official_ws_review.json` (ganti melalui `--output-manifest`), dengan `protocol="ws"`, `delivery_hint="ws_relay_review"`, dan `review_only=true`. WS tidak masuk CSV HLS Stage E. Bila pilihan hanya WS, CSV hanya berisi header; manifest tetap memuat seluruh pilihan WS tersanitasi. Referensi pada host eksternal tetap ditandai untuk persetujuan host eksplisit.
+
+**Windows cmd.exe** — pilih dari sesi yang sudah tersimpan:
+
+~~~bat
+.venv\Scripts\python.exe -m scripts.capture_cctv_session --replay-session .tmp\cctv-capture\djka_official\djka_official_session.json --allowed-host cctv-stasiun.kemenhub.go.id --pick
+~~~
+
+**PowerShell** — pilih dari sesi yang sama:
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m scripts.capture_cctv_session --replay-session .tmp/cctv-capture/djka_official/djka_official_session.json --allowed-host cctv-stasiun.kemenhub.go.id --pick
+~~~
+
+Gunakan `--select all` atau `--select 1,3,5-7` sebagai pengganti `--pick` untuk review noninteraktif. `--replay-catalog` tetap dapat membaca catalog Stage F maupun catalog WS yang baru. Tidak ada koneksi jaringan dalam kedua mode replay.
+
+Capture baru dengan log live, **cmd.exe**:
+
+~~~bat
+.venv\Scripts\python.exe -m scripts.capture_cctv_session --url https://cctv-stasiun.kemenhub.go.id/public/stasiun/live/manggarai --allowed-host cctv-stasiun.kemenhub.go.id --provider djka_official --pick
+~~~
+
+Capture baru dengan log live, **PowerShell**:
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m scripts.capture_cctv_session --url https://cctv-stasiun.kemenhub.go.id/public/stasiun/live/manggarai --allowed-host cctv-stasiun.kemenhub.go.id --provider djka_official --pick
+~~~
+
+Jika perlu menunjuk cache browser lokal yang sudah terpasang, sintaks environment berbeda: cmd.exe memakai `set "PLAYWRIGHT_BROWSERS_PATH=C:\Users\Aldi Nova\AppData\Local\ms-playwright"`, sedangkan PowerShell memakai `$env:PLAYWRIGHT_BROWSERS_PATH='C:\Users\Aldi Nova\AppData\Local\ms-playwright'`. Jalankan di shell yang sesuai sebelum capture. Variabel ini tidak dibutuhkan untuk replay.
+
+Log `[HLS]`, `[DASH]`, `[WS]`, dan `[API]` langsung di-flush, dengan deduplikasi event identik. Tambahkan `--quiet` untuk mematikan log event; picker/ringkasan tetap ditampilkan. `--live` adalah penegasan opsional untuk mode capture `--url`, bukan mode replay. Semua nilai query selain `src` yang lolos aturan label pendek disamarkan. `src` dibatasi 48 karakter ASCII yang aman (termasuk spasi, tanda kurung dan slash), dengan penyaringan token/entropy; label meragukan tetap `[REDACTED]`. Label dicetak sebagai string JSON agar terminal tidak menerima karakter kontrol. Raw URL hanya ada dalam session lokal yang gitignored. Catalog/manifest tidak memulihkan nilai token yang sudah disamarkan.
+
+Kolom `ws_stream` adalah referensi transport untuk review, bukan HLS atau penetapan status live. Capture Stage F hanya menyimpan URL WS, sehingga handshake status dan header/cookie WS **tidak teramati**; picker menampilkan status `unobserved` dan auth/cookie `?`. Keberadaan satu session cookie pada cookie/state tidak membuktikan bahwa stream memerlukannya. Frame/audio/video WS tidak dibaca atau disimpan oleh script.
+
+**Hasil pemeriksaan protokol Stage G:** satu percobaan GET halaman resmi memakai koneksi dengan validasi DNS publik yang dipin, TLS terverifikasi, User-Agent jelas, batas timeout 5 detik, tanpa retry/redirect. Pemeriksaan berhenti pada resolusi DNS (`gaierror`) di sandbox; tidak ada respons HTTP, sehingga status dan Content-Type tidak tersedia. Kandidat HLS dan robots.txt tidak diminta setelah kegagalan tersebut. Ketersediaan HLS resmi, kebutuhan cookie/Referer, dan klaim WS-only semuanya **belum terverifikasi**. Tidak ada URL playback HTTP baru yang dinyatakan valid.
+
 ### Review dan aktivasi terpisah
 
 1. Masukkan URL, slug unik, nama asli, lat, lon, coordinate_source dan featured ke approved-cameras.csv atau JSON berdasarkan jawaban pengelola. Jangan menebak nama atau koordinat. Slug teknis boleh ditetapkan untuk UUID playlist, tetapi bukan bukti lokasi.

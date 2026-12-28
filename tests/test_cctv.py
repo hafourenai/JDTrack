@@ -9,7 +9,7 @@ from backend.api.main import create_app
 from backend.cctv_registry import CctvCameraSpec, CctvProvider, CctvRegistry, build_jabodetabek_seed, load_registry_file, parse_registry_payload
 from backend.cctv_security import SsrfBlockedError, validate_upstream_url
 from backend.config import Settings
-from backend.store import MemoryStore
+from backend.store import MemoryStore, RedisError
 from backend.workers.cctv_health import FAILURE_THRESHOLD, check_once
 
 
@@ -221,6 +221,57 @@ def test_snapshot_cache_and_request_coalescing() -> None:
     assert call_count == 1
     assert seen_referers == ["https://secret.cctv.example/portal"]
     assert b1 == b2 == b3 == b"\xff\xd8\xff\xe0FAKEJPEG"
+
+
+def test_proxy_limits_concurrent_fetches_and_hides_upstream_errors() -> None:
+    import httpx
+
+    async def run() -> None:
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        calls = 0
+
+        async def fetcher(*args):
+            nonlocal calls
+            calls += 1
+            if calls == 8:
+                entered.set()
+            await release.wait()
+            raise PayloadTooLargeError("private upstream details")
+
+        app = create_app(MemoryStore(), cctv_registry=_sample_registry(), cctv_fetcher=fetcher)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            path = "/api/cctv/cameras/cam-proxy-hls/hls/segment?path=seg.ts"
+            requests = [asyncio.create_task(client.get(path)) for _ in range(8)]
+            try:
+                await asyncio.wait_for(entered.wait(), timeout=5)
+                busy = await asyncio.wait_for(client.get(path), timeout=5)
+                assert busy.status_code == 503
+                assert busy.headers["Retry-After"] == "3"
+            finally:
+                release.set()
+                responses = await asyncio.gather(*requests)
+            assert all(r.status_code == 502 and "private" not in r.text for r in responses)
+            assert (await client.get(path)).status_code == 502
+
+    asyncio.run(run())
+
+
+def test_snapshot_cache_failure_after_lock_returns_503() -> None:
+    class FailingStore(MemoryStore):
+        first = True
+
+        def get_cctv_snapshot(self, camera_id):
+            if self.first:
+                self.first = False
+                return None
+            raise RedisError("private details")
+
+    app = create_app(FailingStore(), Settings(cctv_mock_mode=True), cctv_registry=_sample_registry())
+    with TestClient(app) as client:
+        response = client.get("/api/cctv/cameras/cam-proxy-snap/snapshot")
+        assert response.status_code == 503
+        assert response.json() == {"detail": "State store unavailable"}
 
 
 def test_snapshot_mock_mode_and_size_cap() -> None:

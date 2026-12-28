@@ -12,6 +12,7 @@ import re
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from urllib.parse import quote, urljoin, urlsplit
+from weakref import WeakValueDictionary
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -248,7 +249,9 @@ def create_cctv_router(
 ) -> APIRouter:
     """Create the `/api/cctv` FastAPI router bound to a store and immutable registry."""
     router = APIRouter(prefix="/api/cctv", tags=["cctv"])
-    locks: dict[str, asyncio.Lock] = {cid: asyncio.Lock() for cid in registry.cameras}
+    # Keep a lock only while a request holds it or waits for it.
+    locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+    fetch_slots = asyncio.Semaphore(8)
     active_fetcher = fetcher or httpx_upstream_fetcher
     enforce_dns = fetcher is None
     app_settings = settings or Settings()
@@ -256,12 +259,15 @@ def create_cctv_router(
     async def fetch_upstream(
         cam: CctvCameraSpec, url: str, headers: dict[str, str], max_bytes: int, timeout: float
     ) -> tuple[bytes, str]:
-        if fetcher is None and is_depok_camera(cam):
-            return await httpx_upstream_fetcher(
-                url, headers, max_bytes, timeout,
-                proxy=os.getenv("DEPOK_PROXY_URL", "").strip() or None,
-            )
-        return await active_fetcher(url, headers, max_bytes, timeout)
+        if fetch_slots.locked():
+            raise HTTPException(503, "Camera proxy busy", headers={"Retry-After": "3"})
+        async with fetch_slots:
+            if fetcher is None and is_depok_camera(cam):
+                return await httpx_upstream_fetcher(
+                    url, headers, max_bytes, timeout,
+                    proxy=os.getenv("DEPOK_PROXY_URL", "").strip() or None,
+                )
+            return await active_fetcher(url, headers, max_bytes, timeout)
 
     def require_camera(camera_id: str) -> CctvCameraSpec:
         cam = registry.cameras.get(camera_id)
@@ -367,7 +373,10 @@ def create_cctv_router(
         lock = locks.setdefault(camera_id, asyncio.Lock())
         async with lock:
             # Double-check after acquiring lock so concurrent callers coalesce to 1 upstream fetch
-            cached = await asyncio.to_thread(store.get_cctv_snapshot, camera_id)
+            try:
+                cached = await asyncio.to_thread(store.get_cctv_snapshot, camera_id)
+            except RedisError as exc:
+                raise HTTPException(503, "State store unavailable") from exc
             if cached is not None:
                 body, content_type = cached
                 return Response(
@@ -391,11 +400,9 @@ def create_cctv_router(
                         cam, upstream, _upstream_headers(cam), MAX_SNAPSHOT_BYTES, SNAPSHOT_TIMEOUT_SEC
                     )
                 except SsrfBlockedError as exc:
-                    raise HTTPException(403, str(exc)) from exc
-                except PayloadTooLargeError as exc:
-                    raise HTTPException(502, str(exc)) from exc
+                    raise HTTPException(403, "Camera upstream blocked") from exc
                 except UpstreamFetchError as exc:
-                    raise HTTPException(502, str(exc)) from exc
+                    raise HTTPException(502, "Camera upstream unavailable") from exc
 
             try:
                 await asyncio.to_thread(
@@ -462,7 +469,7 @@ def create_cctv_router(
                     try:
                         validate_upstream_url(target_url, resolve_dns=enforce_dns)
                     except SsrfBlockedError as exc:
-                        raise HTTPException(403, str(exc)) from exc
+                        raise HTTPException(403, "Camera upstream blocked") from exc
                     wake_state = await request_depok_camera_wake(cam, store=store)
                     if wake_state == "starting":
                         raise HTTPException(
@@ -505,7 +512,7 @@ def create_cctv_router(
                     root_stream_url=cam.upstream_stream_url,
                 ).encode("utf-8")
             except SsrfBlockedError as exc:
-                raise HTTPException(403, str(exc)) from exc
+                raise HTTPException(403, "Camera upstream blocked") from exc
             except (UpstreamFetchError, UnicodeDecodeError) as exc:
                 try:
                     health = (await asyncio.to_thread(store.cctv_health)).get(cam.camera_id, {})
@@ -554,7 +561,7 @@ def create_cctv_router(
                             "stream_state": "standby",
                         },
                     ) from exc
-                raise HTTPException(502, str(exc)) from exc
+                raise HTTPException(502, "Camera upstream unavailable") from exc
 
             if is_depok_camera(cam):
                 touch_depok_viewer_lease(cam)
@@ -673,9 +680,9 @@ def create_cctv_router(
                 cam, target_url, _upstream_headers(cam), MAX_SEGMENT_BYTES, SEGMENT_TIMEOUT_SEC
             )
         except SsrfBlockedError as exc:
-            raise HTTPException(403, str(exc)) from exc
+            raise HTTPException(403, "Camera upstream blocked") from exc
         except UpstreamFetchError as exc:
-            raise HTTPException(502, str(exc)) from exc
+            raise HTTPException(502, "Camera upstream unavailable") from exc
 
         if is_depok_camera(cam):
             touch_depok_viewer_lease(cam)

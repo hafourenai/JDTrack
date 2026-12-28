@@ -62,3 +62,20 @@
   background: rgb(var(--outline-variant));
   border-radius: 9999px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse, .animate-spin { animation: none; }
+  button, section, div { transition-duration: 0s !important; }
+}
+
+.transit-map .maplibregl-ctrl-bottom-left { z-index: 30; }
+.transit-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgb(var(--surface));
+  color: rgb(var(--on-surface));
+  font-size: 11px;
+  border-top-right-radius: 6px;
+}
+.transit-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration: underline;
+}

@@ -21,10 +21,13 @@ import type {
   VehicleState,
 } from '@/types/transit';
 
-const STYLE_LIGHT =
-  process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT ?? 'https://tiles.openfreemap.org/styles/positron';
-const STYLE_DARK =
-  process.env.NEXT_PUBLIC_MAP_STYLE_DARK ?? 'https://tiles.openfreemap.org/styles/dark';
+const POSITRON = 'https://tiles.openfreemap.org/styles/positron';
+const DARK = 'https://tiles.openfreemap.org/styles/dark';
+
+const STYLE_LIGHT = process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT ?? POSITRON;
+const STYLE_DARK = process.env.NEXT_PUBLIC_MAP_STYLE_DARK ?? DARK;
+const isOpenFreeMap = (theme: 'light' | 'dark') =>
+  [POSITRON, DARK].includes(theme === 'dark' ? STYLE_DARK : STYLE_LIGHT);
 
 const TEXT_FONT = ['Noto Sans Regular'];
 
@@ -235,6 +238,19 @@ export function TransitMap({
       'horizon-fog-blend': 0.2,
       'fog-ground-blend': 0.15,
     });
+    // Only tint known basemap layers, once per style load.
+    const styleUrl = activeTheme === 'dark' ? STYLE_DARK : STYLE_LIGHT;
+    if (isOpenFreeMap(activeTheme) || styleUrl.startsWith('https://basemaps.cartocdn.com/gl/')) {
+      const palette = [
+        ['background', 'background-color', isDark ? '#111b29' : '#f2f4f5'],
+        ['water', 'fill-color', isDark ? '#0a3448' : '#b9deef'],
+        ['road_mot_fill_noramp', 'line-color', isDark ? '#485668' : '#fffaf0'],
+        ['highway_motorway_inner', 'line-color', isDark ? '#485668' : '#fffaf0'],
+      ];
+      for (const [id, property, color] of palette) {
+        if (map.getLayer(id)) map.setPaintProperty(id, property, color);
+      }
+    }
     const buildingLayerId = 'jdtrack-3d-buildings';
     // Each style has its own label IDs. Resolve the anchor again on every style.load.
     const firstLabel = map.getStyle().layers.find(
@@ -314,7 +330,7 @@ export function TransitMap({
         paint: {
           'line-color': isDark ? '#0B101B' : '#FFFFFF',
           'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 6, 2.2],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.55, 0.25],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.9, 0.16],
         },
       }, firstLabel);
       map.addLayer({
@@ -326,7 +342,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.2],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.95, 0.32],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 1, isDark ? 0.29 : 0.23],
         },
       }, firstLabel);
 
@@ -354,9 +370,9 @@ export function TransitMap({
             'case',
             ['boolean', ['feature-state', 'highlighted'], false],
             ['get', 'color'],
-            isDark ? '#94A3B8' : '#64748B',
+            isDark ? '#b4b5ec' : '#52548a',
           ],
-          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 3.2, 1.5],
+          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.8],
           'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.95, 0.6],
         },
       }, firstLabel);
@@ -371,7 +387,7 @@ export function TransitMap({
         type: 'circle',
         source: 'stops-rail-src',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3, 13, 4.5, 16, 6],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.25, 13, 4, 16, 6],
           'circle-color': '#FFFFFF',
           'circle-stroke-color': isDark ? '#475569' : '#334155',
           'circle-stroke-width': 2,
@@ -482,7 +498,7 @@ export function TransitMap({
         filter: ['!', ['has', 'point_count']],
         layout: { visibility: cctvVis },
         paint: {
-          'circle-radius': 7,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 13, 5.5, 16, 7],
           'circle-color': [
             'match',
             ['get', 'visual_status'],
@@ -547,7 +563,7 @@ export function TransitMap({
         type: 'circle',
         source: 'vehicles-src',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 13, 5.5, 16, 8],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 13, 4.75, 16, 7.5],
           'circle-color': ['get', 'color'],
           'circle-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.88],
           'circle-stroke-color': '#FFFFFF',
@@ -613,7 +629,7 @@ export function TransitMap({
           'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12],
           'text-offset': [0.85, -0.55],
           'text-anchor': 'left',
-          'text-allow-overlap': true,
+          'text-allow-overlap': false,
         },
         paint: {
           'text-color': isDark ? '#F8FAFC' : '#0F172A',
@@ -637,7 +653,6 @@ export function TransitMap({
       pixelRatio: Math.min(window.devicePixelRatio, 1.5),
       attributionControl: false,
     });
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     mapInstanceRef.current = map;
 
     const emitBounds = () => {
@@ -710,6 +725,17 @@ export function TransitMap({
     if (!map || currentStyleRef.current === theme) return;
     currentStyleRef.current = theme;
     map.setStyle(theme === 'dark' ? STYLE_DARK : STYLE_LIGHT, { diff: false });
+  }, [theme, mapInstanceRef]);
+
+  // Custom styles retain MapLibre's source-provided credits.
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || isOpenFreeMap(theme)) return;
+    const credits = new maplibregl.AttributionControl({ compact: false });
+    map.addControl(credits, 'bottom-left');
+    return () => {
+      if (mapInstanceRef.current) map.removeControl(credits);
+    };
   }, [theme, mapInstanceRef]);
 
   // Sync routes, rail stops & cameras GeoJSON sources
@@ -921,7 +947,6 @@ export function TransitMap({
           }
         }
       }
-
     };
 
     rafId = window.requestAnimationFrame(tick);
@@ -933,5 +958,16 @@ export function TransitMap({
     };
   }, [animatedMapRef, patternMapRef, mapInstanceRef]);
 
-  return <div ref={containerRef} className="w-full h-full bg-map-canvas" />;
+  return (
+    <>
+      <div ref={containerRef} className="transit-map w-full h-full bg-map-canvas" />
+      {isOpenFreeMap(theme) && (
+        <footer className="absolute bottom-0 left-0 z-30 bg-surface text-on-surface px-2 text-[10px] sm:text-[11px] leading-5 rounded-tr-md [&_a]:underline">
+          <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
+          {' · '}<a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
+          {' · '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+        </footer>
+      )}
+    </>
+  );
 }

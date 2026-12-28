@@ -298,7 +298,7 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
   return (
     <article
       aria-label={`Pemutar CCTV ${camera.name}`}
-      className="w-full sm:w-80 rounded-2xl bg-surface/92 backdrop-blur-md border border-outline shadow-lg p-4 flex flex-col gap-3"
+      className="w-full sm:w-80 rounded-2xl bg-surface border border-outline shadow-sm p-4 flex flex-col gap-3"
     >
       <header className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">

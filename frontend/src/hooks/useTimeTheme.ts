@@ -64,6 +64,7 @@ export function useTimeTheme(serverTimeIso?: string) {
   };
 
   return {
+    themeReady: isMounted,
     preference,
     resolvedTheme,
     isDaytime,

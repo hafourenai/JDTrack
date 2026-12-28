@@ -120,7 +120,15 @@ def create_app(
                     await bg
 
     app = FastAPI(title="Transit simulation", lifespan=lifespan)
-    origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+    origins = []
+    for entry in settings.cors_origins.split(","):
+        origin = entry.strip().rstrip("/")
+        if origin.startswith("^") or ".*" in origin:
+            logging.getLogger(__name__).warning(
+                "Ignoring regex-like entry in CORS_ORIGINS. Use CORS_ORIGIN_REGEX for patterns."
+            )
+        elif origin:
+            origins.append(origin)
     origin_regex = settings.cors_origin_regex.strip() or None
     if origins or origin_regex:
         app.add_middleware(

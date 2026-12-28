@@ -115,3 +115,20 @@ def test_wildcard_cors_disables_credentials() -> None:
         response = client.get("/api/meta", headers={"Origin": "https://example.org"})
         assert response.headers["access-control-allow-origin"] == "*"
         assert "access-control-allow-credentials" not in response.headers
+
+
+def test_cors_normalizes_literal_origins_and_warns_on_patterns(caplog) -> None:
+    settings = Settings(
+        cors_origins=r" https://jd-track-liart.vercel.app/ , ^https://example.org$, https://.*\.example.net ",
+        cors_origin_regex="",
+        cctv_mock_mode=True,
+    )
+    with TestClient(create_app(MemoryStore(), settings)) as client:
+        origin = "https://jd-track-liart.vercel.app"
+        response = client.get("/api/meta", headers={"Origin": origin})
+        assert response.headers["access-control-allow-origin"] == origin
+        for disallowed in ("https://example.org", "https://other.example.net"):
+            response = client.get("/api/meta", headers={"Origin": disallowed})
+            assert "access-control-allow-origin" not in response.headers
+    assert sum("CORS_ORIGINS" in r.message and "CORS_ORIGIN_REGEX" in r.message
+               for r in caplog.records if r.levelname == "WARNING") == 2

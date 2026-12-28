@@ -54,13 +54,13 @@ export function useTimeTheme(serverTimeIso?: string) {
     root.style.colorScheme = resolvedTheme;
   }, [resolvedTheme]);
 
+  const chooseTheme = (next: ThemePreference) => {
+    setPreference(next);
+    window.localStorage.setItem(STORAGE_KEY, next);
+  };
+
   const cyclePreference = () => {
-    setPreference((prev) => {
-      const next: ThemePreference =
-        prev === 'auto' ? 'light' : prev === 'light' ? 'dark' : 'auto';
-      window.localStorage.setItem(STORAGE_KEY, next);
-      return next;
-    });
+    chooseTheme(preference === 'auto' ? 'light' : preference === 'light' ? 'dark' : 'auto');
   };
 
   return {
@@ -69,6 +69,7 @@ export function useTimeTheme(serverTimeIso?: string) {
     resolvedTheme,
     isDaytime,
     clockLabel: clock.clockLabel,
+    chooseTheme,
     cyclePreference,
   };
 }

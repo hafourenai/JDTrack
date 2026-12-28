@@ -141,7 +141,7 @@ export function TransitShell() {
     sendViewport,
   } = useTransitFeed(showAllCameras);
 
-  const { themeReady, preference, resolvedTheme, clockLabel, cyclePreference } = useTimeTheme(
+  const { themeReady, preference, resolvedTheme, clockLabel, cyclePreference, chooseTheme } = useTimeTheme(
     meta?.server_time
   );
 
@@ -1177,7 +1177,7 @@ export function TransitShell() {
         </aside>
 
         <div className="relative flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface border border-outline shadow-sm">
-          {themeReady && <MapTools mapRef={mapRef} />}
+          {themeReady && <MapTools mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow} />}
           <button
             type="button"
             aria-label="Toggle tampilan 2D atau 3D"

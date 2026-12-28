@@ -2,17 +2,50 @@
 
 import { useEffect, useState, type MutableRefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { Mic, SlidersHorizontal, X } from 'lucide-react';
 import { useHazard } from '@/hooks/useHazard';
 import type { Mode } from '@/lib/hazards';
 
-type Props = { mapRef: MutableRefObject<MapLibreMap | null> };
+import { useVoiceCommands } from '@/hooks/useVoiceCommands';
+import { places, type Command } from '@/lib/voice';
+import type { ThemePreference } from '@/types/transit';
 
-export function MapTools({ mapRef }: Props) {
+type Props = {
+  mapRef: MutableRefObject<MapLibreMap | null>;
+  theme: (value: ThemePreference) => void;
+  traffic: (value: boolean) => void;
+  breakFollow: () => void;
+};
+
+export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('Normal');
   const earthquakes = useHazard(mapRef, 'earthquakes');
   const wildfires = useHazard(mapRef, 'wildfires');
+
+  const [lang, setLang] = useState('id-ID');
+  const voice = useVoiceCommands((command: Command) => {
+    switch (command.type) {
+      case 'view': {
+        breakFollow();
+        const reset = command.value === 'jabodetabek';
+        mapRef.current?.easeTo({ center: [...places[command.value]], zoom: reset ? 9 : 14,
+          ...(reset && { bearing: 0, pitch: 0 }), duration: 550 });
+        return 'Peta · ' + command.value;
+      }
+      case 'mode': setMode(command.value); return 'Filter · ' + command.value;
+      case 'theme': theme(command.value); return 'Tema · ' + command.value;
+      case 'traffic': traffic(command.value); break;
+      case 'earthquakes': earthquakes.setEnabled(command.value); break;
+      case 'wildfires': wildfires.setEnabled(command.value); break;
+    }
+    const names = { traffic: 'Lalu lintas', earthquakes: 'Gempa', wildfires: 'Karhutla' };
+    return names[command.type] + (command.value ? ' · aktif' : ' · nonaktif');
+  });
+  function close() {
+    voice.stop();
+    setOpen(false);
+  }
 
   useEffect(() => {
     const container = mapRef.current?.getCanvasContainer();
@@ -24,7 +57,7 @@ export function MapTools({ mapRef }: Props) {
   return (
     <>
       <button type="button" title="Lapisan & filter" aria-label="Lapisan & filter" aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => open ? close() : setOpen(true)}
         className="grid place-items-center w-8 h-8 rounded-lg hover:bg-surface-container aria-expanded:bg-secondary-container">
         <SlidersHorizontal className="w-4 h-4" />
       </button>
@@ -34,11 +67,11 @@ export function MapTools({ mapRef }: Props) {
         </span>
       )}
       {open && (
-        <section aria-label="Pengaturan peta" onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
+        <section aria-label="Pengaturan peta" onKeyDown={e => { if (e.key === 'Escape') close(); }}
           className="absolute right-12 bottom-0 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-sm">Lapisan & filter</h2>
-            <button type="button" aria-label="Tutup pengaturan" onClick={() => setOpen(false)}><X size={16} /></button>
+            <button type="button" aria-label="Tutup pengaturan" onClick={close}><X size={16} /></button>
           </div>
           {([['Gempa', earthquakes], ['Karhutla / Hotspot', wildfires]] as const).map(([label, layer]) => (
             <div key={label}>
@@ -56,6 +89,27 @@ export function MapTools({ mapRef }: Props) {
                 {value}
               </button>
             ))}
+          </div>
+          <div className="border-t border-outline pt-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={!!voice.reason} aria-pressed={voice.listening}
+                onClick={() => voice.listen(lang)}
+                className="flex items-center justify-center flex-1 gap-2 rounded-lg bg-secondary-container text-on-secondary-container py-2 disabled:opacity-60">
+                <Mic size={15} />{voice.listening ? 'Mendengarkan · Stop' : 'Tekan & bicara'}
+              </button>
+              <select aria-label="Bahasa perintah" value={lang} disabled={voice.listening}
+                onChange={e => setLang(e.target.value)} className="bg-surface border border-outline p-1 rounded-lg">
+                <option value="id-ID">ID</option><option value="en-US">EN</option>
+              </select>
+            </div>
+            <p aria-live="polite" className="text-[11px] leading-4 text-on-surface-variant break-words">
+              {voice.reason || voice.feedback || (lang === 'id-ID'
+                ? '“Ke Depok” · “Nyalakan gempa” · “NVG”'
+                : '“Fly to Bogor” · “Traffic off” · “Dark theme”')}
+            </p>
+            {!voice.reason && <p className="text-[10px] text-on-surface-variant">
+              Browser dapat memproses suara melalui layanan daring.
+            </p>}
           </div>
         </section>
       )}

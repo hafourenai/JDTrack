@@ -28,3 +28,19 @@ test('circle expressions compile and evaluate with missing or null measurements'
     }
   }
 });
+
+test('voice commands are explicit and bilingual', () => {
+  const { parseVoice } = load('voice');
+  for (const [text, type, value] of [
+    ['Nyalakan gempa!', 'earthquakes', true], ['earthquakes off', 'earthquakes', false],
+    ['turn on wildfires', 'wildfires', true], ['matikan karhutla', 'wildfires', false],
+    ['hotspot on', 'wildfires', true], ['lalu lintas mati', 'traffic', false],
+    ['traffic on', 'traffic', true], ['mode F L I R', 'mode', 'FLIR'],
+    ['NVG', 'mode', 'NVG'], ['CRT', 'mode', 'CRT'], ['matikan filter', 'mode', 'Normal'],
+    ['dark theme', 'theme', 'dark'], ['tema terang', 'theme', 'light'], ['otomatis', 'theme', 'auto'],
+    ['fly to Bogor', 'view', 'bogor'], ['ke Manggarai', 'view', 'manggarai'],
+    ['reset Jabodetabek', 'view', 'jabodetabek'],
+  ]) assert.deepEqual(parseVoice(text), { type, value });
+  for (const phrase of ['do not turn on earthquakes', 'globe on', 'gempa on off', '', 'ke London'])
+    assert.equal(parseVoice(phrase), null);
+});

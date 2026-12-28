@@ -281,7 +281,7 @@ export function adaptRest(rawRest: RawRestPayload | null | undefined): { cameras
     }
     const streamType: 'hls' | 'snapshot' = c.stream_type === 'snapshot' ? 'snapshot' : 'hls';
     const status: 'online' | 'standby' | 'degraded' | 'offline' =
-      c.status === 'standby' || c.status === 'degraded' || c.status === 'offline' ? c.status : 'online';
+      c.status === 'standby' || c.status === 'online' || c.status === 'offline' ? c.status : 'degraded';
     const deliveryMode =
       c.delivery_mode === 'direct' ||
       c.delivery_mode === 'proxy_snapshot' ||
@@ -313,7 +313,9 @@ export function adaptRest(rawRest: RawRestPayload | null | undefined): { cameras
           ? 'standby'
           : status === 'offline'
           ? 'offline'
-          : 'live',
+          : status === 'online'
+          ? 'live'
+          : undefined,
       featured: c.featured,
       delivery_mode: deliveryMode,
       poll_ttl_sec: typeof c.poll_ttl_sec === 'number' ? c.poll_ttl_sec : undefined,

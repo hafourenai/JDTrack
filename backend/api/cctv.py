@@ -309,12 +309,12 @@ def create_cctv_router(
             if zone_filter and cam.zone.lower() != zone_filter:
                 continue
             health = health_map.get(cam.camera_id, {})
-            cam_status = str(health.get("status", "online"))
+            cam_status = health.get("status", "degraded")
             if cam_status not in VALID_STATUSES:
-                cam_status = "online"
-            stream_state = str(health.get("stream_state", "live" if cam_status == "online" else "standby" if cam_status == "standby" else "offline"))
+                cam_status = "degraded"
+            stream_state = health.get("stream_state")
             if stream_state not in {"live", "starting", "standby", "offline"}:
-                stream_state = "offline"
+                stream_state = {"online": "live", "standby": "standby", "offline": "offline"}.get(cam_status)
             if status_filter and cam_status != status_filter:
                 continue
 

@@ -125,6 +125,8 @@ def test_list_cameras_url_resolution_filters_and_etag() -> None:
         assert "secret.cctv.example" not in str(cams["cam-proxy-snap"])
         assert "referer_header" not in cams["cam-proxy-snap"]
         assert cams["cam-proxy-hls"]["stream_url"] == "/api/cctv/cameras/cam-proxy-hls/hls/index.m3u8"
+        assert cams["cam-proxy-hls"]["status"] == "degraded"
+        assert cams["cam-proxy-hls"]["stream_state"] is None
 
         # Filter bbox (Jakarta Pusat & Selatan only)
         bbox_resp = client.get("/api/cctv/cameras?bbox=106.80,-6.23,106.84,-6.18")
@@ -134,7 +136,7 @@ def test_list_cameras_url_resolution_filters_and_etag() -> None:
 
         # Filter zone & status
         status_resp = client.get("/api/cctv/cameras?status=degraded")
-        assert [c["camera_id"] for c in status_resp.json()["cameras"]] == ["cam-proxy-snap"]
+        assert {c["camera_id"] for c in status_resp.json()["cameras"]} == set(cams)
         zone_resp = client.get("/api/cctv/cameras?zone=Jakarta%20Timur")
         assert [c["camera_id"] for c in zone_resp.json()["cameras"]] == ["cam-proxy-hls"]
 

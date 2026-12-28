@@ -134,7 +134,7 @@ export function TransitShell() {
     cameras,
     trafficCorridors,
     patterns,
-    vehiclesSnapshot,
+    vehicleRevision,
     animatedMapRef,
     patternMapRef,
     sendViewport,
@@ -292,10 +292,10 @@ export function TransitShell() {
   const selectedVehicle = useMemo(() => {
     if (!selectedVehicleFallback) return null;
     return (
-      vehiclesSnapshot.find((v) => v.vehicle_id === selectedVehicleFallback.vehicle_id) ??
+      animatedMapRef.current.get(selectedVehicleFallback.vehicle_id)?.state ??
       selectedVehicleFallback
     );
-  }, [selectedVehicleFallback, vehiclesSnapshot]);
+  }, [selectedVehicleFallback, animatedMapRef, vehicleRevision]);
 
   // Live-update the selected CCTV camera when the 60s health refresh arrives
   const selectedCamera = useMemo(() => {
@@ -657,6 +657,7 @@ export function TransitShell() {
           patterns={patterns}
           cameras={cameras}
           trafficCorridors={trafficCorridors}
+          vehicleRevision={vehicleRevision}
           animatedMapRef={animatedMapRef}
           patternMapRef={patternMapRef}
           showCctv={showCctv}
@@ -709,7 +710,7 @@ export function TransitShell() {
           <span className="h-4 w-px bg-outline-variant" />
 
           <span className="font-mono text-xs sm:text-[13px] tabular-nums whitespace-nowrap">
-            {meta?.active_vehicles ?? vehiclesSnapshot.length} Armada
+            {meta?.active_vehicles ?? animatedMapRef.current.size} Armada
           </span>
 
           <div className="hidden md:flex items-center gap-1.5">

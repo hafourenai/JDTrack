@@ -5,7 +5,6 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Mic, SlidersHorizontal, X } from 'lucide-react';
 import { useHazard } from '@/hooks/useHazard';
 import type { Mode } from '@/lib/hazards';
-
 import { useVoiceCommands } from '@/hooks/useVoiceCommands';
 import { places, type Command } from '@/lib/voice';
 import type { ThemePreference } from '@/types/transit';
@@ -68,7 +67,7 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
       )}
       {open && (
         <section aria-label="Pengaturan peta" onKeyDown={e => { if (e.key === 'Escape') close(); }}
-          className="absolute right-12 bottom-0 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
+          className="absolute right-12 bottom-0 md:bottom-16 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-sm">Lapisan & filter</h2>
             <button type="button" aria-label="Tutup pengaturan" onClick={close}><X size={16} /></button>

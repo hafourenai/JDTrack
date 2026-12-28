@@ -9,6 +9,7 @@ export interface MetaResponse {
   stream_active: boolean;
   active_vehicles: number;
   counts_by_source: Partial<Record<VehicleSource, number>>;
+  counts_by_route?: Record<string, { live: number; est: number }>;
   static_version: string;
   server_time: string; // ISO-8601
 }
@@ -117,6 +118,7 @@ export type WsInboundMessage =
       stream_active: boolean;
       active_vehicles: number;
       counts_by_source: Partial<Record<VehicleSource, number>>;
+      counts_by_route?: Record<string, { live: number; est: number }>;
     }
   | {
       type: 'snap';

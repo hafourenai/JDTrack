@@ -41,6 +41,7 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
             assert feed["connected"] is False
             assert feed["stream_active"] is True
             assert meta["stream_active"] is True
+            assert feed["counts_by_route"] == meta["counts_by_route"] == {"r": {"live": 0, "est": 1}}
             ws.send_json({"type": "view", "bbox": [106.8, -6.25, 106.85, -6.15], "zoom": 12})
             snap = ws.receive_json()
             assert snap["type"] == "snap" and snap["vehicles"][0]["vehicle_id"] == "v"
@@ -49,6 +50,19 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
             assert delta["type"] == "delta" and delta["vehicles"][0]["lon"] == 106.82
             store.flush([vehicle(107)])
             assert ws.receive_json()["removed"] == ["v"]
+
+
+def test_route_counts_include_vehicles_outside_viewport() -> None:
+    store = MemoryStore()
+    store.flush([
+        vehicle().model_copy(update={"vehicle_id": str(i), "route_id": "TJ:2B", "source": source})
+        for i, source in enumerate(("live_gps", "crowd", "schedule_sim", "schedule_traffic_sim"))
+    ])
+    store.flush([vehicle(107).model_copy(update={"route_id": "KRL:BOGOR"})])
+    summary = feed_summary(store)
+    assert summary["active_vehicles"] == 5
+    assert summary["counts_by_route"] == {"TJ:2B": {"live": 2, "est": 2}, "KRL:BOGOR": {"live": 0, "est": 1}}
+    assert len(store.snapshot((106.8, -6.25, 106.85, -6.15))) == 4
 
 
 def test_stream_freshness_is_independent_of_upstream_heartbeat(monkeypatch) -> None:

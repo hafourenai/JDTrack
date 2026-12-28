@@ -82,13 +82,18 @@ class TickHub:
 def feed_summary(store: Store) -> dict:
     states = store.all_states()
     counts: dict[str, int] = {}
+    by_route: dict[str, dict[str, int]] = {}
     for state in states:
         counts[state.source] = counts.get(state.source, 0) + 1
+        route = by_route.setdefault(state.route_id, {"live": 0, "est": 0})
+        bucket = "live" if state.source in ("live_gps", "crowd") else "est"
+        route[bucket] += 1
     return {
         "connected": store.feed_connected(),
         "stream_active": bool(states) and store.stream_active(),
         "active_vehicles": len(states),
         "counts_by_source": counts,
+        "counts_by_route": by_route,
     }
 
 

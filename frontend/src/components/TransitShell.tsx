@@ -334,16 +334,7 @@ export function TransitShell() {
     setFollowVehicleId(null);
   }, []);
 
-  const routeCounts = useMemo(() => {
-    const map = new Map<string, { live: number; est: number }>();
-    for (const v of vehiclesSnapshot) {
-      const cur = map.get(v.route_id) ?? { live: 0, est: 0 };
-      if (v.source === 'live_gps' || v.source === 'crowd') cur.live += 1;
-      else cur.est += 1;
-      map.set(v.route_id, cur);
-    }
-    return map;
-  }, [vehiclesSnapshot]);
+  const routeCounts = meta?.counts_by_route;
 
   const q = searchQuery.trim().toLowerCase();
 
@@ -502,7 +493,7 @@ export function TransitShell() {
               </div>
             ) : (
               filteredRoutes.map((r) => {
-                const c = routeCounts.get(r.route_id) ?? { live: 0, est: 0 };
+                const c = routeCounts?.[r.route_id];
                 const selected = selectedRouteId === r.route_id;
                 return (
                   <button
@@ -526,7 +517,7 @@ export function TransitShell() {
                         {r.long_name}
                       </div>
                       <div className="font-mono text-xs text-on-surface-variant tabular-nums">
-                        {r.mode} · {c.live} Live · {c.est} Est
+                        {r.mode} · {routeCounts ? c?.live ?? 0 : '–'} Live · {routeCounts ? c?.est ?? 0 : '–'} Est
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />

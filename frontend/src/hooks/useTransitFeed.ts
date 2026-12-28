@@ -275,6 +275,7 @@ export function useTransitFeed(showAllCameras = false) {
                   stream_active: prev?.stream_active ?? false,
                   active_vehicles: prev?.active_vehicles ?? 0,
                   counts_by_source: prev?.counts_by_source ?? {},
+                  counts_by_route: prev?.counts_by_route,
                   static_version: msg.static_version,
                   server_time: prev?.server_time ?? new Date().toISOString(),
                 };
@@ -286,6 +287,7 @@ export function useTransitFeed(showAllCameras = false) {
               stream_active: msg.stream_active,
               active_vehicles: msg.active_vehicles,
               counts_by_source: msg.counts_by_source ?? prev?.counts_by_source ?? {},
+              counts_by_route: msg.counts_by_route,
               static_version: prev?.static_version ?? 'unbuilt',
               server_time: prev?.server_time ?? new Date().toISOString(),
             }));

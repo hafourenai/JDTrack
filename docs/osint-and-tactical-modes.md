@@ -14,7 +14,7 @@ Set these backend environment variables before starting the API. Both switches d
 | `OSINT_WILDFIRES_URL` | Copy an authorized [NASA FIRMS Area CSV](https://firms.modaps.eosdis.nasa.gov/api/area/) URL. Replace the key path component with the literal `{MAP_KEY}`. Use a supported product, a verified small bounding box in west,south,east,north order, and 1–5 days. Omit the optional date. |
 | `OSINT_FIRMS_MAP_KEY` | Supply the free NASA MAP_KEY separately through server secret configuration. Never put it in a client variable, log or committed file. |
 
-Only the official USGS and FIRMS HTTPS hosts and supported paths are accepted. BMKG uses a different schema and is not connected. Follow provider attribution and transaction limits. Smaller regions and shorter windows help avoid the 2 MiB and 10,000-point limits. Oversized responses fail closed.
+These two adapters accept only the official USGS and FIRMS HTTPS hosts and supported paths. See [BMKG Open Data](bmkg-open-data.md) for separate earthquake, forecast and CAP warning controls. Follow provider attribution and transaction limits. Smaller regions and shorter windows help avoid the 2 MiB and 10,000-point limits. Oversized responses fail closed.
 
 Switching a layer on requests one snapshot from `GET /api/osint/earthquakes` or `GET /api/osint/wildfires`. Switch it off and on to refresh. One API worker shares concurrent requests and caches both successes and failures for 5 minutes (USGS) or 20 minutes (FIRMS). Multiple workers have independent caches. Off means no requests from that browser. The API returns disabled, unconfigured, unavailable or ok. An empty result is never filled with simulated events.
 

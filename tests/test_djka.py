@@ -1,3 +1,4 @@
+import asyncio
 import json
 import socket
 
@@ -5,6 +6,8 @@ import httpx
 import pytest
 
 from backend.cctv_registry import parse_registry_payload
+from backend.store import MemoryStore
+from backend.workers import cctv_health
 from scripts import probe_djka_trafiklive as cli
 
 SLUG = "manggarai-602"
@@ -182,3 +185,40 @@ def test_secret_free_failure_and_external_key():
 @pytest.mark.parametrize("body", [MEDIA.replace(":5,", ":bad,"), MASTER.replace("BANDWIDTH=1000", "x")])
 def test_invalid_tags(body):
     assert run(lambda req: response(body))[0]["status"] == "degraded"
+
+
+def test_health_rejects_html_and_skips_mock(monkeypatch):
+    cam = next(iter(parse_registry_payload(cli.manifest([ROW])).cameras.values())).model_copy(update={"enabled": True})
+    replies = iter([response("html"), response()])
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(
+        transport=httpx.MockTransport(lambda req: next(replies)), **kw))
+    store = MemoryStore()
+    assert not asyncio.run(cctv_health.check_once(store, [cam], mock_mode=True))
+    assert asyncio.run(cctv_health.check_once(store, [cam]))[cam.camera_id]["status"] == "degraded"
+    assert asyncio.run(cctv_health.check_once(store, [cam]))[cam.camera_id]["status"] == "online"
+
+
+@pytest.mark.parametrize("code", [403, 429])
+def test_health_stops_provider_on_block(code, monkeypatch):
+    cam = next(iter(parse_registry_payload(cli.manifest([ROW])).cameras.values())).model_copy(update={"enabled": True})
+    other = cam.model_copy(update={"camera_id": "fixture-2"})
+    original = httpx.AsyncClient
+    calls = []
+
+    def handler(req):
+        calls.append(req.method)
+        return httpx.Response(code)
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
+    results = asyncio.run(cctv_health.check_once(MemoryStore(), [cam, other]))
+    assert calls == ["GET"] and results[cam.camera_id]["status"] == "degraded"
+    assert other.camera_id not in results
+
+
+def test_health_blocks_bad_origin():
+    cam = next(iter(parse_registry_payload(cli.manifest([ROW])).cameras.values()))
+    with pytest.raises(ValueError):
+        asyncio.run(cctv_health.default_http_probe(cam.model_copy(update={
+            "upstream_stream_url": URL.replace("trafik.live", "example.org")
+        })))

@@ -16,6 +16,7 @@ PAGE = 'https://portal.example/station/live'
 URL = 'https://portal.example/cameras/one.m3u8'
 EXTERNAL = 'https://streams.example/cameras/two.m3u8'
 PROVIDER = 'fixture_official'
+WS = 'wss://portal.example/api/ws?src=Manggarai-302'
 MEDIA = b'#EXTM3U\n#EXTINF:5,\nhttps://segments.example/part.ts?token=segment-secret\n'
 HEADERS = {'Cookie': 'cookie-secret', 'Authorization': 'Bearer auth-secret',
            'X-CSRF-Token': 'csrf-secret', 'Referer': PAGE + '?key=referer-secret', 'Origin': 'https://portal.example'}
@@ -52,6 +53,170 @@ def recorder():
     result.response(URL, 'GET', HEADERS, 200, 'application/vnd.apple.mpegurl', 'xhr', MEDIA)
     result.response(EXTERNAL, 'GET', {}, 403, 'application/vnd.apple.mpegurl', 'fetch', b'blocked')
     return result
+
+
+def test_stage_f_websocket_entry_appears_in_catalog():
+    result = cli.Recorder(PAGE, ['portal.example'], PROVIDER)
+    result.websockets.append({'url': WS})
+    items = result.catalog()['items']
+    assert len(items) == 1
+    item = items[0]
+    assert item['protocol'] == 'ws' and item['delivery_hint'] == 'ws_relay_review'
+    assert item['src_id'] == 'Manggarai-302' and item['ws_path'] == '/api/ws'
+    assert item['status'] == 'unobserved' and item['name'] == ''
+    assert item['needs_coordinates'] and not item['enabled']
+
+
+def test_live_logs_are_flushed_redacted_and_deduplicated(monkeypatch):
+    from unittest.mock import Mock
+    printer = Mock()
+    monkeypatch.setattr(builtins, 'print', printer)
+    result = cli.Recorder(PAGE, ['portal.example'], PROVIDER)
+    for _ in range(2):
+        result.response(URL + '?token=query-secret', 'GET', HEADERS, 200, 'application/x-mpegurl', '', MEDIA)
+        result.response('https://portal.example/camera.mpd?key=key-secret', 'GET', HEADERS,
+                        200, 'application/dash+xml', '', b'<MPD/>')
+        result.response(PAGE + '/camera/list?jwt=jwt-secret', 'GET', HEADERS, 200, 'application/json', 'fetch', b'{}')
+        result.websocket(WS + '&session=session-secret')
+    lines = [call.args[0] for call in printer.call_args_list]
+    assert len(lines) == 4
+    assert all(call.kwargs.get('flush') is True for call in printer.call_args_list)
+    assert [line.split(']')[0] for line in lines] == ['[HLS', '[DASH', '[API', '[WS']
+    assert 'src="Manggarai-302"' in lines[-1]
+    assert not any(secret in '\n'.join(lines) for secret in ('query-secret', 'key-secret', 'jwt-secret',
+                                                             'cookie-secret', 'auth-secret', 'session-secret'))
+    result.quiet = True
+    result.websocket(WS.replace('302', '802'))
+    assert printer.call_count == 4
+
+
+def test_replay_session_cli_separates_ws_review_from_hls_csv(output, capsys):
+    result = recorder()
+    result.websockets = [{'url': WS}, {'url': WS}, {'url': WS + '&token=query-secret'}]
+    cli.persist(result, output, [{'value': 'cookie-secret'}], {'origins': []})
+    raw_path = output / f'{PROVIDER}_session.json'
+    protected = {p: p.read_bytes() for p in output.glob('*.json') if not p.name.endswith('_catalog.json')}
+    args = ['--replay-session', str(raw_path), '--allowed-host', 'portal.example', '--select', 'all',
+            '--output-manifest', str(output / 'review.json')]
+    assert cli.main(args) == 0
+    catalog = json.loads((output / f'{PROVIDER}_catalog.json').read_text())
+    assert len(catalog['items']) == 4
+    ws = [i for i in catalog['items'] if i['protocol'] == 'ws']
+    assert len(ws) == 2
+    assert all(i['delivery_hint'] == 'ws_relay_review' and not i['enabled'] and i['needs_coordinates'] for i in ws)
+    rows = stage_e.read_rows(output / 'selected.csv')
+    assert len(rows) == 1 and rows[0]['url'] == URL
+    review = json.loads((output / 'review.json').read_text())
+    assert len(review['items']) == 2 and all(i['protocol'] == 'ws' for i in review['items'])
+    assert all(not i['enabled'] for i in review['items'])
+    assert all(p.read_bytes() == content for p, content in protected.items())
+    assert 'ws=2' in (output / f'{PROVIDER}_capture_report.md').read_text()
+    output_text = capsys.readouterr().out
+    assert 'WebSocket review' in output_text and 'query-secret' not in output_text and 'cookie-secret' not in output_text
+
+
+def test_ws_catalog_replay_preserves_protocol_and_redaction(output, monkeypatch):
+    result = cli.Recorder(PAGE, ['portal.example'], PROVIDER, quiet=True)
+    result.websocket(WS + '&token=query-secret')
+    result.websocket('wss://external.example/api/ws?src=PJL+1+(A)')
+    cli.persist(result, output, [], {})
+    path = output / f'{PROVIDER}_catalog.json'
+    replay = cli.load_catalog(path)
+    assert [i['id'] for i in replay['items']] == [i['id'] for i in result.catalog()['items']]
+    assert all(i['protocol'] == 'ws' for i in replay['items'])
+    assert replay['items'][0]['has_query_token'] and replay['items'][0]['src_id'] == 'Manggarai-302'
+    assert replay['items'][1]['needs_explicit_allowlist']
+    assert replay['items'][1]['src_id'] == 'PJL 1 (A)'
+    monkeypatch.setattr(builtins, 'input', lambda *args: 'all')
+    assert cli.main(['--replay-catalog', str(path), '--allowed-host', 'portal.example', '--pick']) == 0
+    assert len(json.loads((output / f'{PROVIDER}_ws_review.json').read_text())['items']) == 2
+
+
+@pytest.mark.parametrize('src,expected', [
+    ('Bekasi-302', 'Bekasi-302'), ('PJL 1 (A)', 'PJL 1 (A)'), ('PJL 1/02', 'PJL 1/02'),
+    ('a' * 80, '[REDACTED]'), ('aB7cD9eF2gH4jK6m', '[REDACTED]'),
+    ('QwErTyUiOpAsDfGh', '[REDACTED]'), ('camera\n302', '[REDACTED]'),
+    ('jwt.secret.value', '[REDACTED]'), ('camera|302', '[REDACTED]'),
+])
+def test_src_labels_are_preserved_only_when_human_readable(src, expected):
+    assert cli.safe_src_id(src) == expected
+
+
+@pytest.mark.parametrize('url', [
+    WS.replace('wss:', 'ws:'), WS.replace('portal.example', 'user:pass@portal.example'),
+    WS.replace('portal.example', '127.0.0.1'), WS.replace('portal.example', 'portal.example.'),
+    WS.replace('portal.example', '*.go.id'), WS.replace('portal.example', 'portal.example:443'),
+    WS + '#fragment', WS + '\n',
+])
+def test_rejects_unsafe_websocket_urls(url):
+    with pytest.raises(ValueError):
+        cli.validate_ws_url(url)
+
+
+def test_websocket_requires_exact_approval_or_external_flag():
+    with pytest.raises(ValueError):
+        cli.validate_ws_url(WS, ['different.example'])
+    assert cli.validate_ws_url(WS, ['portal.example']).hostname == 'portal.example'
+    result = cli.Recorder(PAGE, ['different.example'], PROVIDER, quiet=True)
+    result.websocket(WS)
+    assert result.catalog()['items'][0]['needs_explicit_allowlist']
+
+
+def test_manifest_requests_log_before_any_response(capsys):
+    result = cli.Recorder(PAGE, ['portal.example'], PROVIDER)
+    result.request(URL + '?auth=private-value', 'GET', HEADERS)
+    result.request(URL + '?auth=private-value', 'GET', HEADERS)
+    result.request('https://portal.example/camera.mpd', 'GET', {})
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2 and lines[0].startswith('[HLS]') and lines[1].startswith('[DASH]')
+    assert all('status=unobserved' in line for line in lines)
+    assert 'private-value' not in '\n'.join(lines)
+
+
+def test_fresh_cli_quiet_suppresses_live_events(output, monkeypatch, capsys):
+    monkeypatch.setattr(sys.stdin, 'isatty', lambda: True)
+
+    async def fake_capture(result, out_dir):
+        result.websocket(WS)
+        result.response(URL, 'GET', {}, 200, 'application/x-mpegurl', '', MEDIA)
+
+    monkeypatch.setattr(cli, 'capture', fake_capture)
+    args = ['--url', PAGE, '--provider', PROVIDER, '--allowed-host', 'portal.example', '--capture-only', '--live']
+    assert cli.main(args + ['--quiet']) == 0
+    text = capsys.readouterr().out
+    assert '[WS]' not in text and '[HLS]' not in text
+    assert 'ws_stream' in text
+    assert cli.main(args) == 0
+    text = capsys.readouterr().out
+    assert '[WS]' in text and '[HLS]' in text
+
+
+def test_replay_fourteen_stage_f_ws_selectors(output):
+    result = cli.Recorder(PAGE, ['portal.example'], PROVIDER, quiet=True)
+    for number in range(14):
+        result.websockets.append({'url': f'wss://portal.example/api/ws?src=Fixture-{number}'})
+    cli.persist(result, output, [], {})
+    replay = cli.load_session(output / f'{PROVIDER}_session.json', ['portal.example'])
+    assert len(replay.catalog()['items']) == 14
+    assert all(i['protocol'] == 'ws' and i['needs_coordinates'] and not i['enabled'] for i in replay.catalog()['items'])
+
+
+def test_ambiguous_selector_and_secret_query_are_redacted(capsys):
+    result = cli.Recorder(PAGE, ['portal.example'], PROVIDER)
+    url = 'wss://portal.example/api/ws?src=Fixture-1&src=Fixture-2&jwt=private-value&key=private-key'
+    result.websocket(url)
+    item = result.catalog()['items'][0]
+    assert item['src_id'] == '[REDACTED]' and item['has_query_token']
+    text = capsys.readouterr().out + json.dumps(item)
+    assert not any(secret in text for secret in ('private-value', 'private-key', 'Fixture-1', 'Fixture-2'))
+
+
+def test_replay_session_refuses_insecure_ws(output):
+    result = cli.Recorder(PAGE, ['portal.example'], PROVIDER, quiet=True)
+    result.websockets = [{'url': WS.replace('wss:', 'ws:')}]
+    cli.persist(result, output, [], {})
+    with pytest.raises(ValueError):
+        cli.load_session(output / f'{PROVIDER}_session.json', ['portal.example'])
 
 
 @pytest.mark.parametrize('host', ['*.go.id', '127.0.0.1', '[::1]', 'portal.example.',

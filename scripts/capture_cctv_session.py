@@ -47,6 +47,46 @@ def redact_url(url):
                        urlencode([(k, '[REDACTED]') for k, _ in parse_qsl(p.query, keep_blank_values=True)]), ''))
 
 
+def safe_src_id(value):
+    """A short camera label is display metadata, never evidence of a camera's full name."""
+    if (not isinstance(value, str) or not 1 <= len(value) <= 48
+            or not re.fullmatch(r'[A-Za-z0-9_.:()/ -]+', value)
+            or not re.search(r'[A-Za-z]', value)
+            or re.search(r'token|secret|session|bearer|jwt|password', value, re.I)):
+        return '[REDACTED]'
+    for word in re.findall(r'[A-Za-z0-9]+', value):
+        if len(word) >= 20 or (len(word) >= 12 and re.search('[A-Za-z]', word) and re.search('[0-9]', word)):
+            return '[REDACTED]'
+        if word.isalpha() and not (word.isupper() or word.islower() or word.istitle()):
+            return '[REDACTED]'
+    return value
+
+
+def validate_ws_url(url, hosts=None):
+    if not isinstance(url, str) or not url.startswith('wss://'):
+        raise ValueError('Only secure WebSocket metadata is supported')
+    p = urlsplit(url)
+    validate_navigation('https://' + url.removeprefix('wss://'), [p.hostname] if hosts is None else hosts)
+    return p
+
+
+def websocket_metadata(url):
+    p = validate_ws_url(url)
+    query = parse_qsl(p.query, keep_blank_values=True)
+    selectors = [v for k, v in query if k == 'src']
+    src = safe_src_id(selectors[0]) if len(selectors) == 1 else '[REDACTED]'
+    safe_query = [(k, src if k == 'src' and len(selectors) == 1 else '[REDACTED]') for k, _ in query]
+    return dict(protocol='ws', delivery_hint='ws_relay_review', ws_path=p.path, src_id=src,
+                url=urlunsplit((p.scheme, p.netloc, p.path, urlencode(safe_query), '')),
+                has_query_token=any(k != 'src' or src == '[REDACTED]' for k, _ in query))
+
+
+def display_path(url):
+    parts = urlsplit(url).path.split('/')
+    return '/'.join(p if re.fullmatch(r'[A-Za-z0-9_.-]{0,48}', p) and
+                    not re.search(r'token|secret|session|auth|jwt', p, re.I) else '[REDACTED]' for p in parts)
+
+
 def request_flags(headers, method='GET'):
     keys = {str(k).lower() for k in headers}
     return dict(header_names=sorted(keys), has_cookie='cookie' in keys,
@@ -134,15 +174,33 @@ def playlist_metadata(url, body, page_host):
 
 
 class Recorder:
-    def __init__(self, url, hosts, provider, max_json_bytes=MAX_JSON):
+    def __init__(self, url, hosts, provider, max_json_bytes=MAX_JSON, *, quiet=False):
         self.url, self.hosts, self.provider = url, set(hosts), provider
         self.max_json_bytes = max_json_bytes
         self.streams, self.apis, self.websockets, self.metadata = {}, [], [], {}
         self.errors = 0
+        self.quiet, self._logged = quiet, set()
+
+    def log_event(self, kind, url, detail):
+        key = (kind, url, '' if kind == 'WS' else detail)
+        if self.quiet or key in self._logged:
+            return
+        self._logged.add(key)
+        print(f'[{kind}] {urlsplit(url).hostname} {display_path(url)} {detail}', flush=True)
+
+    def websocket(self, url):
+        meta = websocket_metadata(url)
+        self.websockets.append({'url': url})
+        count = len({r['url'] for r in self.websockets})
+        # Count is excluded from dedup identity: reconnects do not spam the terminal.
+        self.log_event('WS', url, f'src={json.dumps(meta["src_id"])} count={count}')
 
     def request(self, url, method, headers, resource_type=''):
         if classify_response(url, resource_type=resource_type) == 'playlist':
             self.streams.setdefault(url, {}).update(url=url, method=method, headers=dict(headers))
+            tag = 'DASH' if urlsplit(url).path.lower().endswith('.mpd') else 'HLS'
+            self.log_event(tag, url, f'status=unobserved cookie={"yes" if request_flags(headers)["has_cookie"] else "no"} '
+                           f'token={"yes" if urlsplit(url).query else "no"}')
 
     def response(self, url, method, headers, status, content_type, resource_type, body=None):
         kind = classify_response(url, content_type, resource_type)
@@ -152,18 +210,30 @@ class Recorder:
             if body is not None and len(body) <= MAX_PLAYLIST:
                 record.update(playlist_metadata(url, body, urlsplit(self.url).hostname))
                 record['playlist_text'] = body.decode('utf-8-sig', errors='replace')
+            flags = request_flags(headers)
+            tag = 'DASH' if 'dash+xml' in content_type or urlsplit(url).path.lower().endswith('.mpd') else 'HLS'
+            self.log_event(tag, url, f'status={status} cookie={"yes" if flags["has_cookie"] else "no"} '
+                           f'token={"yes" if urlsplit(url).query else "no"}')
         elif kind == 'api':
             payload = decode_json(body, self.max_json_bytes) if body is not None else None
             self.apis.append(dict(url=url, method=method, headers=dict(headers), status=status,
                                   payload=payload, body_saved=payload is not None))
             if payload is not None:
                 self.metadata.update(camera_metadata(payload, url))
+            self.log_event('API', url, f'status={status} kind={"json" if payload is not None else "metadata-only"}')
 
     def catalog(self):
         items = []
         wake = any(r['method'] == 'POST' and re.search(r'start|wake|heartbeat', urlsplit(r['url']).path, re.I)
                    for r in self.apis)
-        for url, raw in self.streams.items():
+        entries = dict(self.streams)
+        for record in self.websockets:
+            try:
+                validate_ws_url(record['url'])
+            except ValueError:
+                continue
+            entries.setdefault(record['url'], record)
+        for url, raw in entries.items():
             # A technical ID identifies a captured URL; it is not a claimed camera name.
             slug = 'capture-' + hashlib.sha256(url.encode()).hexdigest()[:16]
             host = urlsplit(url).hostname or ''
@@ -172,7 +242,10 @@ class Recorder:
                 stage_e_compatible = True
             except ValueError:
                 stage_e_compatible = False
+            protocol = 'dash' if (urlsplit(url).path.lower().endswith('.mpd') or
+                                 'dash+xml' in raw.get('content_type', '')) else 'hls'
             item = dict(id=slug, slug=slug, url=redact_url(url), stream_host=host,
+                        protocol=protocol, delivery_hint=protocol + '_review',
                         status=raw.get('status', 'unobserved'), content_type=raw.get('content_type', ''),
                         name='', lat='', lon='', location='', coordinate_source='',
                         enabled=False, featured=False, needs_coordinates=True,
@@ -180,6 +253,10 @@ class Recorder:
                         stage_e_compatible=stage_e_compatible,
                         start_api_observed=wake, start_api_required='unverified',
                         **request_flags(raw.get('headers', {}), raw.get('method', 'GET')))
+            if url.startswith('wss://'):
+                item.update(websocket_metadata(url))
+                item['stage_e_compatible'] = False
+                item['headers_observed'] = 'headers' in raw
             item.update(self.metadata.get(url, {}))
             item['needs_coordinates'] = item['lat'] == '' or item['lon'] == ''
             for field in ('playlist_kind', 'referenced_hosts', 'external_reference_hosts'):
@@ -195,7 +272,7 @@ class Recorder:
         return dict(target_url=self.url, timestamp_wib=datetime.now(timezone(timedelta(hours=7))).isoformat(),
                     provider=self.provider, streams=list(self.streams.values()), apis=self.apis,
                     websockets=self.websockets, discovered_stream_hosts=sorted({
-                        urlsplit(u).hostname for u in self.streams} - {None}), capture_errors=self.errors)
+                        urlsplit(u).hostname for u in list(self.streams) + [r['url'] for r in self.websockets]} - {None}), capture_errors=self.errors)
 
 
 def is_gitignored(path):
@@ -225,15 +302,45 @@ def persist(recorder, out_dir, cookies, state):
     for suffix, value in (('cookies', cookies), ('state', state), ('session', recorder.session()),
                           ('catalog', recorder.catalog())):
         atomic_write_json(out_dir / f'{recorder.provider}_{suffix}.json', value)
-    catalog = recorder.catalog()
+    write_catalog_report(recorder.catalog(), out_dir)
+
+
+def write_catalog_report(catalog, out_dir):
+    provider = catalog['provider']
+    atomic_write_json(out_dir / f'{provider}_catalog.json', catalog)
+    counts = {proto: sum(item['protocol'] == proto for item in catalog['items']) for proto in ('hls', 'dash', 'ws')}
     lines = ['# Passive CCTV capture', '', 'Observed traffic does not prove authentication requirements or redistribution permission.',
-             'No activation or allowlist changes were made.', f'Capture errors: {recorder.errors}', '']
+             'No activation or allowlist changes were made.', f"Capture errors: {catalog.get('capture_errors', 0)}",
+             'Unique references: ' + ', '.join(f'{key}={value}' for key, value in counts.items()), '']
     for item in catalog['items']:
-        lines.append(f"- {item['slug']}: {item['stream_host']}; HTTP {item['status']}; {item['session_dependency']}; "
+        lines.append(f"- {item['slug']}: {item['protocol']} {item['stream_host']}; observed status {item['status']}; {item['session_dependency']}; "
                      f"needs_explicit_allowlist={str(item['needs_explicit_allowlist']).lower()}")
         for host in item['external_reference_hosts']:
-            lines.append(f'- Referenced host: {host}; needs_explicit_allowlist={str(host not in recorder.hosts).lower()}')
-    (out_dir / f'{recorder.provider}_capture_report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+            lines.append(f'- Referenced host: {host}; needs_explicit_allowlist={str(host not in catalog["allowed_hosts"]).lower()}')
+    (out_dir / f'{provider}_capture_report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def load_session(path, hosts, max_json_bytes=MAX_JSON):
+    """Replay Stage F's raw schema locally, without rewriting any raw session/state files."""
+    data = json.loads(path.read_text(encoding='utf-8'))
+    provider = provider_tag(data['provider'])
+    confined_path(path, provider)
+    validate_navigation(data['target_url'], hosts)
+    recorder = Recorder(data['target_url'], hosts, provider, max_json_bytes, quiet=True)
+    for raw in data.get('streams', []):
+        url = raw['url']
+        validate_navigation(url, [urlsplit(url).hostname])
+        recorder.streams[url] = raw
+    for raw in data.get('apis', []):
+        url = raw['url']
+        validate_navigation(url, [urlsplit(url).hostname])
+        recorder.apis.append(raw)
+        payload = raw.get('payload')
+        if payload is not None and len(json.dumps(payload).encode()) <= max_json_bytes:
+            recorder.metadata.update(camera_metadata(payload, url))
+    for raw in data.get('websockets', []):
+        recorder.websocket(raw['url'])
+    return recorder
 
 
 def parse_selection(value, items):
@@ -259,10 +366,13 @@ def parse_selection(value, items):
 
 
 def print_catalog(catalog):
-    print('[#] slug | name | stream_host | status | coords? | auth/cookie? | start-API? | token?')
+    print('[#] proto | slug | name | stream_host | status | coords? | auth/cookie? | start-API? | token?')
     for n, item in enumerate(catalog['items'], 1):
-        print(f"[{n}] {item['slug']} | {item['name'] or '(missing)'} | {item['stream_host']} | {item['status']} | "
-              f"{not item['needs_coordinates']} | {item['has_authorization']}/{item['has_cookie']} | "
+        proto = 'ws_stream' if item['protocol'] == 'ws' else item['protocol']
+        label = 'src=' + json.dumps(item['src_id']) if item['protocol'] == 'ws' else item['name'] or '(missing)'
+        auth = '?' if item.get('headers_observed') is False else f"{item['has_authorization']}/{item['has_cookie']}"
+        print(f"[{n}] {proto} | {item['slug']} | {label} | {item['stream_host']} | {item['status']} | "
+              f"{not item['needs_coordinates']} | {auth} | "
               f"{item['start_api_observed']} (requirement unverified) | {item['has_query_token']}")
         if item['needs_explicit_allowlist']:
             print(f"  external stream_host={item['stream_host']} needs_explicit_allowlist=true")
@@ -290,14 +400,18 @@ def load_catalog(path):
     clean_items = []
     for item in data['items']:
         url = item['url']
-        if not isinstance(url, str) or urlsplit(url).scheme not in ('https', 'http'):
+        if not isinstance(url, str) or urlsplit(url).scheme not in ('https', 'http', 'wss'):
             raise ValueError('Invalid catalog stream URL')
         # Replay is metadata-only; observed HTTP/ports remain reviewable, never exportable.
         allowed_hosts([urlsplit(url).hostname])
         if not url.isascii() or not url.isprintable() or '\\' in url or urlsplit(url).username:
             raise ValueError('Invalid catalog stream URL')
-        recorder = Recorder(data['target_url'], hosts, provider)
-        recorder.streams[url] = dict(url=url, method='GET', headers={})
+        recorder = Recorder(data['target_url'], hosts, provider, quiet=True)
+        if url.startswith('wss://'):
+            recorder.websocket(url)
+        else:
+            recorder.streams[url] = dict(url=url, method='GET', headers={},
+                content_type='application/dash+xml' if item.get('protocol') == 'dash' else '')
         # Metadata helper requires a manifest URL; MIME-only streams can have arbitrary paths.
         metadata_url = 'https://metadata.example/camera.m3u8'
         recorder.metadata[url] = camera_metadata({'url': metadata_url, 'name': item.get('name'),
@@ -322,10 +436,20 @@ def load_catalog(path):
                 allowed_hosts=sorted(hosts), items=clean_items)
 
 
-def export_selected(items, hosts, provider, csv_path, sql_path=None):
+def export_selected(items, hosts, provider, csv_path, sql_path=None, manifest_path=None):
     """Stage E accepts only clean HTTPS HLS URLs; never strip a captured query."""
     rows = []
+    ws_items = [item for item in items if item.get('protocol') == 'ws']
+    if ws_items:
+        manifest_path = manifest_path or csv_path.parent / f'{provider}_ws_review.json'
+        manifest_path = confined_path(manifest_path, provider)
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(manifest_path, dict(version=1, provider=provider, review_only=True, enabled=False,
+            delivery_hint='ws_relay_review', items=ws_items))
+        print(f'WebSocket review: {len(ws_items)} selected references saved separately; not compatible with the Stage E HLS prober.')
     for item in items:
+        if item.get('protocol') == 'ws':
+            continue
         try:
             if item['has_query_token'] or not item.get('stage_e_compatible', False):
                 raise ValueError('Token-bearing stream')
@@ -340,6 +464,8 @@ def export_selected(items, hosts, provider, csv_path, sql_path=None):
         writer = csv.DictWriter(dst, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
+    if ws_items:
+        print(f'HLS Stage E CSV: {len(rows)} compatible selected references.')
     if sql_path:
         from scripts.probe_djka_trafiklive import manifest, sql_export
         sql_path.write_text(sql_export(manifest(rows, hosts=hosts, provider=provider)) if rows
@@ -419,7 +545,13 @@ async def capture(recorder, out_dir):
         browser.on('disconnected', lambda: closed.set())
 
         def attach_page(page):
-            page.on('websocket', lambda ws: recorder.websockets.append({'url': ws.url}))
+            def websocket(ws):
+                try:
+                    recorder.websocket(ws.url)
+                    schedule(snapshot())
+                except ValueError:
+                    recorder.errors += 1
+            page.on('websocket', websocket)
         context.on('page', attach_page)
         page = await context.new_page()
         print('1) In Chromium, navigate/click/play the CCTV streams you want. Complete any access checks manually.')
@@ -481,6 +613,7 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--url')
     mode.add_argument('--replay-catalog', type=Path)
+    mode.add_argument('--replay-session', type=Path)
     parser.add_argument('--allowed-host', action='append', required=True)
     parser.add_argument('--provider')
     parser.add_argument('--out-dir', type=Path)
@@ -489,6 +622,9 @@ def main(argv=None):
     parser.add_argument('--select')
     parser.add_argument('--output-csv', type=Path)
     parser.add_argument('--output-sql', type=Path)
+    parser.add_argument('--output-manifest', type=Path)
+    parser.add_argument('--quiet', action='store_true', help='Suppress live event lines, keep final picker and summary')
+    parser.add_argument('--live', action='store_true', help='Explicit interactive capture (already the default with --url)')
     parser.add_argument('--max-json-bytes', type=int, default=MAX_JSON)
     args = parser.parse_args(argv)
     try:
@@ -496,6 +632,11 @@ def main(argv=None):
         if args.max_json_bytes <= 0:
             raise ValueError('max-json-bytes must be positive')
         catalog = load_catalog(args.replay_catalog) if args.replay_catalog else None
+        replay_recorder = load_session(args.replay_session, hosts, args.max_json_bytes) if args.replay_session else None
+        if replay_recorder:
+            catalog = replay_recorder.catalog()
+        if args.live and catalog is not None:
+            raise ValueError('Live capture cannot be combined with replay')
         provider = provider_tag(args.provider or (catalog['provider'] if catalog else 'djka_official'))
         if catalog and provider != catalog['provider']:
             raise ValueError('Replay provider must match catalog')
@@ -506,13 +647,16 @@ def main(argv=None):
         out_dir = prepare_out_dir(args.out_dir or CAPTURE_ROOT / provider, provider)
         csv_path = confined_path(args.output_csv or out_dir / 'selected.csv', provider)
         sql_path = confined_path(args.output_sql, provider) if args.output_sql else None
-        for path in (csv_path, sql_path):
+        manifest_path = confined_path(args.output_manifest or out_dir / f'{provider}_ws_review.json', provider)
+        for path in (csv_path, sql_path, manifest_path):
             if path:
                 path.parent.mkdir(parents=True, exist_ok=True)
         if not catalog:
-            recorder = Recorder(args.url, hosts, provider, args.max_json_bytes)
+            recorder = Recorder(args.url, hosts, provider, args.max_json_bytes, quiet=args.quiet)
             asyncio.run(capture(recorder, out_dir))
             catalog = recorder.catalog()
+        if replay_recorder:
+            write_catalog_report(catalog, out_dir)
         print_catalog(catalog)
         print('Never commit or share the *_cookies.json, *_state.json, *_session.json files or exports.')
         if args.capture_only:
@@ -520,7 +664,7 @@ def main(argv=None):
         selected = parse_selection(args.select, catalog['items']) if args.select else (
             pick(catalog['items']) if args.pick or sys.stdin.isatty() else [])
         if selected:
-            export_selected(selected, hosts, provider, csv_path, sql_path)
+            export_selected(selected, hosts, provider, csv_path, sql_path, manifest_path)
         return 0
     except RuntimeError as exc:
         # Only our fixed readiness errors; do not echo Playwright exceptions containing URLs.

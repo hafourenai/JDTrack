@@ -208,7 +208,7 @@ export function TransitMap({
   const buildTrafficGeoJson = (): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
     features: trafficCorridorsRef.current
-      .filter((c) => c.coords.length >= 2)
+      .filter((c) => c.coords.length >= 2 && Number.isFinite(c.congestion_ratio))
       .map((c) => ({
         type: 'Feature',
         properties: {
@@ -255,8 +255,13 @@ export function TransitMap({
         filter: ['all', ['!=', ['get', 'hide_3d'], true]],
         paint: {
           'fill-extrusion-color': isDark ? '#26364D' : '#A7B6C7',
-          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2, ['coalesce', ['get', 'render_height'], ['get', 'height'], 12]],
-          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], ['get', 'min_height'], 0],
+          'fill-extrusion-height': [
+            'interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2,
+            ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 12], 12],
+          ],
+          'fill-extrusion-base': [
+            'to-number', ['coalesce', ['get', 'render_min_height'], ['get', 'min_height'], 0], 0,
+          ],
           'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2, 0.82],
         },
       }, firstLabel);
@@ -281,9 +286,9 @@ export function TransitMap({
         paint: {
           'line-color': [
             'case',
-            ['>=', ['get', 'congestion_ratio'], 0.75],
+            ['>=', ['to-number', ['get', 'congestion_ratio'], 0], 0.75],
             '#22C55E',
-            ['>=', ['get', 'congestion_ratio'], 0.45],
+            ['>=', ['to-number', ['get', 'congestion_ratio'], 0], 0.45],
             '#F59E0B',
             '#EF4444',
           ],
@@ -449,7 +454,7 @@ export function TransitMap({
           'circle-color': isDark ? '#003640' : '#CFFAFE',
           'circle-stroke-color': isDark ? '#06B6D4' : '#0891B2',
           'circle-stroke-width': 2,
-          'circle-radius': ['step', ['get', 'point_count'], 14, 10, 17, 30, 20],
+          'circle-radius': ['step', ['to-number', ['get', 'point_count'], 0], 14, 10, 17, 30, 20],
         },
       });
 

@@ -31,6 +31,7 @@ import {
 import { useTimeTheme } from '@/hooks/useTimeTheme';
 import { useTransitFeed } from '@/hooks/useTransitFeed';
 import { haversineDistanceM } from '@/lib/polylineAnim';
+import { MapTools } from './MapTools';
 import { TransitMap } from './TransitMap';
 import { CctvPlayerCard } from './CctvPlayerCard';
 import { API_BASE } from '@/lib/env';
@@ -134,13 +135,13 @@ export function TransitShell() {
     cameras,
     trafficCorridors,
     patterns,
-    vehiclesSnapshot,
+    vehicleRevision,
     animatedMapRef,
     patternMapRef,
     sendViewport,
   } = useTransitFeed(showAllCameras);
 
-  const { preference, resolvedTheme, clockLabel, cyclePreference } = useTimeTheme(
+  const { themeReady, preference, resolvedTheme, clockLabel, cyclePreference, chooseTheme } = useTimeTheme(
     meta?.server_time
   );
 
@@ -292,10 +293,10 @@ export function TransitShell() {
   const selectedVehicle = useMemo(() => {
     if (!selectedVehicleFallback) return null;
     return (
-      vehiclesSnapshot.find((v) => v.vehicle_id === selectedVehicleFallback.vehicle_id) ??
+      animatedMapRef.current.get(selectedVehicleFallback.vehicle_id)?.state ??
       selectedVehicleFallback
     );
-  }, [selectedVehicleFallback, vehiclesSnapshot]);
+  }, [selectedVehicleFallback, animatedMapRef, vehicleRevision]);
 
   // Live-update the selected CCTV camera when the 60s health refresh arrives
   const selectedCamera = useMemo(() => {
@@ -375,9 +376,9 @@ export function TransitShell() {
     [cameras, q]
   );
 
-  const flyTo = (lon: number, lat: number, zoom = 15) => {
+  const flyTo = useCallback((lon: number, lat: number, zoom = 15) => {
     mapRef.current?.easeTo({ center: [lon, lat], zoom, duration: 550 });
-  };
+  }, []);
 
   const locateMe = () => {
     navigator.geolocation?.getCurrentPosition((pos) => {
@@ -452,211 +453,237 @@ export function TransitShell() {
       }));
   }, [selectedVehicle, patterns, stopMap]);
 
-  const renderDrawerContent = (isMobile: boolean) => (
-    <>
-      <label className="relative flex items-center w-full shrink-0">
-        <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari koridor, rute, halte, atau CCTV..."
-          className="w-full rounded-xl bg-surface-container border border-outline pl-9 pr-3 py-2 text-xs text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
-        />
-      </label>
+  const [desktop, setDesktop] = useState(false);
+  const [rowLimit, setRowLimit] = useState(50);
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setDesktop(wide.matches);
+    sync();
+    wide.addEventListener('change', sync);
+    return () => wide.removeEventListener('change', sync);
+  }, []);
+  useEffect(() => setRowLimit(50), [activeTab, q, modeFilter, showAllCameras]);
 
-      {activeTab === 'rute' && (
-        <>
-          <div className="flex flex-wrap gap-1.5 shrink-0">
-            {MODE_FILTERS.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setModeFilter(mode)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                  modeFilter === mode
-                    ? 'bg-primary text-on-primary'
-                    : 'bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
+  const drawerContent = useMemo(() => {
+    if (!drawerOpen) return null;
+    const more = activeResultCount > rowLimit && (
+      <button type="button" className="shrink-0 py-2 text-sm text-primary font-semibold"
+        onClick={() => setRowLimit((limit) => limit + 50)}>
+        Tampilkan lebih banyak ({activeResultCount - rowLimit})
+      </button>
+    );
+    return (
+      <>
+        <label className="relative flex items-center w-full shrink-0">
+          <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari koridor, rute, halte, atau CCTV..."
+            className="w-full rounded-xl bg-surface-container border border-outline pl-9 pr-3 py-2 text-xs text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+          />
+        </label>
 
+        {activeTab === 'rute' && (
+          <>
+            <div className="flex flex-wrap gap-1.5 shrink-0">
+              {MODE_FILTERS.map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setModeFilter(mode)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                    modeFilter === mode
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface-container border border-outline text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
+              {filteredRoutes.length === 0 ? (
+                <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
+                  {routes.length === 0
+                    ? 'Memuat daftar rute dari snapshot statis...'
+                    : 'Tidak ada rute yang cocok dengan filter saat ini.'}
+                </div>
+              ) : (
+                filteredRoutes.slice(0, rowLimit).map((r) => {
+                  const c = routeCounts?.[r.route_id];
+                  const selected = selectedRouteId === r.route_id;
+                  return (
+                    <button
+                      key={r.route_id}
+                      type="button"
+                      onClick={() => setSelectedRouteId(selected ? null : r.route_id)}
+                      className={`w-full text-left rounded-xl border px-3 py-2.5 flex items-center gap-3 transition-colors ${
+                        selected
+                          ? 'bg-surface-container border-primary/60'
+                          : 'bg-surface-container/50 border-outline hover:bg-surface-container'
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: hexColor(r.color) }}
+                        className="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-md text-white font-mono text-xs font-semibold shrink-0"
+                      >
+                        {r.short_name}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-headline text-sm font-semibold truncate">
+                          {r.long_name}
+                        </div>
+                        <div className="font-mono text-xs text-on-surface-variant tabular-nums">
+                          {r.mode} · {routeCounts ? c?.live ?? 0 : '–'} Live · {routeCounts ? c?.est ?? 0 : '–'} Est
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />
+                    </button>
+                  );
+                })
+              )}
+              {more}
+            </div>
+          </>
+        )}
+
+        {activeTab === 'halte' && (
           <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
-            {filteredRoutes.length === 0 ? (
+            {filteredStops.length === 0 ? (
               <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
-                {routes.length === 0
-                  ? 'Memuat daftar rute dari snapshot statis...'
-                  : 'Tidak ada rute yang cocok dengan filter saat ini.'}
+                {stops.length === 0
+                  ? 'Memuat daftar halte & stasiun...'
+                  : 'Tidak ada halte yang cocok dengan pencarian.'}
               </div>
             ) : (
-              filteredRoutes.map((r) => {
-                const c = routeCounts?.[r.route_id];
-                const selected = selectedRouteId === r.route_id;
-                return (
-                  <button
-                    key={r.route_id}
-                    type="button"
-                    onClick={() => setSelectedRouteId(selected ? null : r.route_id)}
-                    className={`w-full text-left rounded-xl border px-3 py-2.5 flex items-center gap-3 transition-colors ${
-                      selected
-                        ? 'bg-surface-container border-primary/60'
-                        : 'bg-surface-container/50 border-outline hover:bg-surface-container'
-                    }`}
-                  >
-                    <span
-                      style={{ backgroundColor: hexColor(r.color) }}
-                      className="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-md text-white font-mono text-xs font-semibold shrink-0"
-                    >
-                      {r.short_name}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-headline text-sm font-semibold truncate">
-                        {r.long_name}
-                      </div>
-                      <div className="font-mono text-xs text-on-surface-variant tabular-nums">
-                        {r.mode} · {routeCounts ? c?.live ?? 0 : '–'} Live · {routeCounts ? c?.est ?? 0 : '–'} Est
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />
-                  </button>
-                );
-              })
+              filteredStops.slice(0, rowLimit).map((s) => (
+                <button
+                  key={s.stop_id}
+                  type="button"
+                  onClick={() => {
+                    flyTo(s.lon, s.lat, 15.5);
+                    if (!desktop) {
+                      setActiveTab('peta');
+                      setSheetExpanded(false);
+                    }
+                  }}
+                  className="w-full text-left rounded-xl bg-surface-container/50 border border-outline hover:bg-surface-container px-3 py-2.5 flex flex-col gap-1"
+                >
+                  <span className="font-headline text-sm font-semibold">{s.name}</span>
+                  <span className="font-mono text-xs text-on-surface-variant">
+                    {s.routes.slice(0, 5).join(' · ') || 'Jadwal statis tersedia'}
+                  </span>
+                </button>
+              ))
             )}
+            {more}
           </div>
-        </>
-      )}
+        )}
 
-      {activeTab === 'halte' && (
-        <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
-          {filteredStops.length === 0 ? (
-            <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
-              {stops.length === 0
-                ? 'Memuat daftar halte & stasiun...'
-                : 'Tidak ada halte yang cocok dengan pencarian.'}
-            </div>
-          ) : (
-            filteredStops.map((s) => (
+        {activeTab === 'cctv' && (
+          <>
+            <div className="flex items-center justify-between gap-2 shrink-0">
               <button
-                key={s.stop_id}
                 type="button"
-                onClick={() => {
-                  flyTo(s.lon, s.lat, 15.5);
-                  if (isMobile) {
-                    setActiveTab('peta');
-                    setSheetExpanded(false);
-                  }
-                }}
-                className="w-full text-left rounded-xl bg-surface-container/50 border border-outline hover:bg-surface-container px-3 py-2.5 flex flex-col gap-1"
+                onClick={() => setShowAllCameras((v) => !v)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                  showAllCameras
+                    ? 'bg-secondary-container text-on-secondary-container border-secondary/50'
+                    : 'bg-surface-container border-outline text-on-surface-variant hover:text-on-surface'
+                }`}
               >
-                <span className="font-headline text-sm font-semibold">{s.name}</span>
-                <span className="font-mono text-xs text-on-surface-variant">
-                  {s.routes.slice(0, 5).join(' · ') || 'Jadwal statis tersedia'}
-                </span>
+                {showAllCameras ? 'Menampilkan semua titik aktif' : 'Hanya titik utama (22)'}
               </button>
-            ))
-          )}
-        </div>
-      )}
-
-      {activeTab === 'cctv' && (
-        <>
-          <div className="flex items-center justify-between gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowAllCameras((v) => !v)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
-                showAllCameras
-                  ? 'bg-secondary-container text-on-secondary-container border-secondary/50'
-                  : 'bg-surface-container border-outline text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              {showAllCameras ? 'Menampilkan semua titik aktif' : 'Hanya titik utama (22)'}
-            </button>
-            <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-              {filteredCameras.length} kamera
-            </span>
-          </div>
-          <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
-          {filteredCameras.length === 0 ? (
-            <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant flex flex-col items-center gap-1.5">
-              <Video className="w-5 h-5 text-on-surface-variant/70" />
-              <span>
-                {cameras.length === 0
-                  ? 'Belum ada kamera CCTV publik terdaftar pada snapshot aktif.'
-                  : 'Tidak ada kamera CCTV yang cocok dengan pencarian.'}
+              <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                {filteredCameras.length} kamera
               </span>
             </div>
-          ) : (
-            filteredCameras.map((cam) => (
-              <button
-                key={cam.camera_id}
-                type="button"
-                onClick={() => {
-                  setSelectedVehicleFallback(null);
-                  setSelectedCameraFallback(cam);
-                  flyTo(cam.lon, cam.lat, 15.5);
-                  if (isMobile) {
-                    setActiveTab('peta');
-                    setSheetExpanded(false);
-                  }
-                }}
-                className="w-full text-left rounded-xl bg-surface-container/50 border border-outline hover:bg-surface-container px-3 py-2.5 flex items-center gap-3"
-              >
-                <span className="relative w-8 h-8 rounded-lg bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
-                  <Video className="w-4 h-4" />
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
-                      cam.stream_state === 'starting'
-                        ? 'bg-amber-500 animate-pulse'
-                        : cam.status === 'online'
-                        ? 'bg-primary'
-                        : cam.status === 'standby'
-                        ? 'bg-sky-400'
-                        : cam.status === 'degraded'
-                        ? 'bg-warning'
-                        : 'bg-error'
-                    }`}
-                  />
+            <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
+            {filteredCameras.length === 0 ? (
+              <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant flex flex-col items-center gap-1.5">
+                <Video className="w-5 h-5 text-on-surface-variant/70" />
+                <span>
+                  {cameras.length === 0
+                    ? 'Belum ada kamera CCTV publik terdaftar pada snapshot aktif.'
+                    : 'Tidak ada kamera CCTV yang cocok dengan pencarian.'}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="font-headline text-sm font-semibold truncate">{cam.name}</div>
-                  <div className="font-mono text-xs text-on-surface-variant truncate">
-                    {cam.operator} ·{' '}
-                    {cam.stream_state === 'starting'
-                      ? 'Menyalakan'
-                      : cam.status === 'online'
-                      ? 'Live'
-                      : cam.status === 'standby'
-                      ? 'Standby'
-                      : cam.status === 'degraded'
-                      ? 'Degraded'
-                      : 'Offline'}
+              </div>
+            ) : (
+              filteredCameras.slice(0, rowLimit).map((cam) => (
+                <button
+                  key={cam.camera_id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedVehicleFallback(null);
+                    setSelectedCameraFallback(cam);
+                    flyTo(cam.lon, cam.lat, 15.5);
+                    if (!desktop) {
+                      setActiveTab('peta');
+                      setSheetExpanded(false);
+                    }
+                  }}
+                  className="w-full text-left rounded-xl bg-surface-container/50 border border-outline hover:bg-surface-container px-3 py-2.5 flex items-center gap-3"
+                >
+                  <span className="relative w-8 h-8 rounded-lg bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+                    <Video className="w-4 h-4" />
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
+                        cam.stream_state === 'starting'
+                          ? 'bg-amber-500 animate-pulse'
+                          : cam.status === 'online'
+                          ? 'bg-primary'
+                          : cam.status === 'standby'
+                          ? 'bg-sky-400'
+                          : cam.status === 'degraded'
+                          ? 'bg-warning'
+                          : 'bg-error'
+                      }`}
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-headline text-sm font-semibold truncate">{cam.name}</div>
+                    <div className="font-mono text-xs text-on-surface-variant truncate">
+                      {cam.operator} ·{' '}
+                      {cam.stream_state === 'starting'
+                        ? 'Menyalakan'
+                        : cam.status === 'online'
+                        ? 'Live'
+                        : cam.status === 'standby'
+                        ? 'Standby'
+                        : cam.status === 'degraded'
+                        ? 'Degraded'
+                        : 'Offline'}
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))
-          )}
-          </div>
-        </>
-      )}
-    </>
-  );
+                </button>
+              ))
+            )}
+              {more}
+            </div>
+          </>
+        )}
+      </>
+    );
+  }, [drawerOpen, activeResultCount, rowLimit, searchQuery, activeTab, modeFilter, filteredRoutes,
+    routes, routeCounts, selectedRouteId, filteredStops, stops, filteredCameras, cameras,
+    showAllCameras, desktop, flyTo]);
 
   return (
     <div className="relative w-full h-[100dvh] bg-map-canvas text-on-surface font-body overflow-hidden select-none">
       {/* 1. PETA FULL-BLEED */}
       <main aria-label="Peta Transit JDTrack Jabodetabek" className="absolute inset-0 w-full h-full">
-        <TransitMap
+        {themeReady && <TransitMap
           theme={resolvedTheme}
           routes={routes}
           stops={stops}
           patterns={patterns}
           cameras={cameras}
           trafficCorridors={trafficCorridors}
+          vehicleRevision={vehicleRevision}
           animatedMapRef={animatedMapRef}
           patternMapRef={patternMapRef}
           showCctv={showCctv}
@@ -678,12 +705,12 @@ export function TransitShell() {
           }}
           mapInstanceRef={mapRef}
           onPitchChange={setMapPitch}
-        />
+        />}
       </main>
 
       {/* 2. TOP HEALTH BAR + STATUS CHIPS */}
       <div className="fixed top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 max-w-[calc(100vw-24px)] pointer-events-none [&>*]:pointer-events-auto">
-        <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-full bg-surface/90 backdrop-blur-md border border-outline shadow-sm">
+        <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-full bg-surface border border-outline shadow-sm">
           <div className="flex items-center gap-1.5 pr-1">
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-primary text-on-primary font-headline text-[10px] font-bold tracking-tight shrink-0">
               JD
@@ -709,7 +736,7 @@ export function TransitShell() {
           <span className="h-4 w-px bg-outline-variant" />
 
           <span className="font-mono text-xs sm:text-[13px] tabular-nums whitespace-nowrap">
-            {meta?.active_vehicles ?? vehiclesSnapshot.length} Armada
+            {meta?.active_vehicles ?? animatedMapRef.current.size} Armada
           </span>
 
           <div className="hidden md:flex items-center gap-1.5">
@@ -754,7 +781,7 @@ export function TransitShell() {
             <button
               type="button"
               onClick={() => mapRef.current?.zoomIn()}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface/92 backdrop-blur-md border border-outline-variant text-on-surface-variant hover:text-on-surface text-[11px] font-medium shadow-sm transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-outline-variant text-on-surface-variant hover:text-on-surface text-[11px] font-medium shadow-sm transition-colors"
             >
               <ZoomIn className="w-3 h-3 text-primary shrink-0" />
               <span>Perbesar peta untuk melihat area penuh</span>
@@ -774,10 +801,10 @@ export function TransitShell() {
       </div>
 
       {/* 3. DESKTOP LEFT RAIL + DRAWER */}
-      <aside className="hidden lg:flex fixed top-3 left-3 bottom-3 z-20 items-start gap-2 pointer-events-none">
+      <aside className="hidden lg:flex fixed top-3 left-3 bottom-7 z-20 items-start gap-2 pointer-events-none">
         <nav
           aria-label="Navigasi Utama JDTrack"
-          className="pointer-events-auto w-14 rounded-2xl bg-surface/90 backdrop-blur-md border border-outline shadow-sm p-1 flex flex-col gap-1"
+          className="pointer-events-auto w-14 rounded-2xl bg-surface border border-outline shadow-sm p-1 flex flex-col gap-1"
         >
           <div className="py-1.5 flex flex-col items-center border-b border-outline mb-0.5">
             <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-primary text-on-primary font-headline text-xs font-bold tracking-tight">
@@ -806,7 +833,7 @@ export function TransitShell() {
         </nav>
 
         {drawerOpen && (
-          <section className="pointer-events-auto w-[340px] max-h-full rounded-2xl bg-surface/90 backdrop-blur-md border border-outline shadow-sm p-4 flex flex-col gap-3">
+          <section className="pointer-events-auto w-[340px] max-h-full rounded-2xl bg-surface border border-outline shadow-sm p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-sm font-semibold text-on-surface">
                 {SHEET_TITLES[activeTab]}
@@ -815,7 +842,7 @@ export function TransitShell() {
                 {activeResultCount} item
               </span>
             </div>
-            {renderDrawerContent(false)}
+            {desktop && drawerContent}
           </section>
         )}
       </aside>
@@ -824,7 +851,7 @@ export function TransitShell() {
       {drawerOpen && (
         <section
           aria-label={`Panel ${SHEET_TITLES[activeTab]}`}
-          className={`lg:hidden fixed left-3 right-3 bottom-[76px] z-20 rounded-2xl bg-surface/95 backdrop-blur-md border border-outline shadow-xl flex flex-col overflow-hidden transition-[max-height] duration-200 ease-out ${
+          className={`lg:hidden fixed left-3 right-3 bottom-[96px] z-20 rounded-2xl bg-surface border border-outline shadow-sm flex flex-col overflow-hidden transition-[max-height] duration-200 ease-out ${
             sheetExpanded ? 'max-h-[75dvh]' : 'max-h-[46dvh]'
           }`}
         >
@@ -873,7 +900,7 @@ export function TransitShell() {
           </div>
 
           <div className="p-3 flex flex-col gap-2.5 min-h-0 flex-1 overflow-hidden">
-            {renderDrawerContent(true)}
+            {!desktop && drawerContent}
           </div>
         </section>
       )}
@@ -885,7 +912,7 @@ export function TransitShell() {
         )}
 
         {selectedVehicle && sourceMeta && delayInfo && (
-          <article className="w-full sm:w-80 rounded-2xl bg-surface/92 backdrop-blur-md border border-outline shadow-lg p-4 flex flex-col gap-3">
+          <article className="w-full sm:w-80 rounded-2xl bg-surface border border-outline shadow-sm p-4 flex flex-col gap-3">
             <header className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
@@ -1102,8 +1129,8 @@ export function TransitShell() {
 
       {/* 5. LEGENDA & KONTROL PETA */}
       <div
-        className={`fixed right-3 z-10 lg:z-20 flex items-end gap-2.5 lg:bottom-3 transition-opacity ${
-          drawerOpen ? 'bottom-[calc(46dvh+84px)] max-lg:opacity-0 max-lg:pointer-events-none' : 'bottom-20'
+        className={`fixed right-3 pointer-events-none lg:[&>*]:pointer-events-auto lg:z-20 flex items-end gap-2.5 lg:bottom-7 transition-opacity ${
+          drawerOpen ? 'bottom-[calc(46dvh+84px)] max-lg:opacity-0 max-lg:invisible' : 'bottom-24 z-30 [&>*]:pointer-events-auto'
         }`}
       >
         {showTraffic && (
@@ -1117,7 +1144,7 @@ export function TransitShell() {
             </span>
           </aside>
         )}
-        <aside className="hidden md:flex items-center gap-4 px-4 py-2 rounded-full bg-surface/90 backdrop-blur-md border border-outline shadow-sm text-xs">
+        <aside className="hidden md:flex items-center gap-4 px-4 py-2 rounded-full bg-surface border border-outline shadow-sm text-xs">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Live GPS
           </span>
@@ -1149,7 +1176,8 @@ export function TransitShell() {
           </button>
         </aside>
 
-        <div className="flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface/90 backdrop-blur-md border border-outline shadow-sm">
+        <div className="relative flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface border border-outline shadow-sm">
+          {themeReady && <MapTools mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow} />}
           <button
             type="button"
             aria-label="Toggle tampilan 2D atau 3D"
@@ -1245,7 +1273,7 @@ export function TransitShell() {
       {/* 6. BOTTOM NAV MOBILE */}
       <nav
         aria-label="Navigasi Mobile JDTrack"
-        className="lg:hidden fixed bottom-3 left-3 right-3 z-20 h-14 rounded-2xl bg-surface/95 backdrop-blur-md border border-outline shadow-lg grid grid-cols-4 p-1"
+        className="lg:hidden fixed bottom-7 left-3 right-3 z-20 h-14 rounded-2xl bg-surface border border-outline shadow-sm grid grid-cols-4 p-1"
       >
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;

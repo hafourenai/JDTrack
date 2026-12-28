@@ -52,6 +52,38 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
             assert ws.receive_json()["removed"] == ["v"]
 
 
+def test_meta_reuses_only_counts_until_expiry(tmp_path, monkeypatch):
+    store = MemoryStore()
+    store.flush([vehicle()])
+    clock = [10.0]
+    monkeypatch.setattr("backend.api.main.monotonic", lambda: clock[0])
+    reads = 0
+    original = store.all_states
+
+    def counted_states():
+        nonlocal reads
+        reads += 1
+        return original()
+
+    monkeypatch.setattr(store, "all_states", counted_states)
+    with TestClient(create_app(store, Settings(static_dir=tmp_path, cctv_mock_mode=True))) as client:
+        assert client.get("/api/meta").json()["stream_active"]
+        store.set_feed_connected(True)
+        monkeypatch.setattr(store, "stream_active", lambda: False)
+        timestamp = datetime.now(timezone.utc).isoformat()
+        store.set_sim_time(timestamp)
+        clock[0] += 2.9
+        for _ in range(9):
+            meta = client.get("/api/meta").json()
+            assert meta["connected"] and not meta["stream_active"]
+            assert meta["server_time"] == timestamp
+        assert reads == 1
+        clock[0] += 0.1
+        store.flush([vehicle().model_copy(update={"vehicle_id": "second"})])
+        assert client.get("/api/meta").json()["active_vehicles"] == 2
+        assert reads == 2
+
+
 def test_route_counts_include_vehicles_outside_viewport() -> None:
     store = MemoryStore()
     store.flush([

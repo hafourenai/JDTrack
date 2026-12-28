@@ -79,7 +79,7 @@ class TickHub:
             await client.aclose()
 
 
-def feed_summary(store: Store) -> dict:
+def fleet_counts(store: Store) -> dict:
     states = store.all_states()
     counts: dict[str, int] = {}
     by_route: dict[str, dict[str, int]] = {}
@@ -89,11 +89,19 @@ def feed_summary(store: Store) -> dict:
         bucket = "live" if state.source in ("live_gps", "crowd") else "est"
         route[bucket] += 1
     return {
-        "connected": store.feed_connected(),
-        "stream_active": bool(states) and store.stream_active(),
         "active_vehicles": len(states),
         "counts_by_source": counts,
         "counts_by_route": by_route,
+    }
+
+
+def feed_summary(store: Store, counts: dict | None = None) -> dict:
+    if counts is None:
+        counts = fleet_counts(store)
+    return {
+        **counts,
+        "connected": store.feed_connected(),
+        "stream_active": bool(counts["active_vehicles"]) and store.stream_active(),
     }
 
 

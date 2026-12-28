@@ -18,7 +18,6 @@ import type {
   RouteItem,
   StopItem,
   TrafficCorridor,
-  VehicleState,
   WsInboundMessage,
 } from '@/types/transit';
 
@@ -91,7 +90,7 @@ export function useTransitFeed(showAllCameras = false) {
   const [cameras, setCameras] = useState<CctvCamera[]>([]);
   const [trafficCorridors, setTrafficCorridors] = useState<TrafficCorridor[]>([]);
   const [patterns, setPatterns] = useState<PatternItem[]>([]);
-  const [vehiclesSnapshot, setVehiclesSnapshot] = useState<VehicleState[]>([]);
+  const [vehicleRevision, setVehicleRevision] = useState(0);
 
   const patternMapRef = useRef<Map<string, PatternPoint[]>>(new Map());
   const animatedMapRef = useRef<Map<string, AnimatedVehicle>>(new Map());
@@ -301,7 +300,7 @@ export function useTransitFeed(showAllCameras = false) {
               );
             }
             animatedMapRef.current = nextMap;
-            setVehiclesSnapshot(msg.vehicles);
+            setVehicleRevision((n) => n + 1);
             setIsTruncated(Boolean(msg.truncated));
           } else if (msg.type === 'delta') {
             const map = animatedMapRef.current;
@@ -312,7 +311,7 @@ export function useTransitFeed(showAllCameras = false) {
                 createAnimatedEntry(v, patternMapRef.current, now, map.get(v.vehicle_id))
               );
             }
-            setVehiclesSnapshot(Array.from(map.values(), (entry) => entry.state));
+            if (msg.removed.length || msg.vehicles.length) setVehicleRevision((n) => n + 1);
             setIsTruncated(Boolean(msg.truncated));
           }
         } catch {
@@ -396,7 +395,7 @@ export function useTransitFeed(showAllCameras = false) {
     cameras,
     trafficCorridors,
     patterns,
-    vehiclesSnapshot,
+    vehicleRevision,
     animatedMapRef,
     patternMapRef,
     sendViewport,

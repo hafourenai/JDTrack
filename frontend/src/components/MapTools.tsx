@@ -1,0 +1,151 @@
+'use client';
+
+import { useEffect, useState, type MutableRefObject } from 'react';
+import type { Map as MapLibreMap } from 'maplibre-gl';
+import { Mic, SlidersHorizontal, X } from 'lucide-react';
+import { useBmkg } from '@/hooks/useBmkg';
+import { BmkgCards } from './BmkgCards';
+import { useHazard } from '@/hooks/useHazard';
+import type { Mode } from '@/lib/hazards';
+import { useVoiceCommands } from '@/hooks/useVoiceCommands';
+import { places, type Command } from '@/lib/voice';
+import type { ThemePreference } from '@/types/transit';
+
+type Props = {
+  mapRef: MutableRefObject<MapLibreMap | null>;
+  theme: (value: ThemePreference) => void;
+  traffic: (value: boolean) => void;
+  breakFollow: () => void;
+};
+
+export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>('Normal');
+  const earthquakes = useHazard(mapRef, 'earthquakes');
+  const wildfires = useHazard(mapRef, 'wildfires');
+
+  const bmkg = useHazard(mapRef, 'bmkg');
+  const weather = useBmkg(mapRef, 'weather');
+  const warnings = useBmkg(mapRef, 'warnings');
+
+  const [lang, setLang] = useState('id-ID');
+  const voice = useVoiceCommands((command: Command) => {
+    switch (command.type) {
+      case 'view': {
+        breakFollow();
+        const reset = command.value === 'jabodetabek';
+        mapRef.current?.easeTo({ center: [...places[command.value]], zoom: reset ? 9 : 14,
+          ...(reset && { bearing: 0, pitch: 0 }), duration: 550 });
+        return 'Peta · ' + command.value;
+      }
+      case 'mode': setMode(command.value); return 'Filter · ' + command.value;
+      case 'theme': theme(command.value); return 'Tema · ' + command.value;
+      case 'bmkg': bmkg.setEnabled(command.value); break;
+      case 'weather': weather.setEnabled(command.value); break;
+      case 'warnings': warnings.setEnabled(command.value); break;
+      case 'traffic': traffic(command.value); break;
+      case 'earthquakes': earthquakes.setEnabled(command.value); break;
+      case 'wildfires': wildfires.setEnabled(command.value); break;
+    }
+    const names = { traffic: 'Lalu lintas', earthquakes: 'Gempa', wildfires: 'Karhutla',
+      bmkg: 'Gempa BMKG', weather: 'Cuaca BMKG', warnings: 'Peringatan BMKG' };
+    return names[command.type] + (command.value ? ' · aktif' : ' · nonaktif');
+  });
+  function close() {
+    voice.stop();
+    setOpen(false);
+  }
+
+  useEffect(() => {
+    const container = mapRef.current?.getCanvasContainer();
+    if (!container || mode === 'Normal') return;
+    container.dataset.optic = mode;
+    return () => { delete container.dataset.optic; };
+  }, [mode, mapRef]);
+
+  return (
+    <>
+      <button type="button" title="Lapisan & filter" aria-label="Lapisan & filter" aria-expanded={open}
+        onClick={() => open ? close() : setOpen(true)}
+        className="grid place-items-center w-8 h-8 rounded-lg hover:bg-surface-container aria-expanded:bg-secondary-container">
+        <SlidersHorizontal className="w-4 h-4" />
+      </button>
+      {mode !== 'Normal' && (
+        <span className="absolute bottom-full mb-2 right-0 rounded-lg bg-surface px-2 py-1 border border-outline text-[11px] whitespace-nowrap pointer-events-none">
+          <b>{mode}</b> · Filter visual tanpa sensor
+        </span>
+      )}
+      {open && (
+        <section aria-label="Pengaturan peta" onKeyDown={e => { if (e.key === 'Escape') close(); }}
+          className="absolute right-12 bottom-0 md:bottom-16 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto custom-scroll rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-sm">Lapisan & filter</h2>
+            <button type="button" aria-label="Tutup pengaturan" onClick={close}><X size={16} /></button>
+          </div>
+          {([['Gempa', earthquakes], ['Karhutla / Hotspot', wildfires]] as const).map(([label, layer]) => (
+            <div key={label}>
+              <label className="flex items-center gap-2 cursor-pointer font-medium">
+                <input type="checkbox" checked={layer.enabled} onChange={e => layer.setEnabled(e.target.checked)} />
+                {label}
+              </label>
+              {layer.enabled && <p role="status" className="mt-1 pl-5 text-on-surface-variant text-[11px]">{layer.status}</p>}
+            </div>
+          ))}
+          <fieldset className="space-y-2 border-y border-outline py-2">
+            {([['Gempa BMKG', bmkg], ['Cuaca Jabodetabek (BMKG)', weather],
+              ['Peringatan Dini BMKG', warnings]] as const).map(([label, layer]) => (
+              <div key={label}>
+                <label className="flex items-center gap-2 cursor-pointer font-medium">
+                  <input type="checkbox" checked={layer.enabled} onChange={e => layer.setEnabled(e.target.checked)} />
+                  {label}
+                </label>
+                {layer.enabled && layer.status && (
+                  <p role="status" className="mt-1 pl-5 text-on-surface-variant text-[11px]">
+                    {layer.status} · Sumber: BMKG
+                  </p>
+                )}
+                {layer.enabled && 'latestPoint' in layer && layer.latestPoint && (
+                  <button type="button" className="ml-5 text-[11px] underline" onClick={() => {
+                    breakFollow();
+                    mapRef.current?.easeTo({ center: layer.latestPoint!, zoom: 10, duration: 550 });
+                    close();
+                  }}>Lihat gempa terbaru</button>
+                )}
+                {layer.enabled && 'items' in layer && layer.items.length > 0 && <BmkgCards items={layer.items} />}
+              </div>
+            ))}
+          </fieldset>
+          <div role="group" aria-label="Filter visual" className="grid grid-cols-4 p-1 rounded-xl bg-surface-container">
+            {(['Normal', 'FLIR', 'NVG', 'CRT'] as const).map(value => (
+              <button type="button" key={value} aria-pressed={value === mode} onClick={() => setMode(value)}
+                className="py-2 rounded-lg font-medium aria-pressed:bg-surface aria-pressed:text-secondary aria-pressed:shadow-sm">
+                {value}
+              </button>
+            ))}
+          </div>
+          <div className="border-t border-outline pt-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={!!voice.reason} aria-pressed={voice.listening}
+                onClick={() => voice.listen(lang)}
+                className="flex items-center justify-center flex-1 gap-2 rounded-lg bg-secondary-container text-on-secondary-container py-2 disabled:opacity-60">
+                <Mic size={15} />{voice.listening ? 'Mendengarkan · Stop' : 'Tekan & bicara'}
+              </button>
+              <select aria-label="Bahasa perintah" value={lang} disabled={voice.listening}
+                onChange={e => setLang(e.target.value)} className="bg-surface border border-outline p-1 rounded-lg">
+                <option value="id-ID">ID</option><option value="en-US">EN</option>
+              </select>
+            </div>
+            <p aria-live="polite" className="text-[11px] leading-4 text-on-surface-variant break-words">
+              {voice.reason || voice.feedback || (lang === 'id-ID'
+                ? '“Ke Depok” · “Nyalakan gempa” · “NVG”'
+                : '“Fly to Bogor” · “Traffic off” · “Dark theme”')}
+            </p>
+            {!voice.reason && <p className="text-[10px] text-on-surface-variant">
+              Browser dapat memproses suara melalui layanan daring.
+            </p>}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

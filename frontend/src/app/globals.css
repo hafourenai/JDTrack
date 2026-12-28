@@ -62,3 +62,49 @@
   background: rgb(var(--outline-variant));
   border-radius: 9999px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse, .animate-spin { animation: none; }
+  button, section, div { transition-duration: 0s !important; }
+}
+
+.transit-map .maplibregl-ctrl-bottom-left { z-index: 30; }
+.transit-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgb(var(--surface));
+  color: rgb(var(--on-surface));
+  font-size: 11px;
+  border-top-right-radius: 6px;
+}
+.transit-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+
+/* Only the canvas is filtered. MapLibre credits and popups are sibling elements. */
+/* Use dark terrain in both themes and lift the midtones without clipping roads. */
+.transit-map { --optic-invert: 1; }
+.dark .transit-map { --optic-invert: 0; }
+[data-optic="FLIR"] canvas {
+  filter: invert(var(--optic-invert)) brightness(1.65) sepia(0.64) hue-rotate(-38deg) saturate(3.2);
+}
+[data-optic="NVG"] canvas {
+  filter: invert(var(--optic-invert)) grayscale(1) brightness(1.6) sepia(1) hue-rotate(62deg) saturate(3);
+}
+[data-optic="CRT"]::after, [data-optic="NVG"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 50%, rgb(0 14 5 / 42%));
+}
+[data-optic="CRT"]::after {
+  background: repeating-linear-gradient(transparent 0 2px, rgb(8 12 26 / 13%) 2px 3px),
+    radial-gradient(ellipse, transparent 55%, rgb(5 8 16 / 28%));
+}
+.hazard-popup .maplibregl-popup-content {
+  color: #182334;
+  white-space: pre-line;
+  padding: 12px 24px 12px 12px;
+}

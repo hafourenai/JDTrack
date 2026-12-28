@@ -191,11 +191,11 @@ export function slicePatternSegment(
   const startPt = pointAtDistance(pts, aDist);
   coords.push([startPt.lon, startPt.lat]);
 
-  for (let i = 0; i < pts.length; i++) {
+  // Cumulative distances are sorted. Visit only vertices inside this car.
+  for (let i = findSegmentIndex(pts, aDist) + 1; i < pts.length; i++) {
     const d = pts[i].cum_dist_m;
-    if (d > aDist + 0.05 && d < bDist - 0.05) {
-      coords.push([pts[i].lon, pts[i].lat]);
-    }
+    if (d >= bDist - 0.05) break;
+    if (d > aDist + 0.05) coords.push([pts[i].lon, pts[i].lat]);
   }
 
   const endPt = pointAtDistance(pts, bDist);

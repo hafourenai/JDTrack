@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -21,10 +21,13 @@ import type {
   VehicleState,
 } from '@/types/transit';
 
-const STYLE_LIGHT =
-  process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT ?? 'https://tiles.openfreemap.org/styles/positron';
-const STYLE_DARK =
-  process.env.NEXT_PUBLIC_MAP_STYLE_DARK ?? 'https://tiles.openfreemap.org/styles/dark';
+const POSITRON = 'https://tiles.openfreemap.org/styles/positron';
+const DARK = 'https://tiles.openfreemap.org/styles/dark';
+
+const STYLE_LIGHT = process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT ?? POSITRON;
+const STYLE_DARK = process.env.NEXT_PUBLIC_MAP_STYLE_DARK ?? DARK;
+const isOpenFreeMap = (theme: 'light' | 'dark') =>
+  [POSITRON, DARK].includes(theme === 'dark' ? STYLE_DARK : STYLE_LIGHT);
 
 const TEXT_FONT = ['Noto Sans Regular'];
 
@@ -35,6 +38,7 @@ interface TransitMapProps {
   patterns: PatternItem[];
   cameras: CctvCamera[];
   trafficCorridors: TrafficCorridor[];
+  vehicleRevision: number;
   animatedMapRef: React.MutableRefObject<Map<string, AnimatedVehicle>>;
   patternMapRef: React.MutableRefObject<Map<string, PatternPoint[]>>;
   showCctv: boolean;
@@ -62,6 +66,7 @@ export function TransitMap({
   patterns,
   cameras,
   trafficCorridors,
+  vehicleRevision,
   animatedMapRef,
   patternMapRef,
   showCctv,
@@ -120,11 +125,10 @@ export function TransitMap({
   onSelectVehicleRef.current = onSelectVehicle;
   onSelectCameraRef.current = onSelectCamera;
 
-  routeLookupRef.current = new Map(routes.map((r) => [r.route_id, r]));
-  cameraLookupRef.current = new Map(cameras.map((c) => [c.camera_id, c]));
+  routeLookupRef.current = useMemo(() => new Map(routes.map((r) => [r.route_id, r])), [routes]);
+  cameraLookupRef.current = useMemo(() => new Map(cameras.map((c) => [c.camera_id, c])), [cameras]);
 
   const buildRouteGeoJson = (): GeoJSON.FeatureCollection => {
-    const sel = selectedRouteIdRef.current;
     return {
       type: 'FeatureCollection',
       features: patternsRef.current.map((p) => {
@@ -136,7 +140,6 @@ export function TransitMap({
             route_id: p.route_id,
             mode_category: route?.mode_category ?? 'mixed',
             color: rawColor.startsWith('#') ? rawColor : `#${rawColor}`,
-            highlighted: sel === p.route_id ? 1 : 0,
           },
           geometry: {
             type: 'LineString',
@@ -235,6 +238,19 @@ export function TransitMap({
       'horizon-fog-blend': 0.2,
       'fog-ground-blend': 0.15,
     });
+    // Only tint known basemap layers, once per style load.
+    const styleUrl = activeTheme === 'dark' ? STYLE_DARK : STYLE_LIGHT;
+    if (isOpenFreeMap(activeTheme) || styleUrl.startsWith('https://basemaps.cartocdn.com/gl/')) {
+      const palette = [
+        ['background', 'background-color', isDark ? '#111b29' : '#f2f4f5'],
+        ['water', 'fill-color', isDark ? '#0a3448' : '#b9deef'],
+        ['road_mot_fill_noramp', 'line-color', isDark ? '#485668' : '#fffaf0'],
+        ['highway_motorway_inner', 'line-color', isDark ? '#485668' : '#fffaf0'],
+      ];
+      for (const [id, property, color] of palette) {
+        if (map.getLayer(id)) map.setPaintProperty(id, property, color);
+      }
+    }
     const buildingLayerId = 'jdtrack-3d-buildings';
     // Each style has its own label IDs. Resolve the anchor again on every style.load.
     const firstLabel = map.getStyle().layers.find(
@@ -300,7 +316,10 @@ export function TransitMap({
 
     // 1. Routes (Road lines + clean grey Rail corridors)
     if (!map.getSource('routes-src')) {
-      map.addSource('routes-src', { type: 'geojson', data: buildRouteGeoJson() });
+      map.addSource('routes-src', { type: 'geojson', promoteId: 'route_id', data: buildRouteGeoJson() });
+      if (selectedRouteIdRef.current) {
+        map.setFeatureState({ source: 'routes-src', id: selectedRouteIdRef.current }, { highlighted: true });
+      }
 
       // Road routes (non-rail)
       map.addLayer({
@@ -310,8 +329,8 @@ export function TransitMap({
         filter: ['!=', ['get', 'mode_category'], 'rail'],
         paint: {
           'line-color': isDark ? '#0B101B' : '#FFFFFF',
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 6, 2.2],
-          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.55, 0.25],
+          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 6, 2.2],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.9, 0.16],
         },
       }, firstLabel);
       map.addLayer({
@@ -322,8 +341,8 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 4, 1.2],
-          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.95, 0.32],
+          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.2],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 1, isDark ? 0.29 : 0.23],
         },
       }, firstLabel);
 
@@ -336,8 +355,8 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#1E293B' : '#CBD5E1',
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 6.5, 2.8],
-          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.9, 0.4],
+          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 6.5, 2.8],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.9, 0.4],
         },
       }, firstLabel);
       map.addLayer({
@@ -349,12 +368,12 @@ export function TransitMap({
         paint: {
           'line-color': [
             'case',
-            ['==', ['get', 'highlighted'], 1],
+            ['boolean', ['feature-state', 'highlighted'], false],
             ['get', 'color'],
-            isDark ? '#94A3B8' : '#64748B',
+            isDark ? '#b4b5ec' : '#52548a',
           ],
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 3.2, 1.5],
-          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.95, 0.6],
+          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.8],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.95, 0.6],
         },
       }, firstLabel);
     }
@@ -368,7 +387,7 @@ export function TransitMap({
         type: 'circle',
         source: 'stops-rail-src',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3, 13, 4.5, 16, 6],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.25, 13, 4, 16, 6],
           'circle-color': '#FFFFFF',
           'circle-stroke-color': isDark ? '#475569' : '#334155',
           'circle-stroke-width': 2,
@@ -479,7 +498,7 @@ export function TransitMap({
         filter: ['!', ['has', 'point_count']],
         layout: { visibility: cctvVis },
         paint: {
-          'circle-radius': 7,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 13, 5.5, 16, 7],
           'circle-color': [
             'match',
             ['get', 'visual_status'],
@@ -544,7 +563,7 @@ export function TransitMap({
         type: 'circle',
         source: 'vehicles-src',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 13, 5.5, 16, 8],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 13, 4.75, 16, 7.5],
           'circle-color': ['get', 'color'],
           'circle-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.88],
           'circle-stroke-color': '#FFFFFF',
@@ -610,7 +629,7 @@ export function TransitMap({
           'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12],
           'text-offset': [0.85, -0.55],
           'text-anchor': 'left',
-          'text-allow-overlap': true,
+          'text-allow-overlap': false,
         },
         paint: {
           'text-color': isDark ? '#F8FAFC' : '#0F172A',
@@ -631,9 +650,9 @@ export function TransitMap({
       center: [106.8272, -6.1920], // Central Jakarta corridor (Bundaran HI / Gondangdia / Menteng)
       zoom: 12.6,
       maxPitch: 65,
+      pixelRatio: Math.min(window.devicePixelRatio, 1.5),
       attributionControl: false,
     });
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     mapInstanceRef.current = map;
 
     const emitBounds = () => {
@@ -708,13 +727,34 @@ export function TransitMap({
     map.setStyle(theme === 'dark' ? STYLE_DARK : STYLE_LIGHT, { diff: false });
   }, [theme, mapInstanceRef]);
 
+  // Custom styles retain MapLibre's source-provided credits.
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || isOpenFreeMap(theme)) return;
+    const credits = new maplibregl.AttributionControl({ compact: false });
+    map.addControl(credits, 'bottom-left');
+    return () => {
+      if (mapInstanceRef.current) map.removeControl(credits);
+    };
+  }, [theme, mapInstanceRef]);
+
   // Sync routes, rail stops & cameras GeoJSON sources
   useEffect(() => {
     const map = mapInstanceRef.current;
     (map?.getSource('routes-src') as GeoJSONSource | undefined)?.setData(buildRouteGeoJson());
     (map?.getSource('stops-rail-src') as GeoJSONSource | undefined)?.setData(buildRailStopsGeoJson());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patterns, routes, stops, selectedRouteId]);
+  }, [patterns, routes, stops]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !selectedRouteId) return;
+    const target = { source: 'routes-src', id: selectedRouteId };
+    if (map.getSource(target.source)) map.setFeatureState(target, { highlighted: true });
+    return () => {
+      if (mapInstanceRef.current && map.getSource(target.source)) map.removeFeatureState(target, 'highlighted');
+    };
+  }, [selectedRouteId, mapInstanceRef]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -774,17 +814,36 @@ export function TransitMap({
     }
   }, [showCctv, showTraffic, showEstimated, mapInstanceRef]);
 
-  // 60 FPS interpolation loop: articulated multi-car trains + clean road transit dots
+  const dirty = useRef(true);
+  useEffect(() => {
+    dirty.current = true;
+  }, [routes, patterns, selectedVehicleId, selectedRouteId, showEstimated, followVehicleId, vehicleRevision]);
+
+  // Limit worker uploads independently of the display refresh rate and camera movement.
   useEffect(() => {
     let rafId = 0;
+    let lastFrame = -Infinity;
+    let moving = false;
+    let hadBuses = false;
+    let hadTrains = false;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const invalidate = () => { dirty.current = true; };
+    const instance = mapInstanceRef.current;
+    instance?.on('style.load', invalidate);
+    instance?.on('zoom', invalidate);
+    motion.addEventListener('change', invalidate);
 
-    const tick = () => {
+    const tick = (nowMs: number) => {
+      rafId = window.requestAnimationFrame(tick);
+      if ((!dirty.current && !moving) || nowMs - lastFrame < 50) return;
       const map = mapInstanceRef.current;
       const busSrc = map?.getSource('vehicles-src') as GeoJSONSource | undefined;
       const trainSrc = map?.getSource('trains-src') as GeoJSONSource | undefined;
 
-      if (map && (busSrc || trainSrc)) {
-        const nowMs = performance.now();
+      if (map && busSrc?.loaded() && trainSrc?.loaded()) {
+        lastFrame = nowMs;
+        dirty.current = false;
+        moving = false;
         const zoom = map.getZoom();
         const showEst = showEstimatedRef.current;
         const selRoute = selectedRouteIdRef.current;
@@ -801,8 +860,16 @@ export function TransitMap({
           if (!showEst && est) continue;
           if (selRoute && v.route_id !== selRoute) continue;
 
+          // Reduced motion displays each reported position without extrapolation.
+          const sample = motion.matches ? { ...entry, blendOffsetM: 0 } : entry;
+          const at = motion.matches ? entry.receivedAtMs : nowMs;
+          if (!motion.matches && entry.baseDistM !== null && patternMapRef.current.has(v.pattern_id)
+              && nowMs - entry.receivedAtMs < 12_000
+              && (entry.blendOffsetM !== 0 || (v.status !== 'STOPPED_AT' && v.speed_mps > 0.05))) {
+            moving = true;
+          }
           if (followId && v.vehicle_id === followId) {
-            const p = samplePositionAt(entry, patternMapRef.current, nowMs);
+            const p = samplePositionAt(sample, patternMapRef.current, at);
             followPos = [p.lon, p.lat];
           }
 
@@ -814,7 +881,7 @@ export function TransitMap({
 
           if (modeCategory === 'rail') {
             const pts = patternMapRef.current.get(v.pattern_id);
-            const headDist = sampleDistanceAt(entry, patternMapRef.current, nowMs);
+            const headDist = sampleDistanceAt(sample, patternMapRef.current, at);
             if (pts && pts.length >= 2 && headDist !== null) {
               const carCount = Math.max(1, v.car_count ?? 6);
               const carLengthM = Math.max(8, v.car_length_m ?? 20);
@@ -852,7 +919,7 @@ export function TransitMap({
             continue;
           }
 
-          const pos = samplePositionAt(entry, patternMapRef.current, nowMs);
+          const pos = samplePositionAt(sample, patternMapRef.current, at);
           busFeatures.push({
             type: 'Feature',
             properties: {
@@ -867,8 +934,10 @@ export function TransitMap({
           });
         }
 
-        busSrc?.setData({ type: 'FeatureCollection', features: busFeatures });
-        trainSrc?.setData({ type: 'FeatureCollection', features: trainFeatures });
+        if (busFeatures.length || hadBuses) busSrc.setData({ type: 'FeatureCollection', features: busFeatures });
+        if (trainFeatures.length || hadTrains) trainSrc.setData({ type: 'FeatureCollection', features: trainFeatures });
+        hadBuses = busFeatures.length > 0;
+        hadTrains = trainFeatures.length > 0;
 
         if (followPos && nowMs - lastFollowPanMsRef.current >= 380) {
           const center = map.getCenter();
@@ -878,13 +947,27 @@ export function TransitMap({
           }
         }
       }
-
-      rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      instance?.off('style.load', invalidate);
+      instance?.off('zoom', invalidate);
+      motion.removeEventListener('change', invalidate);
+    };
   }, [animatedMapRef, patternMapRef, mapInstanceRef]);
 
-  return <div ref={containerRef} className="w-full h-full bg-map-canvas" />;
+  return (
+    <>
+      <div ref={containerRef} className="transit-map w-full h-full bg-map-canvas" />
+      {isOpenFreeMap(theme) && (
+        <footer className="absolute bottom-0 left-0 z-30 bg-surface text-on-surface px-2 text-[10px] sm:text-[11px] leading-5 rounded-tr-md [&_a]:underline">
+          <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
+          {' · '}<a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
+          {' · '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+        </footer>
+      )}
+    </>
+  );
 }

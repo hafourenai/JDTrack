@@ -93,6 +93,47 @@ Pengembang JDTrack
 
 ## Onboarding setelah persetujuan
 
+### Stage F: capture Chromium interaktif dan picker lokal
+
+Dari `D:\trafiklive`, jalankan satu baris PowerShell berikut. Browser terlihat (`headless=False`), sertifikat HTTPS tetap diverifikasi. Klik/navigasi/play kamera sendiri, selesaikan pemeriksaan akses secara manual, lalu kembali ke terminal dan tekan Enter atau tutup Chromium. Script hanya mengamati traffic, tidak memanggil start/stop sendiri dan tidak mengubah allowlist/aktivasi kamera.
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m scripts.capture_cctv_session --url https://cctv-stasiun.kemenhub.go.id/public/stasiun/live/manggarai --allowed-host cctv-stasiun.kemenhub.go.id --provider djka_official --pick
+~~~
+
+Import Playwright hanya terjadi pada capture. Periksa tanpa membuka browser: `& .\.venv\Scripts\python.exe -m pip show playwright`. Jika paket belum ada, jalankan `& .\.venv\Scripts\python.exe -m pip install playwright`; jika executable Chromium belum ada, jalankan `& .\.venv\Scripts\python.exe -m playwright install chromium`. Script tidak menginstal apa pun. `PLAYWRIGHT_BROWSERS_PATH` dapat menunjuk cache Chromium lokal yang sudah terpasang bila terminal sandbox memakai cache berbeda.
+
+Semua keluaran wajib berada di `.tmp/cctv-capture/djka_official/` (atau direktori provider tervalidasi lain). `--out-dir` di luar pohon provider ditolak; direktori yang tidak gitignored mendapat peringatan dan ditolak. Jangan commit atau bagikan artefak, termasuk CSV/SQL yang mungkin sensitif:
+
+- `djka_official_cookies.json`: cookie Playwright.
+- `djka_official_state.json`: cookie/local storage Playwright.
+- `djka_official_session.json`: URL/header mentah, JSON API terkait, metadata websocket URL saja, dan playlist kecil; referensi replay bertoken hanya di sini.
+- `djka_official_catalog.json`: picker tersanitasi; semua nilai query disamarkan, header hanya nama dan flag, tanpa payload API mentah.
+- `djka_official_capture_report.md`: observasi dependensi sesi dan host eksternal.
+- `selected.csv` dan SQL opsional: preview Stage E, tidak dieksekusi otomatis.
+
+Snapshot cookie/storage disimpan berkala dan saat respons relevan diterima; jika browser ditutup mendadak, snapshot terakhir dipertahankan (perubahan terakhir mungkin belum tersimpan). Respons JSON terkait dibatasi `--max-json-bytes` (default 2097152 byte), playlist 256 KiB. Body dengan Content-Length melampaui batas tidak dibaca; body tanpa ukuran atau dengan kompresi dapat dibuffer oleh Playwright sebelum ukuran decoded diperiksa. Body oversized tidak disimpan. Segmen `.ts`/`.m4s`/`.mp4`, gambar, CSS, font, dan analytics tidak disimpan oleh script; browser tetap mengunduh video yang diputar pengguna.
+
+Picker menerima `1,3,5-7`, ID teknis, `all`, atau `q`. ID `capture-…` berasal dari hash URL, bukan klaim nama/lokasi kamera. Nama dan koordinat hanya diambil dari field eksplisit pada objek JSON yang sama dengan URL stream; metadata tanpa hubungan yang jelas tetap kosong. Status tabel adalah status HTTP, bukan penetapan kamera online. Flag Cookie/Authorization/Referer/Origin dan POST start yang teramati bukan bukti bahwa dependensi tersebut wajib. Koordinat/nama/izin tetap perlu diverifikasi operator.
+
+Pilih ulang sepenuhnya offline (tidak membutuhkan Playwright), misalnya:
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m scripts.capture_cctv_session --replay-catalog .tmp/cctv-capture/djka_official/djka_official_catalog.json --allowed-host cctv-stasiun.kemenhub.go.id --select all --output-csv .tmp/cctv-capture/djka_official/selected.csv --output-sql .tmp/cctv-capture/djka_official/selected.sql
+~~~
+
+Setiap `stream_host`/host referensi eksternal ditandai `needs_explicit_allowlist=true`. Untuk mengekspor stream di host lain, tinjau host lalu ulangi replay dengan tambahan `--allowed-host` persis untuk host itu. Script tidak menyetujui host eksternal secara otomatis. Wildcard, IP, userinfo, trailing dot, dan URL non-HTTPS ditolak. Stream DASH, URL bertoken/query, atau host belum disetujui tetap tersedia di catalog/session tetapi dilewati pada ekspor Stage E; jangan menghapus token untuk membuat endpoint baru. Catalog yang query-nya tersamarkan tidak dapat memulihkan token.
+
+CSV memakai `slug,url,name,lat,lon,location,featured,coordinate_source`; featured default false dan koordinat tidak diketahui kosong. SQL memakai exporter Stage E, `enabled=false`, `ON CONFLICT DO NOTHING`, dan melewati kamera tanpa nama/koordinat. Ekspor mencetak perintah PowerShell Stage E lengkap dengan host stream yang dipilih. Untuk host halaman yang sama, contoh handoff offline:
+
+~~~powershell
+& .\.venv\Scripts\python.exe -m scripts.probe_djka_trafiklive --input .tmp/cctv-capture/djka_official/selected.csv --allowed-host cctv-stasiun.kemenhub.go.id --provider djka_official --output-json .tmp/cctv-capture/djka_official/review.json --output-sql .tmp/cctv-capture/djka_official/review.sql
+~~~
+
+Gunakan `--capture-only` untuk menyimpan tanpa picker, atau `--select` untuk pemilihan noninteraktif. Capture memerlukan terminal interaktif; jangan menjalankannya di CI/sandbox noninteraktif. Tes hanya memakai data dan browser tiruan, tanpa browser nyata/traffic upstream. Tetap gunakan external-link-only jika akses memerlukan sesi browser/DRM, endpoint belum kompatibel, metadata belum terverifikasi atau izin redistribusi belum ada. Proxy HLS memerlukan persetujuan terpisah, endpoint publik yang kompatibel, metadata terverifikasi, dan review allowlist backend; capture tidak mengubah `backend/api/cctv.py`.
+
+### Review dan aktivasi terpisah
+
 1. Masukkan URL, slug unik, nama asli, lat, lon, coordinate_source dan featured ke approved-cameras.csv atau JSON berdasarkan jawaban pengelola. Jangan menebak nama atau koordinat. Slug teknis boleh ditetapkan untuk UUID playlist, tetapi bukan bukti lokasi.
 2. Jalankan review offline. Perintah berikut meminta hostname dan provider dari dokumen pengelola tanpa menebak endpoint.
 

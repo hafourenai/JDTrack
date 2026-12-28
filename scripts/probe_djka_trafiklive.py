@@ -3,6 +3,10 @@ import argparse
 import csv
 import json
 import math
+import os
+import ssl
+from backend.api.osint import PublicConnection
+from urllib.parse import urlsplit
 import time
 from pathlib import Path
 from urllib.robotparser import RobotFileParser
@@ -10,7 +14,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from backend.cctv_djka import (
-    MAX_MANIFEST_BYTES, PROVIDER, TYPES, display_host, inspect_playlist, parse_url, stream_url,
+    MAX_MANIFEST_BYTES, PROVIDER, TYPES, allowed_hosts, provider_tag, validate_candidate, SLUG, display_host, inspect_playlist, parse_url, stream_url,
 )
 from backend.cctv_registry import CctvCameraSpec, CctvProvider
 from backend.cctv_security import validate_upstream_url
@@ -44,9 +48,14 @@ def metadata(row, key):
     return value.strip()
 
 
-def manifest(rows: list) -> dict:
+def manifest(rows: list, *, hosts=None, provider=PROVIDER) -> dict:
     if not isinstance(rows, list) or not rows:
         raise ValueError("Expected nonempty array")
+    provider_tag(provider)
+    if hosts is not None:
+        hosts = sorted(allowed_hosts(hosts))
+        if not hosts:
+            raise ValueError("No allowed hosts")
     cameras, review, seen = [], [], set()
     for row in rows:
         if isinstance(row, str):
@@ -54,7 +63,13 @@ def manifest(rows: list) -> dict:
         if not isinstance(row, dict):
             raise ValueError("Invalid candidate")
         url = row.get("url") or stream_url(row.get("slug"))
-        slug = parse_url(url)
+        if hosts is None:
+            slug = parse_url(url)
+        else:
+            parts = validate_candidate(url, hosts)
+            slug = row.get("slug") or parts.path.rsplit("/", 1)[-1][:-5]
+            if not SLUG.fullmatch(slug) or len(slug) > 100:
+                raise ValueError("Provide a clean camera slug")
         if slug in seen or (row.get("slug") and row["slug"] != slug):
             raise ValueError("Duplicate or inconsistent candidate")
         seen.add(slug)
@@ -63,7 +78,7 @@ def manifest(rows: list) -> dict:
         if flag not in ("", "false", "0", "true", "1"):
             raise ValueError("Invalid featured value")
         fields = dict(
-            camera_id=f"cam-djka-{slug}", provider_id=PROVIDER, name=metadata(row, "name"),
+            camera_id=f"cam-{'djka' if provider == PROVIDER else provider}-{slug}", provider_id=provider, name=metadata(row, "name"),
             corridor=metadata(row, "corridor"), zone=metadata(row, "zone"), lat=lat, lon=lon,
             delivery_mode="proxy_hls", stream_type="hls", upstream_stream_url=url,
             enabled=False, featured=flag in ("true", "1"),
@@ -74,7 +89,11 @@ def manifest(rows: list) -> dict:
                            status="unchecked"))
         if not missing and fields["name"]:
             cameras.append(CctvCameraSpec(**fields).model_dump())
-    return {"providers": [PROVIDER_ROW.model_dump()], "cameras": cameras, "_review": review}
+    source = PROVIDER_ROW if provider == PROVIDER else CctvProvider(provider_id=provider, name=provider, source_type="other")
+    result = {"providers": [source.model_dump()], "cameras": cameras, "_review": review}
+    if hosts is not None:
+        result["_allowed_hosts"] = hosts
+    return result
 
 
 def sql_export(data: dict) -> str:
@@ -85,14 +104,15 @@ def sql_export(data: dict) -> str:
     def literal(value):
         return "'" + value.replace("'", "''") + "'"
 
+    source = CctvProvider.model_validate(data["providers"][0])
     lines = [
         "BEGIN;", "SET LOCAL standard_conforming_strings = on;",
         "INSERT INTO cctv_providers (provider_id, name, source_type)",
-        f"VALUES ('{PROVIDER}', {literal(PROVIDER_ROW.name)}, 'other') ON CONFLICT (provider_id) DO NOTHING;",
+        f"VALUES ({literal(source.provider_id)}, {literal(source.name)}, 'other') ON CONFLICT (provider_id) DO NOTHING;",
     ]
     for row in data["cameras"]:
         cam = CctvCameraSpec.model_validate(row)
-        values = ", ".join(map(literal, [cam.camera_id, PROVIDER, cam.name, cam.corridor, cam.zone]))
+        values = ", ".join(map(literal, [cam.camera_id, source.provider_id, cam.name, cam.corridor, cam.zone]))
         lines.extend([
             "INSERT INTO cctv_cameras (camera_id, provider_id, name, corridor, zone, geom,",
             "  delivery_mode, stream_type, upstream_stream_url, poll_ttl_sec, enabled, featured)",
@@ -116,6 +136,7 @@ def limited_body(resp: httpx.Response) -> bytes:
 
 def probe(data, client, *, delay=2.0, timeout=5.0, robots=False, head=False):
     """Serial by design. All requests, including optional HEADs, share the delay."""
+    hosts = data.get("_allowed_hosts")
     requested = False
 
     def request(url, method="GET"):
@@ -123,15 +144,19 @@ def probe(data, client, *, delay=2.0, timeout=5.0, robots=False, head=False):
         if requested:
             time.sleep(delay)
         requested = True
+        if hosts is not None and urlsplit(url).netloc not in allowed_hosts(hosts):
+            raise ValueError("Unlisted request")
         validate_upstream_url(url, resolve_dns=True)
         client.cookies.clear()
         return client.stream(method, url, follow_redirects=False, timeout=timeout,
                              headers={"User-Agent": AGENT, "Accept-Encoding": "identity"})
 
     policy = None
+    if robots and len({urlsplit(i["upstream_stream_url"]).netloc for i in data["_review"]}) > 1:
+        raise ValueError("Use one origin per robots batch")
     if robots:
         try:
-            with request(ROBOTS) as resp:
+            with request(("https://" + urlsplit(data["_review"][0]["upstream_stream_url"]).netloc + "/robots.txt") if hosts else ROBOTS) as resp:
                 data["_robots_http"] = resp.status_code
                 if resp.status_code == 200:
                     policy = RobotFileParser()
@@ -146,7 +171,7 @@ def probe(data, client, *, delay=2.0, timeout=5.0, robots=False, head=False):
 
     for item in data["_review"]:
         url = item["upstream_stream_url"]
-        parse_url(url)
+        validate_candidate(url, hosts) if hosts is not None else parse_url(url)
         if policy and not policy.can_fetch(AGENT, url):
             item["reason"] = "robots disallow"
             continue
@@ -171,7 +196,7 @@ def probe(data, client, *, delay=2.0, timeout=5.0, robots=False, head=False):
                 if mime not in TYPES:
                     item["reason"] = "unexpected content type"
                     continue
-                info, first = inspect_playlist(url, limited_body(resp), mime)
+                info, first = inspect_playlist(url, limited_body(resp), mime, hosts=hosts)
                 item.update(info)
             if not info["proxy_compatible"]:
                 item["reason"] = "references outside supported proxy paths"
@@ -190,11 +215,41 @@ def probe(data, client, *, delay=2.0, timeout=5.0, robots=False, head=False):
             item["reason"] = "blocked address, transport error or invalid playlist"
 
 
+class PinnedStream(httpx.SyncByteStream):
+    def __init__(self, connection, response):
+        self.connection, self.response = connection, response
+
+    def __iter__(self):
+        while chunk := self.response.read1(16384):
+            yield chunk
+
+    def close(self):
+        self.connection.close()
+
+
+class PinnedTransport(httpx.BaseTransport):
+    def handle_request(self, request):
+        host = request.url.host
+        validate_upstream_url(str(request.url), resolve_dns=True)
+        connection = PublicConnection(host, timeout=5, context=ssl.create_default_context())
+        try:
+            connection.request(request.method, request.url.raw_path.decode("ascii"),
+                               headers=dict(request.headers))
+            response = connection.getresponse()
+            return httpx.Response(response.status, headers=response.getheaders(),
+                                  stream=PinnedStream(connection, response))
+        except Exception:
+            connection.close()
+            raise httpx.TransportError("Upstream request failed")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--url")
     group.add_argument("--input", type=Path)
+    parser.add_argument("--allowed-host", action="append")
+    parser.add_argument("--provider", default=PROVIDER)
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--robots", action="store_true")
     parser.add_argument("--head", action="store_true")
@@ -206,9 +261,11 @@ def main(argv=None):
     if not (math.isfinite(args.delay) and args.delay >= 1 and 0 < args.timeout <= 30):
         parser.error("delay must be at least 1s and timeout in (0, 30] seconds")
     try:
-        data = manifest(read_rows(args.input) if args.input else [{"url": args.url}])
+        configured = os.getenv("CCTV_PROBE_ALLOWED_HOSTS", "")
+        hosts = args.allowed_host if args.allowed_host is not None else (configured.split(",") if configured else None)
+        data = manifest(read_rows(args.input) if args.input else [{"url": args.url}], hosts=hosts, provider=args.provider)
         if args.live:
-            with httpx.Client(trust_env=False, follow_redirects=False) as client:
+            with httpx.Client(trust_env=False, follow_redirects=False, transport=PinnedTransport()) as client:
                 probe(data, client, delay=args.delay, timeout=args.timeout, robots=args.robots, head=args.head)
         output = json.dumps(data, indent=2) + "\n"
         if args.output_json:

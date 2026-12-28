@@ -13,7 +13,7 @@ import httpx
 from backend.logging_security import configure_http_logging
 
 from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera
-from backend.cctv_djka import MAX_MANIFEST_BYTES, PROVIDER as DJKA_PROVIDER, inspect_playlist, parse_url
+from backend.cctv_djka import MAX_MANIFEST_BYTES, PROVIDER as DJKA_PROVIDER, inspect_playlist, parse_url, allowed_hosts, validate_candidate
 from backend.cctv_registry import is_camera_curated
 from backend.cctv_registry import CctvCameraSpec, load_active_registry
 from backend.cctv_security import validate_upstream_url
@@ -41,6 +41,13 @@ class DjkaAccessDenied(RuntimeError):
     """Suspend this provider for the remainder of the health cycle."""
 
 
+def official_hls(cam):
+    hosts = os.getenv("CCTV_PROBE_ALLOWED_HOSTS", "")
+    return (cam.provider_id != "atcs_depok" and cam.stream_type == "hls"
+            and bool(hosts) and (cam.upstream_stream_url or "").split("/")[2:3]
+            and (cam.upstream_stream_url or "").split("/")[2] in allowed_hosts(hosts.split(",")))
+
+
 async def default_http_probe(cam: CctvCameraSpec) -> float:
     """Probe an upstream camera URL with a short 3s timeout and anti-SSRF validation."""
     target = (
@@ -51,9 +58,12 @@ async def default_http_probe(cam: CctvCameraSpec) -> float:
     if not target:
         raise ValueError(f"Camera {cam.camera_id} has no upstream URL configured")
 
-    djka = cam.provider_id == DJKA_PROVIDER
+    djka = cam.provider_id == DJKA_PROVIDER or official_hls(cam)
     if djka:
-        parse_url(target)
+        if cam.provider_id == DJKA_PROVIDER:
+            parse_url(target)
+        else:
+            validate_candidate(target, os.getenv("CCTV_PROBE_ALLOWED_HOSTS", "").split(","))
     validate_upstream_url(target, resolve_dns=True)
     headers = {"User-Agent": "JDTrack-CCTV-Health/1.0"}
     if djka:
@@ -81,7 +91,8 @@ async def default_http_probe(cam: CctvCameraSpec) -> float:
                     if len(body) + len(chunk) > MAX_MANIFEST_BYTES:
                         raise ValueError("DJKA playlist too large")
                     body.extend(chunk)
-                report, _ = inspect_playlist(target, bytes(body), resp.headers.get("content-type", ""))
+                report, _ = inspect_playlist(target, bytes(body), resp.headers.get("content-type", ""),
+                                             hosts=None if cam.provider_id == DJKA_PROVIDER else os.getenv("CCTV_PROBE_ALLOWED_HOSTS", "").split(","))
                 if not report["proxy_compatible"]:
                     raise ValueError("Unsupported DJKA playlist references")
             latency_ms = (time.monotonic() - start) * 1000.0
@@ -118,15 +129,15 @@ async def check_once(
     settings = Settings()
     results: dict[str, dict] = {}
     depok_missing_warned = False
-    djka_blocked = False
+    blocked_providers = set()
     djka_requested = False
 
     for cam in cameras:
         if not cam.enabled or not is_camera_curated(cam, settings):
             continue
 
-        djka = cam.provider_id == DJKA_PROVIDER
-        if djka and (djka_blocked or mock_mode):
+        djka = cam.provider_id == DJKA_PROVIDER or official_hls(cam)
+        if djka and (cam.provider_id in blocked_providers or mock_mode):
             continue
         prev = existing_map.get(cam.camera_id, {})
         if is_depok_camera(cam):
@@ -161,7 +172,7 @@ async def check_once(
                 record["stream_state"] = "live"
         except Exception as exc:
             if isinstance(exc, DjkaAccessDenied):
-                djka_blocked = True
+                blocked_providers.add(cam.provider_id)
             if is_depok_camera(cam) and "session/cookies missing" in str(exc):
                 if not depok_missing_warned:
                     log.warning("Depok CCTV health probes skipped: session/cookies missing")

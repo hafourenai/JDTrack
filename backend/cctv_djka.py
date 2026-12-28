@@ -1,4 +1,5 @@
 """Strict DJKA entry points and metadata-only HLS inspection. No network I/O."""
+import ipaddress
 import re
 from urllib.parse import urljoin, urlsplit
 
@@ -25,6 +26,42 @@ def parse_url(url: str) -> str:
     return slug
 
 
+def allowed_hosts(entries):
+    result = set()
+    for host in entries:
+        if not isinstance(host, str) or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
+            raise ValueError("Expected an exact public hostname")
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("IP hosts forbidden")
+        if host.endswith((".local", ".internal", ".localhost")):
+            raise ValueError("Internal host")
+        result.add(host)
+    return result
+
+
+def provider_tag(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,47}", value):
+        raise ValueError("Invalid provider tag")
+    return value
+
+
+def validate_candidate(url, hosts):
+    hosts = allowed_hosts(hosts)
+    if not isinstance(url, str) or not url.isascii() or not url.isprintable() or "\\" in url:
+        raise ValueError("Invalid URL")
+    p = urlsplit(url)
+    if (p.scheme != "https" or p.netloc not in hosts or p.query or p.fragment
+            or "%" in p.path or ".." in p.path.split("/") or not p.path.endswith(".m3u8")):
+        raise ValueError("Unlisted or unsafe stream URL")
+    from backend.cctv_security import validate_upstream_url
+    validate_upstream_url(url)
+    return p
+
+
 def display_host(ref: str) -> str | None:
     """Report only a syntactically ordinary hostname, never userinfo, paths or queries."""
     try:
@@ -34,9 +71,9 @@ def display_host(ref: str) -> str | None:
     return host if re.fullmatch(r"[a-z0-9.-]{1,253}", host) else None
 
 
-def inspect_playlist(url: str, body: bytes, mime: str) -> tuple[dict, str | None]:
+def inspect_playlist(url: str, body: bytes, mime: str, *, hosts=None) -> tuple[dict, str | None]:
     """Return safe report fields and a separate, transient HEAD target."""
-    slug = parse_url(url)
+    slug = parse_url(url) if hosts is None else validate_candidate(url, hosts).path.rsplit("/", 1)[-1][:-5]
     if len(body) > MAX_MANIFEST_BYTES or mime.partition(";")[0].strip().lower() not in TYPES:
         raise ValueError("Unexpected playlist size or MIME type")
     text = body.decode("utf-8-sig")
@@ -80,7 +117,7 @@ def inspect_playlist(url: str, body: bytes, mime: str) -> tuple[dict, str | None
         parts = urlsplit(ref)
         if parts.netloc:
             host = display_host(ref)
-            if host and host != "trafik.live":
+            if host and host != urlsplit(url).hostname:
                 hosts.add(host)
         if ("%" in parts.path or ".." in parts.path.split("/") or "\\" in ref
                 or any(ord(ch) < 33 for ch in ref) or parts.fragment):
@@ -96,6 +133,6 @@ def inspect_playlist(url: str, body: bytes, mime: str) -> tuple[dict, str | None
         "external_hosts": sorted(hosts)[:10], "proxy_compatible": compatible,
     }
     target = urljoin(url, segments[0]) if segments and compatible else None
-    if target and not target.startswith(url.removesuffix("stream.m3u8")):
+    if target and not target.startswith(url.rsplit("/", 1)[0] + "/"):
         raise ValueError("Unexpected segment origin")
     return report, target

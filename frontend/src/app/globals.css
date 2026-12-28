@@ -79,3 +79,29 @@
   color: inherit;
   text-decoration: underline;
 }
+
+
+/* Only the canvas is filtered. MapLibre credits and popups are sibling elements. */
+[data-optic="FLIR"] canvas {
+  filter: invert(1) contrast(1.45) sepia(0.55) hue-rotate(-35deg) saturate(3);
+}
+[data-optic="NVG"] canvas {
+  filter: grayscale(1) sepia(1) hue-rotate(65deg) saturate(3) contrast(1.15);
+}
+[data-optic="CRT"]::after, [data-optic="NVG"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 50%, rgb(0 14 5 / 42%));
+}
+[data-optic="CRT"]::after {
+  background: repeating-linear-gradient(transparent 0 2px, rgb(8 12 26 / 13%) 2px 3px),
+    radial-gradient(ellipse, transparent 55%, rgb(5 8 16 / 28%));
+}
+.hazard-popup .maplibregl-popup-content {
+  color: #182334;
+  white-space: pre-line;
+  padding: 12px 24px 12px 12px;
+}

@@ -31,6 +31,7 @@ import {
 import { useTimeTheme } from '@/hooks/useTimeTheme';
 import { useTransitFeed } from '@/hooks/useTransitFeed';
 import { haversineDistanceM } from '@/lib/polylineAnim';
+import { MapTools } from './MapTools';
 import { TransitMap } from './TransitMap';
 import { CctvPlayerCard } from './CctvPlayerCard';
 import { API_BASE } from '@/lib/env';
@@ -1175,7 +1176,8 @@ export function TransitShell() {
           </button>
         </aside>
 
-        <div className="flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface border border-outline shadow-sm">
+        <div className="relative flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface border border-outline shadow-sm">
+          {themeReady && <MapTools mapRef={mapRef} />}
           <button
             type="button"
             aria-label="Toggle tampilan 2D atau 3D"

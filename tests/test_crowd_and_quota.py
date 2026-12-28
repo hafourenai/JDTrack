@@ -83,10 +83,11 @@ def _active_vehicle(vehicle_id: str, source: str = "schedule_sim") -> VehicleSta
     )
 
 
-def test_adaptive_wib_intervals_and_tomtom_daily_cap_fallback() -> None:
-    assert polling_interval(datetime(2026, 12, 18, 7, 30, tzinfo=WIB)) == 600
+def test_adaptive_wib_intervals_and_tomtom_daily_cap_fallback(monkeypatch) -> None:
+    monkeypatch.delenv("TOMTOM_PEAK_INTERVAL_SEC", raising=False)
+    assert polling_interval(datetime(2026, 12, 18, 7, 30, tzinfo=WIB)) == 720
     assert polling_interval(datetime(2026, 12, 18, 12, 0, tzinfo=WIB)) == 1200
-    assert polling_interval(datetime(2026, 12, 18, 17, 30, tzinfo=WIB)) == 600
+    assert polling_interval(datetime(2026, 12, 18, 17, 30, tzinfo=WIB)) == 720
     assert polling_interval(datetime(2026, 12, 18, 21, 0, tzinfo=WIB)) == 1800
     assert polling_interval(datetime(2026, 12, 18, 2, 0, tzinfo=WIB)) is None
 

@@ -19,7 +19,11 @@ log = logging.getLogger(__name__)
 def polling_interval(now: datetime) -> int | None:
     hour = now.astimezone(WIB).hour
     if 6 <= hour < 9 or 16 <= hour < 20:
-        return 600
+        # 35 peak rounds + 21 midday + 6 evening = 1,860 calls for 30 corridors.
+        try:
+            return max(720, int(os.getenv("TOMTOM_PEAK_INTERVAL_SEC", "720")))
+        except ValueError:
+            return 720
     if 9 <= hour < 16:
         return 1200
     if 20 <= hour < 23:
@@ -127,6 +131,7 @@ def poll_once(store: Store, provider: TrafficProvider, corridors: list[dict],
     now = now.astimezone(WIB)
     interval = polling_interval(now)
     day_key = now.strftime("%Y-%m-%d")
+    daily_quota = min(daily_quota, 2200)
     values: dict[str, dict] = {}
     for corridor in corridors:
         typical = float(corridor["typical_speed_mps"][now.hour])

@@ -702,7 +702,7 @@ export function TransitShell() {
               }`}
             />
             <span className="text-xs font-medium whitespace-nowrap">
-              {isFeedLive ? 'Live' : 'Jadwal'}
+              {isFeedLive ? 'Live' : 'Terputus'}
             </span>
           </div>
 
@@ -740,7 +740,11 @@ export function TransitShell() {
           >
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
             <span>
-              Feed real-time terputus — fallback jadwal statis (v{meta?.static_version ?? '-'}).
+              {!API_BASE
+                ? 'Alamat API belum dikonfigurasi.'
+                : meta?.static_version === 'offline'
+                  ? 'API tidak dapat dihubungi. Mencoba lagi…'
+                  : 'Feed real-time terputus. Data armada mungkin sudah tidak mutakhir.'}
             </span>
           </div>
         )}

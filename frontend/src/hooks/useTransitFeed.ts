@@ -104,6 +104,7 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 1. Poll GET /api/meta
   useEffect(() => {
+    if (!API_BASE) return;
     let active = true;
     const fetchMeta = async () => {
       try {
@@ -138,11 +139,12 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 2. Load versioned static snapshots matching backend STATIC_NAME regex: (core|rest|patterns)-{16-hex}.json
   useEffect(() => {
+    if (!API_BASE) return;
     const ver = meta?.static_version;
     if (!ver || !STATIC_VERSION_RE.test(ver) || loadedVersionRef.current === ver) return;
-    loadedVersionRef.current = ver;
 
     let cancelled = false;
+    let retryTimer: number | undefined;
     const fetchJson = async <T,>(filename: string): Promise<T> => {
       const res = await fetch(`${API_BASE}/api/static/${filename}`);
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${filename}`);
@@ -157,6 +159,11 @@ export function useTransitFeed(showAllCameras = false) {
         fetchJson<RawCorePayload>(`core-${ver}.json`),
       ]);
       if (cancelled) return;
+      if (patRes.status === 'fulfilled' && coreRes.status === 'fulfilled') {
+        loadedVersionRef.current = ver;
+      } else {
+        retryTimer = window.setTimeout(loadStatic, 15_000);
+      }
 
       const adaptedPatterns = patRes.status === 'fulfilled' ? adaptPatterns(patRes.value) : [];
       if (patRes.status === 'fulfilled') {
@@ -184,11 +191,13 @@ export function useTransitFeed(showAllCameras = false) {
     loadStatic();
     return () => {
       cancelled = true;
+      window.clearTimeout(retryTimer);
     };
   }, [meta?.static_version]);
 
   // 2b. Fetch live CCTV catalog & health status from /api/cctv/cameras every 60s
   useEffect(() => {
+    if (!API_BASE) return;
     let active = true;
     const fetchCctv = async () => {
       try {
@@ -222,6 +231,7 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 3. WebSocket /api/live with exponential backoff
   useEffect(() => {
+    if (!API_BASE) return;
     let closedByCleanup = false;
     let attempt = 0;
     let retryTimer: number | null = null;
@@ -317,6 +327,7 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 2c. Fetch live arterial traffic corridors every 60s
   useEffect(() => {
+    if (!API_BASE) return;
     let active = true;
     const fetchTraffic = async () => {
       try {

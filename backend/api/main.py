@@ -22,6 +22,7 @@ from backend.cctv_depok import run_depok_keepalive_loop
 from backend.cctv_registry import CctvRegistry, load_active_registry
 from backend.config import Settings
 from backend.corridors import build_jabodetabek_30_corridors
+from backend.logging_security import configure_http_logging
 from backend.store import MemoryStore, RedisError, RedisStore, Store
 
 WIB = ZoneInfo("Asia/Jakarta")
@@ -82,6 +83,7 @@ def _ensure_backend_logging() -> None:
         handler.setFormatter(logging.Formatter("%(levelname)s:     [%(name)s] %(message)s"))
         pkg_log.addHandler(handler)
         pkg_log.propagate = False
+    configure_http_logging()
 
 
 def create_app(

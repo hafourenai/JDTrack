@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
+from backend.logging_security import configure_http_logging
 
 from backend.cctv_depok import get_depok_upstream_headers, is_depok_camera
 from backend.cctv_registry import is_camera_curated
@@ -199,6 +200,7 @@ async def run_worker() -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
+    configure_http_logging()
     asyncio.run(run_worker())
 
 

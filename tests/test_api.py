@@ -64,3 +64,11 @@ def test_cors_headers() -> None:
         disallowed = client.get("/api/meta", headers={"Origin": "https://evil.example"})
         assert disallowed.status_code == 200
         assert "access-control-allow-origin" not in disallowed.headers
+
+
+def test_wildcard_cors_disables_credentials() -> None:
+    settings = Settings(cors_origins="*", cors_origin_regex="", cctv_mock_mode=True)
+    with TestClient(create_app(MemoryStore(), settings)) as client:
+        response = client.get("/api/meta", headers={"Origin": "https://example.org"})
+        assert response.headers["access-control-allow-origin"] == "*"
+        assert "access-control-allow-credentials" not in response.headers

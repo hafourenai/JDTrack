@@ -125,7 +125,7 @@ def create_app(
             CORSMiddleware,
             allow_origins=origins,
             allow_origin_regex=origin_regex,
-            allow_credentials=True,
+            allow_credentials="*" not in origins,
             allow_methods=["*"],
             allow_headers=["*"],
             expose_headers=["ETag", "X-Cache", "Content-Encoding"],

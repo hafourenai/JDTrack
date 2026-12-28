@@ -1106,6 +1106,17 @@ export function TransitShell() {
           drawerOpen ? 'bottom-[calc(46dvh+84px)] max-lg:opacity-0 max-lg:pointer-events-none' : 'bottom-20'
         }`}
       >
+        {showTraffic && (
+          <aside className="flex flex-col gap-1 px-3 py-2 rounded-xl bg-surface/95 border border-outline shadow-sm text-[11px]">
+            <span>Rute: warna jalur · Rel: abu-abu</span>
+            <span className="flex items-center gap-1.5">
+              Lalu lintas
+              <span className="w-3 h-1 bg-[#22C55E]" /> Lancar
+              <span className="w-3 h-1 bg-[#F59E0B]" /> Padat
+              <span className="w-3 h-1 bg-[#EF4444]" /> Macet
+            </span>
+          </aside>
+        )}
         <aside className="hidden md:flex items-center gap-4 px-4 py-2 rounded-full bg-surface/90 backdrop-blur-md border border-outline shadow-sm text-xs">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Live GPS
@@ -1186,6 +1197,7 @@ export function TransitShell() {
           <button
             type="button"
             aria-label="Tampilkan atau sembunyikan lapisan lalu lintas"
+            aria-pressed={showTraffic}
             title={showTraffic ? 'Sembunyikan Lalu Lintas' : 'Tampilkan Lalu Lintas'}
             onClick={() => setShowTraffic((v) => !v)}
             className={`w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container ${

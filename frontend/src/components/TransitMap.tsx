@@ -236,15 +236,16 @@ export function TransitMap({
       'fog-ground-blend': 0.15,
     });
     const buildingLayerId = 'jdtrack-3d-buildings';
+    // Each style has its own label IDs. Resolve the anchor again on every style.load.
+    const firstLabel = map.getStyle().layers.find(
+      (layer) => layer.type === 'symbol' && Boolean(layer.layout?.['text-field'])
+    )?.id;
     for (const layer of map.getStyle().layers) {
       if (layer.type === 'fill-extrusion' && layer.id !== buildingLayerId) {
         map.setLayoutProperty(layer.id, 'visibility', 'none');
       }
     }
     if (!map.getLayer(buildingLayerId) && map.getSource('openmaptiles')) {
-      const firstLabel = map.getStyle().layers.find(
-        (layer) => layer.type === 'symbol' && Boolean(layer.layout?.['text-field'])
-      )?.id;
       map.addLayer({
         id: buildingLayerId,
         type: 'fill-extrusion',
@@ -286,10 +287,10 @@ export function TransitMap({
             '#F59E0B',
             '#EF4444',
           ],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 14, 5],
-          'line-opacity': isDark ? 0.58 : 0.68,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 1.6, 16, 4.5],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, isDark ? 0.35 : 0.4, 16, isDark ? 0.58 : 0.65],
         },
-      });
+      }, firstLabel);
     }
 
     // 1. Routes (Road lines + clean grey Rail corridors)
@@ -304,10 +305,10 @@ export function TransitMap({
         filter: ['!=', ['get', 'mode_category'], 'rail'],
         paint: {
           'line-color': isDark ? '#0B101B' : '#FFFFFF',
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 6, 3.5],
-          'line-opacity': 0.55,
+          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 6, 2.2],
+          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.55, 0.25],
         },
-      });
+      }, firstLabel);
       map.addLayer({
         id: 'routes-line',
         type: 'line',
@@ -316,10 +317,10 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 4, 1.8],
-          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.95, 0.45],
+          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 4, 1.2],
+          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.95, 0.32],
         },
-      });
+      }, firstLabel);
 
       // Clean grey railway tracks
       map.addLayer({
@@ -330,10 +331,10 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#1E293B' : '#CBD5E1',
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 6.5, 4.2],
-          'line-opacity': 0.9,
+          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 6.5, 2.8],
+          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.9, 0.4],
         },
-      });
+      }, firstLabel);
       map.addLayer({
         id: 'routes-rail',
         type: 'line',
@@ -347,10 +348,10 @@ export function TransitMap({
             ['get', 'color'],
             isDark ? '#94A3B8' : '#64748B',
           ],
-          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 3.2, 2.0],
-          'line-opacity': 0.95,
+          'line-width': ['case', ['==', ['get', 'highlighted'], 1], 3.2, 1.5],
+          'line-opacity': ['case', ['==', ['get', 'highlighted'], 1], 0.95, 0.6],
         },
-      });
+      }, firstLabel);
     }
 
     // 2. Rail station circles & labels

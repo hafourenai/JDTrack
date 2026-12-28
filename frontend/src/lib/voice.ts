@@ -13,7 +13,7 @@ export const places = {
 } as const;
 
 export type Command =
-  | { type: Hazard | 'traffic'; value: boolean }
+  | { type: Hazard | 'weather' | 'warnings' | 'traffic'; value: boolean }
   | { type: 'view'; value: keyof typeof places }
   | { type: 'theme'; value: ThemePreference }
   | { type: 'mode'; value: Mode };
@@ -39,9 +39,12 @@ export function parseVoice(text: string): Command | null {
   const layers = {
     earthquakes: ['gempa', 'gempa bumi', 'earthquake', 'earthquakes'],
     wildfires: ['karhutla', 'hotspot', 'hotspots', 'wildfire', 'wildfires', 'kebakaran hutan'],
+    bmkg: ['gempa bmkg', 'bmkg earthquakes'],
+    weather: ['cuaca', 'weather'],
+    warnings: ['peringatan', 'peringatan dini', 'warnings'],
     traffic: ['traffic', 'lalu lintas'],
   };
-  for (const type of ['earthquakes', 'wildfires', 'traffic'] as const) {
+  for (const type of ['earthquakes', 'wildfires', 'traffic', 'bmkg', 'weather', 'warnings'] as const) {
     for (const name of layers[type]) {
       if (['aktifkan ', 'nyalakan ', 'tampilkan ', 'turn on ', 'show '].some(p => phrase === p + name)
           || [' on', ' nyala', ' aktif'].some(s => phrase === name + s)) return { type, value: true };

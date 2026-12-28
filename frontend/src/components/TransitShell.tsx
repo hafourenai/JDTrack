@@ -1129,8 +1129,8 @@ export function TransitShell() {
 
       {/* 5. LEGENDA & KONTROL PETA */}
       <div
-        className={`fixed right-3 z-10 lg:z-20 flex items-end gap-2.5 lg:bottom-7 transition-opacity ${
-          drawerOpen ? 'bottom-[calc(46dvh+84px)] max-lg:opacity-0 max-lg:pointer-events-none' : 'bottom-24'
+        className={`fixed right-3 pointer-events-none lg:[&>*]:pointer-events-auto lg:z-20 flex items-end gap-2.5 lg:bottom-7 transition-opacity ${
+          drawerOpen ? 'bottom-[calc(46dvh+84px)] max-lg:opacity-0 max-lg:invisible' : 'bottom-24 z-30 [&>*]:pointer-events-auto'
         }`}
       >
         {showTraffic && (

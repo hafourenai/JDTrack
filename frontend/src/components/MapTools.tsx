@@ -3,6 +3,8 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Mic, SlidersHorizontal, X } from 'lucide-react';
+import { useBmkg } from '@/hooks/useBmkg';
+import { BmkgCards } from './BmkgCards';
 import { useHazard } from '@/hooks/useHazard';
 import type { Mode } from '@/lib/hazards';
 import { useVoiceCommands } from '@/hooks/useVoiceCommands';
@@ -22,6 +24,10 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
   const earthquakes = useHazard(mapRef, 'earthquakes');
   const wildfires = useHazard(mapRef, 'wildfires');
 
+  const bmkg = useHazard(mapRef, 'bmkg');
+  const weather = useBmkg(mapRef, 'weather');
+  const warnings = useBmkg(mapRef, 'warnings');
+
   const [lang, setLang] = useState('id-ID');
   const voice = useVoiceCommands((command: Command) => {
     switch (command.type) {
@@ -34,11 +40,15 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
       }
       case 'mode': setMode(command.value); return 'Filter · ' + command.value;
       case 'theme': theme(command.value); return 'Tema · ' + command.value;
+      case 'bmkg': bmkg.setEnabled(command.value); break;
+      case 'weather': weather.setEnabled(command.value); break;
+      case 'warnings': warnings.setEnabled(command.value); break;
       case 'traffic': traffic(command.value); break;
       case 'earthquakes': earthquakes.setEnabled(command.value); break;
       case 'wildfires': wildfires.setEnabled(command.value); break;
     }
-    const names = { traffic: 'Lalu lintas', earthquakes: 'Gempa', wildfires: 'Karhutla' };
+    const names = { traffic: 'Lalu lintas', earthquakes: 'Gempa', wildfires: 'Karhutla',
+      bmkg: 'Gempa BMKG', weather: 'Cuaca BMKG', warnings: 'Peringatan BMKG' };
     return names[command.type] + (command.value ? ' · aktif' : ' · nonaktif');
   });
   function close() {
@@ -67,7 +77,7 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
       )}
       {open && (
         <section aria-label="Pengaturan peta" onKeyDown={e => { if (e.key === 'Escape') close(); }}
-          className="absolute right-12 bottom-0 md:bottom-16 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
+          className="absolute right-12 bottom-0 md:bottom-16 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto custom-scroll rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-sm">Lapisan & filter</h2>
             <button type="button" aria-label="Tutup pengaturan" onClick={close}><X size={16} /></button>
@@ -81,6 +91,30 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
               {layer.enabled && <p role="status" className="mt-1 pl-5 text-on-surface-variant text-[11px]">{layer.status}</p>}
             </div>
           ))}
+          <fieldset className="space-y-2 border-y border-outline py-2">
+            {([['Gempa BMKG', bmkg], ['Cuaca Jabodetabek (BMKG)', weather],
+              ['Peringatan Dini BMKG', warnings]] as const).map(([label, layer]) => (
+              <div key={label}>
+                <label className="flex items-center gap-2 cursor-pointer font-medium">
+                  <input type="checkbox" checked={layer.enabled} onChange={e => layer.setEnabled(e.target.checked)} />
+                  {label}
+                </label>
+                {layer.enabled && layer.status && (
+                  <p role="status" className="mt-1 pl-5 text-on-surface-variant text-[11px]">
+                    {layer.status} · Sumber: BMKG
+                  </p>
+                )}
+                {layer.enabled && 'latestPoint' in layer && layer.latestPoint && (
+                  <button type="button" className="ml-5 text-[11px] underline" onClick={() => {
+                    breakFollow();
+                    mapRef.current?.easeTo({ center: layer.latestPoint!, zoom: 10, duration: 550 });
+                    close();
+                  }}>Lihat gempa terbaru</button>
+                )}
+                {layer.enabled && 'items' in layer && layer.items.length > 0 && <BmkgCards items={layer.items} />}
+              </div>
+            ))}
+          </fieldset>
           <div role="group" aria-label="Filter visual" className="grid grid-cols-4 p-1 rounded-xl bg-surface-container">
             {(['Normal', 'FLIR', 'NVG', 'CRT'] as const).map(value => (
               <button type="button" key={value} aria-pressed={value === mode} onClick={() => setMode(value)}

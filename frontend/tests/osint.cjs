@@ -39,8 +39,26 @@ test('voice commands are explicit and bilingual', () => {
     ['NVG', 'mode', 'NVG'], ['CRT', 'mode', 'CRT'], ['matikan filter', 'mode', 'Normal'],
     ['dark theme', 'theme', 'dark'], ['tema terang', 'theme', 'light'], ['otomatis', 'theme', 'auto'],
     ['fly to Bogor', 'view', 'bogor'], ['ke Manggarai', 'view', 'manggarai'],
+    ['nyalakan cuaca', 'weather', true], ['weather off', 'weather', false],
+    ['matikan peringatan', 'warnings', false], ['warnings on', 'warnings', true],
+    ['gempa BMKG on', 'bmkg', true],
     ['reset Jabodetabek', 'view', 'jabodetabek'],
   ]) assert.deepEqual(parseVoice(text), { type, value });
   for (const phrase of ['do not turn on earthquakes', 'globe on', 'gempa on off', '', 'ke London'])
     assert.equal(parseVoice(phrase), null);
+});
+
+
+test('BMKG time preserves seconds and source, missing measurements are explicit', () => {
+  const { details, paints, wib, safeShake } = load('hazards');
+  const time = '2026-12-27T20:48:32+00:00';
+  assert.ok(paints.bmkg);
+  assert.match(wib(time), /03[.:]48[.:]32 WIB/);
+  const text = details('bmkg', 'BMKG', {time, mag: null, felt:'II - III Plered'});
+  assert.match(text, /Sumber: BMKG/);
+  assert.match(text, /II - III Plered/);
+  assert.match(text, /Magnitudo —/);
+  const url = 'https://cdn.bmkg.go.id/20261228034832.mmi.jpg';
+  assert.equal(safeShake(url), url);
+  assert.equal(safeShake(url.replace('.id/', '.id.example/')), null);
 });

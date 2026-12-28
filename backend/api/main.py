@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from backend.api.bmkg import create_bmkg_router
 from backend.api.cctv import UpstreamFetcher, create_cctv_router
 from backend.api.crowd import create_crowd_router
 from backend.api.osint import create_osint_router
@@ -252,6 +253,7 @@ def create_app(
 
     app.state.cctv_registry = registry
     app.include_router(create_osint_router())
+    app.include_router(create_bmkg_router())
     app.include_router(
         create_cctv_router(
             store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher, settings=settings

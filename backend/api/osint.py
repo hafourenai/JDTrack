@@ -62,10 +62,10 @@ class PublicConnection(HTTPSConnection):
             raise
 
 
-def download(host: str, path: str) -> bytes:
+def download(host: str, path: str, *, max_bytes=MAX_BYTES, timeout=10) -> bytes:
     # Avoid HTTP client URL logs: FIRMS credentials are embedded in the request path.
-    conn = PublicConnection(host, timeout=5, context=ssl.create_default_context())
-    deadline = monotonic() + 10
+    conn = PublicConnection(host, timeout=min(5, timeout), context=ssl.create_default_context())
+    deadline = monotonic() + timeout
     try:
         conn.request("GET", path, headers={"User-Agent": "JDTrack-HazardSnapshot/1.0"})
         response = conn.getresponse()
@@ -73,7 +73,7 @@ def download(host: str, path: str) -> bytes:
             raise ValueError("Unexpected provider response")
         body = bytearray()
         while chunk := response.read1(65536):
-            if monotonic() > deadline or len(body) + len(chunk) > MAX_BYTES:
+            if monotonic() > deadline or len(body) + len(chunk) > max_bytes:
                 raise ValueError("Response limit exceeded")
             body.extend(chunk)
         if response.length:
@@ -135,11 +135,23 @@ def hotspots(body: bytes) -> list:
     return result
 
 
-def handler(kind, source, normalize, ttl):
+def cached_reader(refresh, ttl):
     lock = asyncio.Lock()
     cached = None
     expires = 0.
 
+    async def read(target):
+        nonlocal cached, expires
+        async with lock:
+            if cached is None or monotonic() >= expires:
+                cached = await asyncio.to_thread(refresh, target)
+                expires = monotonic() + ttl
+            return cached
+
+    return read
+
+
+def handler(kind, source, normalize, ttl):
     def envelope(status, message, features=None):
         return JSONResponse({"status": status, "source": source, "message": message,
                              "fetched_at": datetime.now(timezone.utc).isoformat() if status == "ok" else None,
@@ -153,18 +165,15 @@ def handler(kind, source, normalize, ttl):
             # Provider errors can include credentials or raw upstream data.
             return envelope("unavailable", "Tidak tersedia")
 
+    read = cached_reader(refresh, ttl)
+
     async def snapshot():
-        nonlocal cached, expires
         if os.getenv(f"OSINT_{kind.upper()}_ENABLED") != "1":
             return envelope("disabled", "Feed dinonaktifkan")
         target = endpoint(kind)
         if not target:
             return envelope("unconfigured", "Feed belum dikonfigurasi")
-        async with lock:
-            if cached is None or monotonic() >= expires:
-                cached = await asyncio.to_thread(refresh, target)
-                expires = monotonic() + ttl
-            return cached
+        return await read(target)
 
     return snapshot
 

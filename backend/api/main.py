@@ -8,6 +8,8 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -17,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.api.cctv import UpstreamFetcher, create_cctv_router
 from backend.api.crowd import create_crowd_router
-from backend.api.live import TickHub, feed_summary, serve_live
+from backend.api.live import TickHub, feed_summary, fleet_counts, serve_live
 from backend.cctv_depok import run_depok_keepalive_loop
 from backend.cctv_registry import CctvRegistry, load_active_registry
 from backend.config import Settings
@@ -148,10 +150,22 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    # Share the expensive fleet scan across tabs in this worker only.
+    counts_lock = Lock()
+    cached_counts: dict | None = None
+    counts_expire_at = 0.0
+
     @app.get("/api/meta")
     def meta() -> dict:
+        nonlocal cached_counts, counts_expire_at
         try:
-            feed = feed_summary(store)
+            with counts_lock:
+                now = monotonic()
+                if cached_counts is None or now >= counts_expire_at:
+                    cached_counts = fleet_counts(store)
+                    counts_expire_at = now + 3.0
+                counts = cached_counts
+            feed = feed_summary(store, counts)
             sim_ts = store.sim_time()
         except RedisError as exc:
             raise HTTPException(503, "State store unavailable") from exc

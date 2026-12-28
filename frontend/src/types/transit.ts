@@ -6,6 +6,7 @@ export type VehicleSource =
 
 export interface MetaResponse {
   connected: boolean;
+  stream_active: boolean;
   active_vehicles: number;
   counts_by_source: Partial<Record<VehicleSource, number>>;
   static_version: string;
@@ -108,10 +109,12 @@ export interface CctvCamera {
 }
 
 export type WsInboundMessage =
+  | { type: 'tick' }
   | { type: 'hello'; protocol_version: number; static_version: string }
   | {
       type: 'feed';
       connected: boolean;
+      stream_active: boolean;
       active_vehicles: number;
       counts_by_source: Partial<Record<VehicleSource, number>>;
     }

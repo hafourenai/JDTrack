@@ -84,7 +84,12 @@ def feed_summary(store: Store) -> dict:
     counts: dict[str, int] = {}
     for state in states:
         counts[state.source] = counts.get(state.source, 0) + 1
-    return {"connected": store.feed_connected(), "active_vehicles": len(states), "counts_by_source": counts}
+    return {
+        "connected": store.feed_connected(),
+        "stream_active": bool(states) and store.stream_active(),
+        "active_vehicles": len(states),
+        "counts_by_source": counts,
+    }
 
 
 def signature(s: VehicleState) -> dict:
@@ -135,6 +140,8 @@ async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) ->
             if tick in done:
                 tick.result()
                 tick = asyncio.create_task(queue.get())
+                if bbox is None:
+                    await send({"type": "tick"})
                 if bbox is not None:
                     states = await hub.snapshot(store, bbox)
                     limited = states[:MAX_VEHICLES]

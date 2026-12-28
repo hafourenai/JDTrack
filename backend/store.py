@@ -16,6 +16,7 @@ except ImportError:  # The in-memory store also works without the optional serve
         pass
 
 GRID = 0.05
+STREAM_TTL_SEC = 20
 
 
 def grid_key(lon: float, lat: float) -> str:
@@ -39,6 +40,7 @@ class Store(Protocol):
     def traffic(self) -> dict[str, dict]: ...
     def set_feed_connected(self, connected: bool, ttl_sec: int = 90) -> None: ...
     def feed_connected(self) -> bool: ...
+    def stream_active(self) -> bool: ...
     def set_cctv_health(self, camera_id: str, health: dict) -> None: ...
     def cctv_health(self) -> dict[str, dict]: ...
     def set_cctv_snapshot(self, camera_id: str, body: bytes, content_type: str, ttl_sec: int) -> None: ...
@@ -116,6 +118,7 @@ if #ids > 0 then apply_batch(first, ids) end
 redis.call('EXPIRE','vehicles:state',300)
 redis.call('EXPIRE','vehicles:expiry',300)
 redis.call('EXPIRE','vehicles:lock',300)
+if count > 0 then redis.call('SET','vehicles:stream_active','1','EX',20) end
 redis.call('PUBLISH','vehicles:tick',ARGV[1])
 return count
 """
@@ -230,6 +233,9 @@ class RedisStore:
     def feed_connected(self) -> bool:
         return self.client.get("vehicles:live_feed_connected") == "1"
 
+    def stream_active(self) -> bool:
+        return bool(self.client.exists("vehicles:stream_active"))
+
     def set_cctv_health(self, camera_id: str, health: dict) -> None:
         self.client.hset("cctv:health", camera_id, json.dumps(health))
 
@@ -317,6 +323,7 @@ class MemoryStore:
         self.traffic_expiry = 0.0
         self.connected = False
         self.connected_expiry: float | None = None
+        self.stream_expiry = 0.0
         self.on_tick: Callable[[], None] | None = None
         self.cctv_health_map: dict[str, dict] = {}
         self.cctv_snapshots: dict[str, tuple[bytes, str, float]] = {}
@@ -342,6 +349,8 @@ class MemoryStore:
                 self.expiry[s.vehicle_id] = now + ttl
                 self.locks[s.vehicle_id] = (rank, now + ttl)
                 count += 1
+            if count:
+                self.stream_expiry = now + STREAM_TTL_SEC
             if self.on_tick:
                 self.on_tick()
             return count
@@ -355,6 +364,9 @@ class MemoryStore:
                     self.locks.pop(k, None)
                     del self.expiry[k]
             return list(self.states.values())
+
+    def stream_active(self) -> bool:
+        return time.time() < self.stream_expiry
 
     def get_states(self, vehicle_ids: list[str]) -> dict[str, VehicleState]:
         with self.lock:

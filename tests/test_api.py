@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from backend.api.main import create_app
+from backend.api.live import feed_summary
 from backend.config import Settings
 from backend.models import VehicleState
 from backend.store import MemoryStore, grid_key
@@ -35,7 +36,11 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
         assert client.get("/api/static/manifest.json").status_code == 404
         with client.websocket_connect("/api/live") as ws:
             assert ws.receive_json()["type"] == "hello"
-            assert ws.receive_json()["type"] == "feed"
+            feed = ws.receive_json()
+            assert feed["type"] == "feed"
+            assert feed["connected"] is False
+            assert feed["stream_active"] is True
+            assert meta["stream_active"] is True
             ws.send_json({"type": "view", "bbox": [106.8, -6.25, 106.85, -6.15], "zoom": 12})
             snap = ws.receive_json()
             assert snap["type"] == "snap" and snap["vehicles"][0]["vehicle_id"] == "v"
@@ -44,6 +49,30 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
             assert delta["type"] == "delta" and delta["vehicles"][0]["lon"] == 106.82
             store.flush([vehicle(107)])
             assert ws.receive_json()["removed"] == ["v"]
+
+
+def test_stream_freshness_is_independent_of_upstream_heartbeat(monkeypatch) -> None:
+    now = 1000.0
+    monkeypatch.setattr("backend.store.time.time", lambda: now)
+    store = MemoryStore()
+    assert feed_summary(store)["stream_active"] is False
+    state = vehicle().model_copy(update={"source": "schedule_traffic_sim"})
+    store.flush([state])
+    summary = feed_summary(store)
+    assert summary["connected"] is False
+    assert summary["stream_active"] is True
+    assert summary["counts_by_source"] == {"schedule_traffic_sim": 1}
+    store.set_feed_connected(True)
+    now += 20
+    assert store.flush([vehicle()]) == 0
+    summary = feed_summary(store)
+    assert summary["connected"] is True
+    assert summary["stream_active"] is False
+    assert summary["active_vehicles"] == 1
+    now += 10
+    assert feed_summary(store)["active_vehicles"] == 0
+    store.flush([state.model_copy(update={"source": "live_gps"})])
+    assert feed_summary(store)["stream_active"] is True
 
 
 def test_invalid_view() -> None:

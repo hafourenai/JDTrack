@@ -105,20 +105,22 @@ export function useTransitFeed(showAllCameras = false) {
   // 1. Poll GET /api/meta
   useEffect(() => {
     if (!API_BASE) return;
-    let active = true;
+    const controller = new AbortController();
+    let timer: number;
     const fetchMeta = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/meta`, { cache: 'no-store' });
+        const res = await fetch(`${API_BASE}/api/meta`, { cache: 'no-store', signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: MetaResponse = await res.json();
-        if (active) setMeta(data);
+        if (!controller.signal.aborted) setMeta(data);
       } catch {
-        if (active) {
+        if (!controller.signal.aborted) {
           setMeta((prev) =>
             prev
-              ? { ...prev, connected: false }
+              ? { ...prev, connected: false, stream_active: false }
               : {
                   connected: false,
+                  stream_active: false,
                   active_vehicles: 0,
                   counts_by_source: {},
                   static_version: 'offline',
@@ -126,14 +128,16 @@ export function useTransitFeed(showAllCameras = false) {
                 }
           );
         }
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(fetchMeta, 15_000);
       }
     };
 
-    fetchMeta();
-    const id = window.setInterval(fetchMeta, 15_000);
+    // Let StrictMode's initial cleanup cancel the first mount before it sends a request.
+    timer = window.setTimeout(fetchMeta, 0);
     return () => {
-      active = false;
-      window.clearInterval(id);
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -235,6 +239,7 @@ export function useTransitFeed(showAllCameras = false) {
     let closedByCleanup = false;
     let attempt = 0;
     let retryTimer: number | null = null;
+    let staleTimer: number | undefined;
 
     const connect = () => {
       const ws = new WebSocket(WS_URL);
@@ -243,7 +248,6 @@ export function useTransitFeed(showAllCameras = false) {
       ws.onopen = () => {
         attempt = 0;
         lastSentViewKeyRef.current = null;
-        setWsConnected(true);
         if (lastViewRef.current) {
           const payload = { type: 'view' as const, ...lastViewRef.current };
           lastSentViewKeyRef.current = JSON.stringify(payload);
@@ -252,9 +256,15 @@ export function useTransitFeed(showAllCameras = false) {
       };
 
       ws.onmessage = (event) => {
+        if (closedByCleanup) return;
         try {
           const msg: WsInboundMessage = JSON.parse(event.data);
           const now = performance.now();
+          if (msg.type === 'feed' || msg.type === 'snap' || msg.type === 'delta' || msg.type === 'tick') {
+            setWsConnected(true);
+            window.clearTimeout(staleTimer);
+            staleTimer = window.setTimeout(() => setWsConnected(false), 20_000);
+          }
 
           if (msg.type === 'hello') {
             if (STATIC_VERSION_RE.test(msg.static_version)) {
@@ -262,6 +272,7 @@ export function useTransitFeed(showAllCameras = false) {
                 if (prev && STATIC_VERSION_RE.test(prev.static_version)) return prev;
                 return {
                   connected: prev?.connected ?? false,
+                  stream_active: prev?.stream_active ?? false,
                   active_vehicles: prev?.active_vehicles ?? 0,
                   counts_by_source: prev?.counts_by_source ?? {},
                   static_version: msg.static_version,
@@ -272,6 +283,7 @@ export function useTransitFeed(showAllCameras = false) {
           } else if (msg.type === 'feed') {
             setMeta((prev) => ({
               connected: msg.connected,
+              stream_active: msg.stream_active,
               active_vehicles: msg.active_vehicles,
               counts_by_source: msg.counts_by_source ?? prev?.counts_by_source ?? {},
               static_version: prev?.static_version ?? 'unbuilt',
@@ -306,7 +318,9 @@ export function useTransitFeed(showAllCameras = false) {
         }
       };
 
+      ws.onerror = () => setWsConnected(false);
       ws.onclose = () => {
+        window.clearTimeout(staleTimer);
         setWsConnected(false);
         if (!closedByCleanup) {
           const delay = Math.min(10_000, 1000 * 2 ** attempt);
@@ -319,6 +333,7 @@ export function useTransitFeed(showAllCameras = false) {
     connect();
     return () => {
       closedByCleanup = true;
+      window.clearTimeout(staleTimer);
       if (retryTimer !== null) window.clearTimeout(retryTimer);
       if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
       wsRef.current?.close();
@@ -367,11 +382,11 @@ export function useTransitFeed(showAllCameras = false) {
     }, VIEW_DEBOUNCE_MS);
   }, []);
 
-  const isFeedLive = Boolean(meta?.connected && wsConnected);
+  const isStreamActive = Boolean(wsConnected && meta?.stream_active && meta.active_vehicles > 0);
 
   return {
     meta,
-    isFeedLive,
+    isStreamActive,
     isTruncated,
     isViewportClamped,
     routes,

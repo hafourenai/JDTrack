@@ -126,7 +126,7 @@ export function TransitShell() {
 
   const {
     meta,
-    isFeedLive,
+    isStreamActive,
     isTruncated,
     isViewportClamped,
     routes,
@@ -278,6 +278,15 @@ export function TransitShell() {
   const counts = meta?.counts_by_source ?? {};
   const liveCount = (counts.live_gps ?? 0) + (counts.crowd ?? 0);
   const estCount = (counts.schedule_traffic_sim ?? 0) + (counts.schedule_sim ?? 0);
+  const streamLabel = !isStreamActive
+    ? 'Terputus'
+    : meta?.connected && counts.live_gps
+      ? 'Live GPS'
+      : counts.crowd
+        ? 'Komunitas'
+        : counts.schedule_traffic_sim
+          ? 'Simulasi + Lalu Lintas'
+          : 'Aktif (Estimasi)';
 
   // Live-update the inspected vehicle whenever a WS delta arrives
   const selectedVehicle = useMemo(() => {
@@ -698,11 +707,11 @@ export function TransitShell() {
           <div className="flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isFeedLive ? 'bg-primary animate-pulse' : 'bg-warning'
+                isStreamActive ? 'bg-primary animate-pulse' : 'bg-warning'
               }`}
             />
             <span className="text-xs font-medium whitespace-nowrap">
-              {isFeedLive ? 'Live' : 'Terputus'}
+              {streamLabel}
             </span>
           </div>
 
@@ -733,7 +742,7 @@ export function TransitShell() {
           </time>
         </header>
 
-        {!isFeedLive && (
+        {!isStreamActive && (
           <div
             role="status"
             className="flex items-center gap-2 px-3 py-1 rounded-full bg-warning-container/95 border border-warning text-on-warning-container text-[11px] sm:text-xs shadow-sm"

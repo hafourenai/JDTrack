@@ -451,6 +451,7 @@ def main() -> None:
         data = load_data(settings.database_url)
     store = RedisStore(settings.redis_url)
     schedule = ScheduleIndex(data)
+    del data  # The compiled index owns everything needed for simulation.
     active: list[ActiveTrip] = []
     if clock.is_overridden:
         logging.info("Dev clock override active: start=%s scale=%.2fx", settings.sim_time_start_wib, clock.scale)

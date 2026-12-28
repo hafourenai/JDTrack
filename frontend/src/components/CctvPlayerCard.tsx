@@ -187,14 +187,13 @@ export function CctvPlayerCard({ camera, onClose }: CctvPlayerCardProps) {
           if (res.status === 503) {
             const body = await res.json().catch(() => null);
             const detail = body?.detail;
-            const streamState = detail?.stream_state;
+            const streamState = detail?.stream_state ?? body?.stream_state;
             if (streamState === 'starting') {
               if (attempt < MAX_WAKE_ATTEMPTS) {
                 const nextAttempt = attempt + 1;
+                const retryAfterRaw = detail?.retry_after_sec ?? body?.retry_after_sec;
                 const retryAfterSec =
-                  typeof detail?.retry_after_sec === 'number' && detail.retry_after_sec > 0
-                    ? detail.retry_after_sec
-                    : 3;
+                  typeof retryAfterRaw === 'number' && retryAfterRaw > 0 ? retryAfterRaw : 3;
                 setWakeAttempt(nextAttempt);
                 setStatus('starting');
                 retryTimer = window.setTimeout(() => {

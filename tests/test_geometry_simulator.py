@@ -63,6 +63,16 @@ def test_schedule_starts_once_and_respects_day() -> None:
     assert index.due(NOW + timedelta(seconds=5)) == []
 
 
+def test_compiled_schedule_survives_source_release() -> None:
+    data = seed_jabodetabek()
+    index = ScheduleIndex(data)
+    data.clear()
+
+    due = index.due(NOW)
+    assert due
+    assert step_trip(due[0], NOW, {}) is not None
+
+
 def test_overnight_trip_is_not_restarted() -> None:
     data = seed_jabodetabek()
     data["trips"] = data["trips"][:1]

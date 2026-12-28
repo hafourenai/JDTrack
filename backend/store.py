@@ -16,6 +16,7 @@ except ImportError:  # The in-memory store also works without the optional serve
         pass
 
 GRID = 0.05
+STREAM_TTL_SEC = 20
 
 
 def grid_key(lon: float, lat: float) -> str:
@@ -39,6 +40,7 @@ class Store(Protocol):
     def traffic(self) -> dict[str, dict]: ...
     def set_feed_connected(self, connected: bool, ttl_sec: int = 90) -> None: ...
     def feed_connected(self) -> bool: ...
+    def stream_active(self) -> bool: ...
     def set_cctv_health(self, camera_id: str, health: dict) -> None: ...
     def cctv_health(self) -> dict[str, dict]: ...
     def set_cctv_snapshot(self, camera_id: str, body: bytes, content_type: str, ttl_sec: int) -> None: ...
@@ -54,38 +56,69 @@ class Store(Protocol):
 FLUSH_LUA = """
 local now = tonumber(ARGV[1])
 local count = 0
-for i=2,#ARGV,5 do
-  local id, grid, payload, rank, ttl = ARGV[i], ARGV[i+1], ARGV[i+2], tonumber(ARGV[i+3]), tonumber(ARGV[i+4])
-  local blocked = false
-  if rank < 4 and redis.call('SISMEMBER','vehicles:live_trips',id) == 1 then
-    blocked = true
-  end
-  if not blocked then
-    local lock_raw = redis.call('HGET','vehicles:lock',id)
-    if lock_raw then
-      local lock = cjson.decode(lock_raw)
-      if tonumber(lock['expires_at']) > now and rank < tonumber(lock['rank']) then
-        blocked = true
+-- Bound unpack() arguments and preserve sequential semantics for repeated IDs.
+local function apply_batch(first, ids)
+  local overrides = redis.call('SMISMEMBER', 'vehicles:live_trips', unpack(ids))
+  local locks = redis.call('HMGET', 'vehicles:lock', unpack(ids))
+  local old = redis.call('HMGET', 'vehicles:state', unpack(ids))
+  local states, new_locks, expiry, grids, removals = {}, {}, {}, {}, {}
+  for j, id in ipairs(ids) do
+    local i = first + (j-1)*5
+    local grid, payload = ARGV[i+1], ARGV[i+2]
+    local rank, ttl = tonumber(ARGV[i+3]), tonumber(ARGV[i+4])
+    local blocked = rank < 4 and overrides[j] == 1
+    if not blocked and locks[j] then
+      local lock = cjson.decode(locks[j])
+      blocked = tonumber(lock.expires_at) > now and rank < tonumber(lock.rank)
+    end
+    if not blocked then
+      if old[j] then
+        local previous = cjson.decode(old[j]).grid
+        if previous ~= grid then
+          removals[previous] = removals[previous] or {}
+          table.insert(removals[previous], id)
+        end
       end
+      local expires = now + ttl
+      table.insert(states, id)
+      table.insert(states, payload)
+      table.insert(new_locks, id)
+      table.insert(new_locks, cjson.encode({rank=rank,expires_at=expires}))
+      table.insert(expiry, expires)
+      table.insert(expiry, id)
+      grids[grid] = grids[grid] or {ids={}}
+      table.insert(grids[grid].ids, id)
+      grids[grid].ttl = math.max(90, ttl + 30)
+      count = count + 1
     end
   end
-  if not blocked then
-    local old = redis.call('HGET','vehicles:state',id)
-    if old then
-      local g = cjson.decode(old)['grid']
-      if g ~= grid then redis.call('SREM','vehicles:grid:'..g,id) end
-    end
-    redis.call('HSET','vehicles:state',id,payload)
-    redis.call('HSET','vehicles:lock',id,cjson.encode({rank=rank,expires_at=now+ttl}))
-    redis.call('SADD','vehicles:grid:'..grid,id)
-    redis.call('EXPIRE','vehicles:grid:'..grid,math.max(90, ttl + 30))
-    redis.call('ZADD','vehicles:expiry',now+ttl,id)
-    count = count + 1
+  if #states == 0 then return end
+  redis.call('HSET','vehicles:state',unpack(states))
+  redis.call('HSET','vehicles:lock',unpack(new_locks))
+  redis.call('ZADD','vehicles:expiry',unpack(expiry))
+  for grid, members in pairs(removals) do
+    redis.call('SREM','vehicles:grid:'..grid,unpack(members))
+  end
+  for grid, group in pairs(grids) do
+    redis.call('SADD','vehicles:grid:'..grid,unpack(group.ids))
+    redis.call('EXPIRE','vehicles:grid:'..grid,group.ttl)
   end
 end
+local first, ids, seen = 2, {}, {}
+for i=2,#ARGV,5 do
+  local id = ARGV[i]
+  if #ids == 500 or seen[id] then
+    apply_batch(first, ids)
+    first, ids, seen = i, {}, {}
+  end
+  seen[id] = true
+  table.insert(ids, id)
+end
+if #ids > 0 then apply_batch(first, ids) end
 redis.call('EXPIRE','vehicles:state',300)
 redis.call('EXPIRE','vehicles:expiry',300)
 redis.call('EXPIRE','vehicles:lock',300)
+if count > 0 then redis.call('SET','vehicles:stream_active','1','EX',20) end
 redis.call('PUBLISH','vehicles:tick',ARGV[1])
 return count
 """
@@ -200,6 +233,9 @@ class RedisStore:
     def feed_connected(self) -> bool:
         return self.client.get("vehicles:live_feed_connected") == "1"
 
+    def stream_active(self) -> bool:
+        return bool(self.client.exists("vehicles:stream_active"))
+
     def set_cctv_health(self, camera_id: str, health: dict) -> None:
         self.client.hset("cctv:health", camera_id, json.dumps(health))
 
@@ -287,6 +323,7 @@ class MemoryStore:
         self.traffic_expiry = 0.0
         self.connected = False
         self.connected_expiry: float | None = None
+        self.stream_expiry = 0.0
         self.on_tick: Callable[[], None] | None = None
         self.cctv_health_map: dict[str, dict] = {}
         self.cctv_snapshots: dict[str, tuple[bytes, str, float]] = {}
@@ -312,6 +349,8 @@ class MemoryStore:
                 self.expiry[s.vehicle_id] = now + ttl
                 self.locks[s.vehicle_id] = (rank, now + ttl)
                 count += 1
+            if count:
+                self.stream_expiry = now + STREAM_TTL_SEC
             if self.on_tick:
                 self.on_tick()
             return count
@@ -325,6 +364,9 @@ class MemoryStore:
                     self.locks.pop(k, None)
                     del self.expiry[k]
             return list(self.states.values())
+
+    def stream_active(self) -> bool:
+        return time.time() < self.stream_expiry
 
     def get_states(self, vehicle_ids: list[str]) -> dict[str, VehicleState]:
         with self.lock:

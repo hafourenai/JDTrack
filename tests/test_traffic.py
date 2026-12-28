@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from backend.store import MemoryStore
@@ -24,8 +24,9 @@ def at(hour: int) -> datetime:
     return datetime(2026, 12, 18, hour, tzinfo=WIB)
 
 
-def test_schedule_and_quota() -> None:
-    assert [polling_interval(at(h)) for h in (0, 6, 9, 16, 20, 23)] == [None, 600, 1200, 600, 1800, None]
+def test_schedule_and_quota(monkeypatch) -> None:
+    monkeypatch.delenv("TOMTOM_PEAK_INTERVAL_SEC", raising=False)
+    assert [polling_interval(at(h)) for h in (0, 6, 9, 16, 20, 23)] == [None, 720, 1200, 720, 1800, None]
     store = MemoryStore()
     poll_once(store, SlowProvider(), CORRIDORS, at(8), daily_quota=2)
     assert [v["alpha"] for v in store.traffic().values()] == [2, 2, 1]
@@ -35,6 +36,34 @@ def test_schedule_and_quota() -> None:
     assert all(v["alpha"] == 1 and v["source"] == "historical_mock" for v in store.traffic().values())
     poll_once(store, SlowProvider(), CORRIDORS, at(0), daily_quota=100)
     assert store.calls == {"2026-12-18": 2}
+
+
+def test_full_wib_day_fits_quota(monkeypatch) -> None:
+    from backend.corridors import build_jabodetabek_30_corridors
+
+    monkeypatch.delenv("TOMTOM_PEAK_INTERVAL_SEC", raising=False)
+    store = MemoryStore()
+    corridors = build_jabodetabek_30_corridors()
+    provider = SlowProvider()
+    now = at(0)
+    while now < at(0) + timedelta(days=1):
+        poll_once(store, provider, corridors, now.astimezone(timezone.utc), daily_quota=2200)
+        assert all(v["has_live_traffic"] == (polling_interval(now) is not None)
+                   for v in store.traffic().values())
+        now += timedelta(seconds=polling_interval(now) or 3600)
+    assert store.calls == {"2026-12-18": 1860}
+    assert store.calls["2026-12-18"] <= 2100 <= 2200
+    for value, expected in [("600", 720), ("bad", 720), ("900", 900)]:
+        monkeypatch.setenv("TOMTOM_PEAK_INTERVAL_SEC", value)
+        assert polling_interval(at(8)) == expected
+
+
+def test_daily_cap_cannot_exceed_2200() -> None:
+    store = MemoryStore()
+    store.calls["2026-12-18"] = 2199
+    poll_once(store, SlowProvider(), CORRIDORS, at(8), daily_quota=5000)
+    assert store.calls["2026-12-18"] == 2200
+    assert sum(v["has_live_traffic"] for v in store.traffic().values()) == 1
 
 
 def test_failure_and_bounds() -> None:

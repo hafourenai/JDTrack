@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from backend.config import Settings
+from backend.logging_security import configure_http_logging
 from backend.store import RedisError, RedisStore, Store
 
 WIB = ZoneInfo("Asia/Jakarta")
@@ -18,7 +19,11 @@ log = logging.getLogger(__name__)
 def polling_interval(now: datetime) -> int | None:
     hour = now.astimezone(WIB).hour
     if 6 <= hour < 9 or 16 <= hour < 20:
-        return 600
+        # 35 peak rounds + 21 midday + 6 evening = 1,860 calls for 30 corridors.
+        try:
+            return max(720, int(os.getenv("TOMTOM_PEAK_INTERVAL_SEC", "720")))
+        except ValueError:
+            return 720
     if 9 <= hour < 16:
         return 1200
     if 20 <= hour < 23:
@@ -126,6 +131,7 @@ def poll_once(store: Store, provider: TrafficProvider, corridors: list[dict],
     now = now.astimezone(WIB)
     interval = polling_interval(now)
     day_key = now.strftime("%Y-%m-%d")
+    daily_quota = min(daily_quota, 2200)
     values: dict[str, dict] = {}
     for corridor in corridors:
         typical = float(corridor["typical_speed_mps"][now.hour])
@@ -144,10 +150,8 @@ def poll_once(store: Store, provider: TrafficProvider, corridors: list[dict],
                     alpha = traffic_alpha(typical, speed)
                     live_ok = provider.requires_quota
                     source = "tomtom" if live_ok else "historical_mock"
-                elif provider.requires_quota:
-                    log.warning("Daily TomTom quota (%d) reached for %s; using historical fallback", daily_quota, day_key)
             except Exception as exc:
-                log.warning("Traffic provider failed for %s: %s", corridor["corridor_id"], exc)
+                log.warning("Traffic provider failed for %s: %s", corridor["corridor_id"], type(exc).__name__)
         ratio = round(min(1.0, max(0.0, speed / max(free_flow, 0.01))), 3)
         values[corridor["corridor_id"]] = {
             "alpha": alpha,
@@ -160,10 +164,13 @@ def poll_once(store: Store, provider: TrafficProvider, corridors: list[dict],
         }
     # Night profile is refreshed hourly without any provider calls.
     store.set_traffic(values, (interval or 3600) + 120)
+    live = sum(v["has_live_traffic"] for v in values.values())
+    log.info("Polled %d corridors: live=%d historical=%d", len(values), live, len(values) - live)
     return len(values)
 
 
 def main() -> None:
+    configure_http_logging()
     settings = Settings()
     if os.getenv("SIM_USE_SNAPSHOTS") == "1":
         from backend.workers.transit_simulator import load_snapshots

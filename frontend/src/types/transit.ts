@@ -6,8 +6,10 @@ export type VehicleSource =
 
 export interface MetaResponse {
   connected: boolean;
+  stream_active: boolean;
   active_vehicles: number;
   counts_by_source: Partial<Record<VehicleSource, number>>;
+  counts_by_route?: Record<string, { live: number; est: number }>;
   static_version: string;
   server_time: string; // ISO-8601
 }
@@ -108,12 +110,15 @@ export interface CctvCamera {
 }
 
 export type WsInboundMessage =
+  | { type: 'tick' }
   | { type: 'hello'; protocol_version: number; static_version: string }
   | {
       type: 'feed';
       connected: boolean;
+      stream_active: boolean;
       active_vehicles: number;
       counts_by_source: Partial<Record<VehicleSource, number>>;
+      counts_by_route?: Record<string, { live: number; est: number }>;
     }
   | {
       type: 'snap';

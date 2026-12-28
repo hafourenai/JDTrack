@@ -22,6 +22,7 @@ from backend.cctv_depok import run_depok_keepalive_loop
 from backend.cctv_registry import CctvRegistry, load_active_registry
 from backend.config import Settings
 from backend.corridors import build_jabodetabek_30_corridors
+from backend.logging_security import configure_http_logging
 from backend.store import MemoryStore, RedisError, RedisStore, Store
 
 WIB = ZoneInfo("Asia/Jakarta")
@@ -82,6 +83,7 @@ def _ensure_backend_logging() -> None:
         handler.setFormatter(logging.Formatter("%(levelname)s:     [%(name)s] %(message)s"))
         pkg_log.addHandler(handler)
         pkg_log.propagate = False
+    configure_http_logging()
 
 
 def create_app(
@@ -118,14 +120,22 @@ def create_app(
                     await bg
 
     app = FastAPI(title="Transit simulation", lifespan=lifespan)
-    origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+    origins = []
+    for entry in settings.cors_origins.split(","):
+        origin = entry.strip().rstrip("/")
+        if origin.startswith("^") or ".*" in origin:
+            logging.getLogger(__name__).warning(
+                "Ignoring regex-like entry in CORS_ORIGINS. Use CORS_ORIGIN_REGEX for patterns."
+            )
+        elif origin:
+            origins.append(origin)
     origin_regex = settings.cors_origin_regex.strip() or None
     if origins or origin_regex:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
             allow_origin_regex=origin_regex,
-            allow_credentials=True,
+            allow_credentials="*" not in origins,
             allow_methods=["*"],
             allow_headers=["*"],
             expose_headers=["ETag", "X-Cache", "Content-Encoding"],

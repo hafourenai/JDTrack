@@ -13,6 +13,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
+from backend.logging_security import configure_http_logging
 
 from backend.config import Settings
 from backend.geometry import interpolate_on_pattern, locate_stop
@@ -430,6 +431,7 @@ def ingest_once(
 
 
 def main() -> None:
+    configure_http_logging()
     settings = Settings()
     if os.getenv("SIM_USE_SNAPSHOTS") == "1":
         from backend.workers.transit_simulator import load_snapshots

@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from backend.api.main import create_app
+from backend.api.live import feed_summary
 from backend.config import Settings
 from backend.models import VehicleState
 from backend.store import MemoryStore, grid_key
@@ -35,7 +36,12 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
         assert client.get("/api/static/manifest.json").status_code == 404
         with client.websocket_connect("/api/live") as ws:
             assert ws.receive_json()["type"] == "hello"
-            assert ws.receive_json()["type"] == "feed"
+            feed = ws.receive_json()
+            assert feed["type"] == "feed"
+            assert feed["connected"] is False
+            assert feed["stream_active"] is True
+            assert meta["stream_active"] is True
+            assert feed["counts_by_route"] == meta["counts_by_route"] == {"r": {"live": 0, "est": 1}}
             ws.send_json({"type": "view", "bbox": [106.8, -6.25, 106.85, -6.15], "zoom": 12})
             snap = ws.receive_json()
             assert snap["type"] == "snap" and snap["vehicles"][0]["vehicle_id"] == "v"
@@ -44,6 +50,43 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
             assert delta["type"] == "delta" and delta["vehicles"][0]["lon"] == 106.82
             store.flush([vehicle(107)])
             assert ws.receive_json()["removed"] == ["v"]
+
+
+def test_route_counts_include_vehicles_outside_viewport() -> None:
+    store = MemoryStore()
+    store.flush([
+        vehicle().model_copy(update={"vehicle_id": str(i), "route_id": "TJ:2B", "source": source})
+        for i, source in enumerate(("live_gps", "crowd", "schedule_sim", "schedule_traffic_sim"))
+    ])
+    store.flush([vehicle(107).model_copy(update={"route_id": "KRL:BOGOR"})])
+    summary = feed_summary(store)
+    assert summary["active_vehicles"] == 5
+    assert summary["counts_by_route"] == {"TJ:2B": {"live": 2, "est": 2}, "KRL:BOGOR": {"live": 0, "est": 1}}
+    assert len(store.snapshot((106.8, -6.25, 106.85, -6.15))) == 4
+
+
+def test_stream_freshness_is_independent_of_upstream_heartbeat(monkeypatch) -> None:
+    now = 1000.0
+    monkeypatch.setattr("backend.store.time.time", lambda: now)
+    store = MemoryStore()
+    assert feed_summary(store)["stream_active"] is False
+    state = vehicle().model_copy(update={"source": "schedule_traffic_sim"})
+    store.flush([state])
+    summary = feed_summary(store)
+    assert summary["connected"] is False
+    assert summary["stream_active"] is True
+    assert summary["counts_by_source"] == {"schedule_traffic_sim": 1}
+    store.set_feed_connected(True)
+    now += 20
+    assert store.flush([vehicle()]) == 0
+    summary = feed_summary(store)
+    assert summary["connected"] is True
+    assert summary["stream_active"] is False
+    assert summary["active_vehicles"] == 1
+    now += 10
+    assert feed_summary(store)["active_vehicles"] == 0
+    store.flush([state.model_copy(update={"source": "live_gps"})])
+    assert feed_summary(store)["stream_active"] is True
 
 
 def test_invalid_view() -> None:
@@ -64,3 +107,28 @@ def test_cors_headers() -> None:
         disallowed = client.get("/api/meta", headers={"Origin": "https://evil.example"})
         assert disallowed.status_code == 200
         assert "access-control-allow-origin" not in disallowed.headers
+
+
+def test_wildcard_cors_disables_credentials() -> None:
+    settings = Settings(cors_origins="*", cors_origin_regex="", cctv_mock_mode=True)
+    with TestClient(create_app(MemoryStore(), settings)) as client:
+        response = client.get("/api/meta", headers={"Origin": "https://example.org"})
+        assert response.headers["access-control-allow-origin"] == "*"
+        assert "access-control-allow-credentials" not in response.headers
+
+
+def test_cors_normalizes_literal_origins_and_warns_on_patterns(caplog) -> None:
+    settings = Settings(
+        cors_origins=r" https://jd-track-liart.vercel.app/ , ^https://example.org$, https://.*\.example.net ",
+        cors_origin_regex="",
+        cctv_mock_mode=True,
+    )
+    with TestClient(create_app(MemoryStore(), settings)) as client:
+        origin = "https://jd-track-liart.vercel.app"
+        response = client.get("/api/meta", headers={"Origin": origin})
+        assert response.headers["access-control-allow-origin"] == origin
+        for disallowed in ("https://example.org", "https://other.example.net"):
+            response = client.get("/api/meta", headers={"Origin": disallowed})
+            assert "access-control-allow-origin" not in response.headers
+    assert sum("CORS_ORIGINS" in r.message and "CORS_ORIGIN_REGEX" in r.message
+               for r in caplog.records if r.levelname == "WARNING") == 2

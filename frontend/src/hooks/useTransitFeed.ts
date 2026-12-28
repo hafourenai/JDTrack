@@ -104,20 +104,23 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 1. Poll GET /api/meta
   useEffect(() => {
-    let active = true;
+    if (!API_BASE) return;
+    const controller = new AbortController();
+    let timer: number;
     const fetchMeta = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/meta`, { cache: 'no-store' });
+        const res = await fetch(`${API_BASE}/api/meta`, { cache: 'no-store', signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: MetaResponse = await res.json();
-        if (active) setMeta(data);
+        if (!controller.signal.aborted) setMeta(data);
       } catch {
-        if (active) {
+        if (!controller.signal.aborted) {
           setMeta((prev) =>
             prev
-              ? { ...prev, connected: false }
+              ? { ...prev, connected: false, stream_active: false }
               : {
                   connected: false,
+                  stream_active: false,
                   active_vehicles: 0,
                   counts_by_source: {},
                   static_version: 'offline',
@@ -125,24 +128,27 @@ export function useTransitFeed(showAllCameras = false) {
                 }
           );
         }
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(fetchMeta, 15_000);
       }
     };
 
-    fetchMeta();
-    const id = window.setInterval(fetchMeta, 15_000);
+    // Let StrictMode's initial cleanup cancel the first mount before it sends a request.
+    timer = window.setTimeout(fetchMeta, 0);
     return () => {
-      active = false;
-      window.clearInterval(id);
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, []);
 
   // 2. Load versioned static snapshots matching backend STATIC_NAME regex: (core|rest|patterns)-{16-hex}.json
   useEffect(() => {
+    if (!API_BASE) return;
     const ver = meta?.static_version;
     if (!ver || !STATIC_VERSION_RE.test(ver) || loadedVersionRef.current === ver) return;
-    loadedVersionRef.current = ver;
 
     let cancelled = false;
+    let retryTimer: number | undefined;
     const fetchJson = async <T,>(filename: string): Promise<T> => {
       const res = await fetch(`${API_BASE}/api/static/${filename}`);
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${filename}`);
@@ -157,6 +163,11 @@ export function useTransitFeed(showAllCameras = false) {
         fetchJson<RawCorePayload>(`core-${ver}.json`),
       ]);
       if (cancelled) return;
+      if (patRes.status === 'fulfilled' && coreRes.status === 'fulfilled') {
+        loadedVersionRef.current = ver;
+      } else {
+        retryTimer = window.setTimeout(loadStatic, 15_000);
+      }
 
       const adaptedPatterns = patRes.status === 'fulfilled' ? adaptPatterns(patRes.value) : [];
       if (patRes.status === 'fulfilled') {
@@ -184,11 +195,13 @@ export function useTransitFeed(showAllCameras = false) {
     loadStatic();
     return () => {
       cancelled = true;
+      window.clearTimeout(retryTimer);
     };
   }, [meta?.static_version]);
 
   // 2b. Fetch live CCTV catalog & health status from /api/cctv/cameras every 60s
   useEffect(() => {
+    if (!API_BASE) return;
     let active = true;
     const fetchCctv = async () => {
       try {
@@ -222,9 +235,11 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 3. WebSocket /api/live with exponential backoff
   useEffect(() => {
+    if (!API_BASE) return;
     let closedByCleanup = false;
     let attempt = 0;
     let retryTimer: number | null = null;
+    let staleTimer: number | undefined;
 
     const connect = () => {
       const ws = new WebSocket(WS_URL);
@@ -233,7 +248,6 @@ export function useTransitFeed(showAllCameras = false) {
       ws.onopen = () => {
         attempt = 0;
         lastSentViewKeyRef.current = null;
-        setWsConnected(true);
         if (lastViewRef.current) {
           const payload = { type: 'view' as const, ...lastViewRef.current };
           lastSentViewKeyRef.current = JSON.stringify(payload);
@@ -242,9 +256,15 @@ export function useTransitFeed(showAllCameras = false) {
       };
 
       ws.onmessage = (event) => {
+        if (closedByCleanup) return;
         try {
           const msg: WsInboundMessage = JSON.parse(event.data);
           const now = performance.now();
+          if (msg.type === 'feed' || msg.type === 'snap' || msg.type === 'delta' || msg.type === 'tick') {
+            setWsConnected(true);
+            window.clearTimeout(staleTimer);
+            staleTimer = window.setTimeout(() => setWsConnected(false), 20_000);
+          }
 
           if (msg.type === 'hello') {
             if (STATIC_VERSION_RE.test(msg.static_version)) {
@@ -252,8 +272,10 @@ export function useTransitFeed(showAllCameras = false) {
                 if (prev && STATIC_VERSION_RE.test(prev.static_version)) return prev;
                 return {
                   connected: prev?.connected ?? false,
+                  stream_active: prev?.stream_active ?? false,
                   active_vehicles: prev?.active_vehicles ?? 0,
                   counts_by_source: prev?.counts_by_source ?? {},
+                  counts_by_route: prev?.counts_by_route,
                   static_version: msg.static_version,
                   server_time: prev?.server_time ?? new Date().toISOString(),
                 };
@@ -262,8 +284,10 @@ export function useTransitFeed(showAllCameras = false) {
           } else if (msg.type === 'feed') {
             setMeta((prev) => ({
               connected: msg.connected,
+              stream_active: msg.stream_active,
               active_vehicles: msg.active_vehicles,
               counts_by_source: msg.counts_by_source ?? prev?.counts_by_source ?? {},
+              counts_by_route: msg.counts_by_route,
               static_version: prev?.static_version ?? 'unbuilt',
               server_time: prev?.server_time ?? new Date().toISOString(),
             }));
@@ -296,7 +320,9 @@ export function useTransitFeed(showAllCameras = false) {
         }
       };
 
+      ws.onerror = () => setWsConnected(false);
       ws.onclose = () => {
+        window.clearTimeout(staleTimer);
         setWsConnected(false);
         if (!closedByCleanup) {
           const delay = Math.min(10_000, 1000 * 2 ** attempt);
@@ -309,6 +335,7 @@ export function useTransitFeed(showAllCameras = false) {
     connect();
     return () => {
       closedByCleanup = true;
+      window.clearTimeout(staleTimer);
       if (retryTimer !== null) window.clearTimeout(retryTimer);
       if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
       wsRef.current?.close();
@@ -317,6 +344,7 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 2c. Fetch live arterial traffic corridors every 60s
   useEffect(() => {
+    if (!API_BASE) return;
     let active = true;
     const fetchTraffic = async () => {
       try {
@@ -356,11 +384,11 @@ export function useTransitFeed(showAllCameras = false) {
     }, VIEW_DEBOUNCE_MS);
   }, []);
 
-  const isFeedLive = Boolean(meta?.connected && wsConnected);
+  const isStreamActive = Boolean(wsConnected && meta?.stream_active && meta.active_vehicles > 0);
 
   return {
     meta,
-    isFeedLive,
+    isStreamActive,
     isTruncated,
     isViewportClamped,
     routes,

@@ -126,7 +126,7 @@ export function TransitShell() {
 
   const {
     meta,
-    isFeedLive,
+    isStreamActive,
     isTruncated,
     isViewportClamped,
     routes,
@@ -278,6 +278,15 @@ export function TransitShell() {
   const counts = meta?.counts_by_source ?? {};
   const liveCount = (counts.live_gps ?? 0) + (counts.crowd ?? 0);
   const estCount = (counts.schedule_traffic_sim ?? 0) + (counts.schedule_sim ?? 0);
+  const streamLabel = !isStreamActive
+    ? 'Terputus'
+    : meta?.connected && counts.live_gps
+      ? 'Live GPS'
+      : counts.crowd
+        ? 'Komunitas'
+        : counts.schedule_traffic_sim
+          ? 'Simulasi + Lalu Lintas'
+          : 'Aktif (Estimasi)';
 
   // Live-update the inspected vehicle whenever a WS delta arrives
   const selectedVehicle = useMemo(() => {
@@ -325,16 +334,7 @@ export function TransitShell() {
     setFollowVehicleId(null);
   }, []);
 
-  const routeCounts = useMemo(() => {
-    const map = new Map<string, { live: number; est: number }>();
-    for (const v of vehiclesSnapshot) {
-      const cur = map.get(v.route_id) ?? { live: 0, est: 0 };
-      if (v.source === 'live_gps' || v.source === 'crowd') cur.live += 1;
-      else cur.est += 1;
-      map.set(v.route_id, cur);
-    }
-    return map;
-  }, [vehiclesSnapshot]);
+  const routeCounts = meta?.counts_by_route;
 
   const q = searchQuery.trim().toLowerCase();
 
@@ -493,7 +493,7 @@ export function TransitShell() {
               </div>
             ) : (
               filteredRoutes.map((r) => {
-                const c = routeCounts.get(r.route_id) ?? { live: 0, est: 0 };
+                const c = routeCounts?.[r.route_id];
                 const selected = selectedRouteId === r.route_id;
                 return (
                   <button
@@ -517,7 +517,7 @@ export function TransitShell() {
                         {r.long_name}
                       </div>
                       <div className="font-mono text-xs text-on-surface-variant tabular-nums">
-                        {r.mode} · {c.live} Live · {c.est} Est
+                        {r.mode} · {routeCounts ? c?.live ?? 0 : '–'} Live · {routeCounts ? c?.est ?? 0 : '–'} Est
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />
@@ -698,11 +698,11 @@ export function TransitShell() {
           <div className="flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isFeedLive ? 'bg-primary animate-pulse' : 'bg-warning'
+                isStreamActive ? 'bg-primary animate-pulse' : 'bg-warning'
               }`}
             />
             <span className="text-xs font-medium whitespace-nowrap">
-              {isFeedLive ? 'Live' : 'Jadwal'}
+              {streamLabel}
             </span>
           </div>
 
@@ -733,14 +733,18 @@ export function TransitShell() {
           </time>
         </header>
 
-        {!isFeedLive && (
+        {!isStreamActive && (
           <div
             role="status"
             className="flex items-center gap-2 px-3 py-1 rounded-full bg-warning-container/95 border border-warning text-on-warning-container text-[11px] sm:text-xs shadow-sm"
           >
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
             <span>
-              Feed real-time terputus — fallback jadwal statis (v{meta?.static_version ?? '-'}).
+              {!API_BASE
+                ? 'Alamat API belum dikonfigurasi.'
+                : meta?.static_version === 'offline'
+                  ? 'API tidak dapat dihubungi. Mencoba lagi…'
+                  : 'Feed real-time terputus. Data armada mungkin sudah tidak mutakhir.'}
             </span>
           </div>
         )}
@@ -1102,6 +1106,17 @@ export function TransitShell() {
           drawerOpen ? 'bottom-[calc(46dvh+84px)] max-lg:opacity-0 max-lg:pointer-events-none' : 'bottom-20'
         }`}
       >
+        {showTraffic && (
+          <aside className="flex flex-col gap-1 px-3 py-2 rounded-xl bg-surface/95 border border-outline shadow-sm text-[11px]">
+            <span>Rute: warna jalur · Rel: abu-abu</span>
+            <span className="flex items-center gap-1.5">
+              Lalu lintas
+              <span className="w-3 h-1 bg-[#22C55E]" /> Lancar
+              <span className="w-3 h-1 bg-[#F59E0B]" /> Padat
+              <span className="w-3 h-1 bg-[#EF4444]" /> Macet
+            </span>
+          </aside>
+        )}
         <aside className="hidden md:flex items-center gap-4 px-4 py-2 rounded-full bg-surface/90 backdrop-blur-md border border-outline shadow-sm text-xs">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Live GPS
@@ -1182,6 +1197,7 @@ export function TransitShell() {
           <button
             type="button"
             aria-label="Tampilkan atau sembunyikan lapisan lalu lintas"
+            aria-pressed={showTraffic}
             title={showTraffic ? 'Sembunyikan Lalu Lintas' : 'Tampilkan Lalu Lintas'}
             onClick={() => setShowTraffic((v) => !v)}
             className={`w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container ${

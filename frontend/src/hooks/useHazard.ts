@@ -26,7 +26,7 @@ export function useHazard(mapRef: MutableRefObject<MapLibreMap | null>, kind: Ha
 
     function click(e: MapMouseEvent) {
       if (!map?.getLayer(id) || !data) return;
-      const layers = ['jd-earthquakes', 'jd-bmkg', 'jd-wildfires', 'buses-dot', 'trains-body', 'trains-casing', 'trains-label',
+      const layers = ['jd-earthquakes', 'jd-bmkg', 'jd-wildfires', 'buses-dot', 'trains-body', 'trains-casing',
         'cctv-clusters', 'cctv-points', 'stops-rail'].filter(layer => map.getLayer(layer));
       const [hit] = map.queryRenderedFeatures(e.point, { layers });
       if (hit?.layer.id !== id) return;

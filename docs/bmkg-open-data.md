@@ -1,6 +1,6 @@
 # BMKG Open Data
 
-All three layers are opt-in snapshots. In **Peta → Lapisan & filter**, enable Gempa BMKG, Cuaca Jabodetabek (BMKG) or Peringatan Dini BMKG. Switch off and back on to request a fresh snapshot subject to cache expiry. Voice examples include “nyalakan gempa BMKG”, “cuaca on”, “weather off”, “warnings on” and “matikan peringatan”. The existing Gempa command still selects USGS.
+All three layers are opt-in snapshots. In **Peta → Lapisan & filter**, enable Gempa BMKG, choose a Cuaca BMKG metric or enable Peringatan Dini BMKG. Switch off and back on to request a fresh snapshot subject to cache expiry. Voice examples include “nyalakan gempa BMKG”, “cuaca on”, “weather off”, “warnings on” and “matikan peringatan”. The existing Gempa command still selects USGS.
 
 ## Verified sources
 
@@ -16,6 +16,12 @@ Read-only checks returned HTTP 200 for each listed feed, all nine forecast codes
 - [Forecast fields](https://www.bmkg.go.id/data/prakiraan-cuaca) describe forecasts, not station observations. The panel shows the next valid forecast per configured village with issue and valid times in WIB. Missing measurements are shown as a dash. Representative villages do not describe an entire city.
 - [Warning format](https://www.bmkg.go.id/data/cap) uses the Indonesian RSS directory and `https://www.bmkg.go.id/alerts/nowcast/id/{kode_detail_cap}_alert.xml` links returned there. The parser accepts UTF-8 XML without DTDs or entity declarations. Only Actual Alert/Update notices within their effective and expiry times are displayed. CAP polygons are drawn only when supplied. Expiry removes old warnings without another network request.
 - Regional selection checks Jakarta, West Java and Banten RSS entries and looks for Jabodetabek, Jakarta, Bogor, Depok, Tangerang, Tangsel or Bekasi in CAP text or area names. It is a text filter, not an administrative boundary intersection. District-only descriptions can be missed and polygons can extend outside the metro area. “Tidak ada peringatan aktif” means no matches in the snapshot. Check [BMKG](https://www.bmkg.go.id/) directly for safety decisions.
+
+## Forecast schema and map coverage
+
+The original offline weather excerpts contained no coordinates. A public check on 29 December 2026 matched all nine codes below to numeric `data[0].lokasi.lon` and `lat` in the same records as their forecasts. The endpoint keeps its original `items` and count. For each selected forecast with finite longitude in [−180, 180] and latitude in [−90, 90], `features` adds a GeoJSON Point in longitude, latitude order with the item as properties. Missing or invalid coordinates leave a card with no marker. There is no coordinate lookup or interpolation.
+
+[BMKG's parameter definitions](https://www.bmkg.go.id/data/prakiraan-cuaca) specify `ws` in km/h and `wd` as the direction of origin. JDTrack passes these through as `wind` and `direction`. Arrows point downwind using the compass code plus 180° (W points east). The Depok sample also contained `wd_deg` and `wd_to`, which are not exposed. CALM, VAR, unknown and absent directions have no arrow. The sampled slot contained no rainfall rate. The parser uses `weather_desc` as `condition` and never converts a category to mm/h. See [map and voice controls](osint-and-tactical-modes.md#display-and-voice).
 
 ## Staging setup
 
@@ -45,7 +51,7 @@ Set only the desired switches to `1`. Keep the weather placeholder literal. Use 
 | Bekasi | Margahayu | 32.75.01.1002 |
 | Tangerang | Sukasari | 36.71.01.1007 |
 
-After the reviewed build is deployed, recreate only the staging API service using the existing deployment procedure so it reads the new environment. Verify the three local routes and check the panel attribution. To roll back, set the switches to `0` and recreate the API. No migrations are needed.
+For Stage H on EC2, rebuild the backend image and recreate the staging `api` service to install the new parser and read the environment. Deploy the updated frontend as well. Restarting the old image alone leaves weather features empty. Verify the three local routes and check the panel attribution. To roll back, set the switches to `0` and recreate the API. No migrations are needed.
 
 Each worker shares in-flight reads and caches failures. Each refresh has an 18-second elapsed budget checked between reads, a five-second socket timeout and 2 MiB total response allowance. Upstream requests are sequential within each feed, limited to nine villages or eight CAP details plus the index. No redirects, retries or background polling. A failure yields unavailable instead of an incomplete alert list. Budget requests across workers sharing an IP, especially on cold starts. Each worker can use up to 20 requests when all three caches are cold.
 

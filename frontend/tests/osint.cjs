@@ -212,3 +212,17 @@ test('non-featured counts and all five camera badges reflect catalog state', () 
   for (const [status,label] of Object.entries({online:'Online',starting:'Menyalakan',standby:'Standby',offline:'Offline',degraded:'Degraded'}))
     assert.equal(cameraLabel({featured:false,status:status==='starting'?'standby':status,stream_state:status}),label);
 });
+
+const source = path => readFileSync(__dirname + '/../src/' + path, 'utf8');
+
+test('brand images are bounded and referenced by the header and site metadata', () => {
+  for (const [file, width, limit] of [['jdt-mark.png',128,40000],['apple-touch-icon.png',180,75000],['og-jdtrack.png',600,600000]]) {
+    const png = readFileSync(__dirname + '/../public/brand/' + file);
+    assert.equal(png.readUInt32BE(16),width);
+    assert.equal(png.readUInt32BE(20),width);
+    assert.ok(png.length < limit);
+    assert.ok(source(width===128?'components/TransitShell.tsx':'app/layout.tsx').includes('/brand/'+file));
+  }
+  assert.ok(source('app/layout.tsx').includes('https://jdtrack.web.id'));
+  for (const color of ['#11192c','#16b27d','#0cb1cd']) assert.ok(source('app/icon.svg').includes(color));
+});

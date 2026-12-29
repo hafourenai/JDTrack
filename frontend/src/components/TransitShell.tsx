@@ -706,12 +706,8 @@ export function TransitShell() {
       <div className="fixed top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 max-w-[calc(100vw-24px)] pointer-events-none [&>*]:pointer-events-auto">
         <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-full bg-surface border border-outline shadow-sm">
           <div className="flex items-center gap-1.5 pr-1">
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-primary text-on-primary font-headline text-[10px] font-bold tracking-tight shrink-0">
-              JD
-            </span>
-            <span className="font-headline text-xs sm:text-sm font-bold tracking-tight text-on-surface whitespace-nowrap">
-              JDTrack
-            </span>
+            <img src="/brand/jdt-mark.png" width="36" height="36" alt="" />
+            <span className="font-headline text-lg font-bold tracking-tight">JDTrack</span>
           </div>
 
           <span className="h-4 w-px bg-outline-variant" />

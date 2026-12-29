@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
@@ -6,9 +6,31 @@ const plusJakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-pl
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' });
 
+const title = 'JDTrack — Peta Armada, CCTV dan Cuaca Jabodetabek';
+const description = 'Cari rute kereta dan bus, cek posisi armada dan CCTV publik, serta lihat prakiraan dan peringatan BMKG di Jabodetabek.';
+const images = ['/brand/og-jdtrack.png'];
+
+function siteUrl() {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SITE_URL || '');
+    if (['https:', 'http:'].includes(url.protocol)) return new URL(url.origin);
+  } catch { /* Local and preview builds can omit the public origin. */ }
+  return new URL('https://jdtrack.web.id');
+}
+
 export const metadata: Metadata = {
-  title: 'JDTrack — Peta Transit & CCTV Jabodetabek',
-  description: 'JDTrack — Pelacakan transportasi umum real-time & CCTV publik Jabodetabek',
+  metadataBase: siteUrl(), title, description,
+  icons: { apple: '/brand/apple-touch-icon.png' },
+  openGraph: { type: 'website', locale: 'id_ID', siteName: 'JDTrack', title, description, images },
+  twitter: { card: 'summary', title, description, images },
+};
+
+export const viewport: Viewport = {
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+    { media: '(prefers-color-scheme: dark)', color: '#11192c' },
+  ],
 };
 
 // Anti-flicker: pasang kelas `dark` sebelum hidrasi berdasarkan jam WIB / preferensi tersimpan

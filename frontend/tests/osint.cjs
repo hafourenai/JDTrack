@@ -212,3 +212,62 @@ test('non-featured counts and all five camera badges reflect catalog state', () 
   for (const [status,label] of Object.entries({online:'Online',starting:'Menyalakan',standby:'Standby',offline:'Offline',degraded:'Degraded'}))
     assert.equal(cameraLabel({featured:false,status:status==='starting'?'standby':status,stream_state:status}),label);
 });
+
+const source = path => readFileSync(__dirname + '/../src/' + path, 'utf8');
+
+test('brand images are bounded and referenced by the header and site metadata', () => {
+  for (const [file, width, limit] of [['jdt-mark.png',128,40000],['apple-touch-icon.png',180,75000],['og-jdtrack.png',600,600000]]) {
+    const png = readFileSync(__dirname + '/../public/brand/' + file);
+    assert.equal(png.readUInt32BE(16),width);
+    assert.equal(png.readUInt32BE(20),width);
+    assert.ok(png.length < limit);
+    assert.ok(source(width===128?'components/TransitShell.tsx':'app/layout.tsx').includes('/brand/'+file));
+  }
+  assert.ok(source('app/layout.tsx').includes('https://jdtrack.web.id'));
+  for (const color of ['#11192c','#16b27d','#0cb1cd']) assert.ok(source('app/icon.svg').includes(color));
+});
+
+test('both themes keep AA contrast for signal text, motion controls and readable popups', () => {
+  const css = source('app/globals.css');
+  assert.doesNotMatch(css,/backdrop-filter\s*:[^;]*blur/);
+  for (const rule of ['tabular-nums','prefers-reduced-motion','.maplibregl-popup-tip',
+    '.maplibregl-popup-close-button','.maplibregl-popup-content','var(--surface)']) assert.ok(css.includes(rule),rule);
+  for (const theme of [':root','.dark']) {
+    const block = css.split(theme+' {')[1].split('}')[0];
+    const lum = key => {
+      const rgb = block.split('--'+key+': ')[1].split(';')[0].split(' ').map(n=>Number(n)/255);
+      return rgb.reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+    };
+    for (const bg of ['surface','surface-container','primary','primary-container','secondary-container','warning-container']) {
+      for (const fg of bg.startsWith('surface')?['on-surface','on-surface-variant','primary','secondary','warning','error','crowd']:['on-'+bg]) {
+        const [a,b] = [lum(fg),lum(bg)].sort((x,y)=>y-x);
+        assert.ok((a+.05)/(b+.05)>=4.5,theme+' '+fg+' on '+bg);
+      }
+    }
+  }
+});
+
+test('commuter labels retain mode presets and Indonesian voice aliases', () => {
+  const { modeLabels, preset } = load('hazards');
+  const { parseVoice } = load('voice');
+  for (const [key,label,alias] of [['Normal','Normal','mode normal'],['FLIR','Suhu','mode suhu'],
+    ['NVG','Cuaca & Angin','mode cuaca'],['CRT','Gempa','mode gempa']]) {
+    assert.equal(modeLabels[key],label);
+    for (const phrase of [alias,key.toLowerCase()]) {
+      const command = parseVoice(phrase);
+      assert.deepEqual(command,{type:'mode',value:key});
+      assert.deepEqual(preset(command.value),preset(key));
+    }
+  }
+});
+
+test('rail filters distinguish LRT Jabodebek from LRT Jakarta by route namespace', () => {
+  const { adaptCore } = load('staticAdapter');
+  const routes = [{route_id:'LRT:BK',operator_code:'LRTJ'},
+    {route_id:'LRTJ:PG',operator_code:'LRTJKT',mode:'LRT'}];
+  assert.deepEqual(adaptCore({routes}).routes.map(r=>r.mode),['LRT','LRTJ']);
+});
+
+test('custom basemaps retain an explicit OSM credit even without source metadata', () => {
+  assert.match(source('components/TransitMap.tsx'),/customAttribution:.*© OpenStreetMap contributors/);
+});

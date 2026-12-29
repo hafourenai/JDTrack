@@ -93,6 +93,7 @@ export function resolveModeLabel(
 ): string {
   const token = `${operatorCode ?? ''} ${routeId ?? ''}`.trim().toUpperCase();
   if (token.includes('MRT')) return 'MRT';
+  if (operatorCode === 'LRTJKT' || routeId?.startsWith('LRTJ:')) return 'LRTJ';
   if (token.includes('LRT')) return 'LRT';
   if (
     token.includes('KRL') ||
@@ -194,10 +195,8 @@ export function adaptCore(
     if (!r || typeof r.route_id !== 'string') continue;
     const shortName = typeof r.short_name === 'string' && r.short_name ? r.short_name : r.route_id;
     const longName = typeof r.long_name === 'string' && r.long_name ? r.long_name : shortName;
-    const mode =
-      typeof r.mode === 'string' && r.mode
-        ? r.mode
-        : resolveModeLabel(r.operator_code, r.route_id, r.mode_category);
+    const inferred = resolveModeLabel(r.operator_code, r.route_id, r.mode_category);
+    const mode = inferred === 'LRTJ' ? inferred : r.mode || inferred;
 
     routes.push({
       route_id: r.route_id,

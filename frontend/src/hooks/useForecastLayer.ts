@@ -1,3 +1,4 @@
+import { heatWeight } from '@/lib/flow';
 import { useEffect, type MutableRefObject } from 'react';
 import { Popup, type Map as LibreMap, type MapMouseEvent } from 'maplibre-gl';
 import { forecastText, wind, type Metric } from '@/lib/hazards';
@@ -56,6 +57,8 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
     const map = ref.current;
     if (!map || metric === 'off' || !features.length) return;
     const id = 'jd-weather';
+    const temp = 'jd-weather-temp-src';
+    const heat = 'jd-weather-temp';
     const direction = id + '-arrow';
     const images = features.map((_,i) => id + i);
     let popup: Popup | undefined;
@@ -65,6 +68,26 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
     }}));
     const attach = () => {
       if (!map.getLayer('stops-rail') || map.getSource(id)) return;
+      if (metric === 'temperature') {
+        const samples = features.flatMap((f,i) => {
+          const temperature = rows[i].temperature;
+          return Number.isFinite(temperature) ? [{
+            ...f, properties: { temperature, weight: heatWeight(temperature) },
+          }] : [];
+        });
+        map.addSource(temp, { type: 'geojson', data: { type: 'FeatureCollection', features: samples } });
+        map.addLayer({
+          id: heat, type: 'heatmap', source: temp,
+          paint: {
+            'heatmap-weight': ['get', 'weight'],
+            'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 8, 42, 11, 155, 14, 330],
+            'heatmap-opacity': 0.47,
+            'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+              0, 'rgba(62,113,157,0)', 0.12, '#427DAA', 0.38, '#6EB8AE',
+              0.58, '#E4C47C', 0.8, '#D98855', 1, '#AD4545'],
+          },
+        }, 'traffic-corridors-line');
+      }
       rows.forEach((p,i) => map.addImage(images[i], badge(p,metric)));
       map.addSource(id, { type:'geojson', data: { type:'FeatureCollection', features:data } });
       map.addLayer({ id, source:id, type:'symbol', layout:{
@@ -95,7 +118,8 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
       map.off('style.load',attach);
       map.off('click',click);
       if (!ref.current) return;
-      for (const l of [direction,id]) if (map.getLayer(l)) map.removeLayer(l);
+      for (const l of [direction,id,heat]) if (map.getLayer(l)) map.removeLayer(l);
+      if (map.getSource(temp)) map.removeSource(temp);
       if (map.getSource(id)) map.removeSource(id);
       for (const image of [...images,direction]) if (map.hasImage(image)) map.removeImage(image);
     };

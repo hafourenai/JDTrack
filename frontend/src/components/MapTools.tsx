@@ -6,6 +6,7 @@ import { Mic, SlidersHorizontal, X } from 'lucide-react';
 import { useBmkg } from '@/hooks/useBmkg';
 import { BmkgCards } from './BmkgCards';
 import { useHazard } from '@/hooks/useHazard';
+import { useWind } from '@/hooks/useWind';
 import { useForecastLayer } from '@/hooks/useForecastLayer';
 import { metrics, modeLabels, preset, wib, type Metric, type Mode } from '@/lib/hazards';
 import { useVoiceCommands } from '@/hooks/useVoiceCommands';
@@ -56,6 +57,8 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
   const warnings = useBmkg(mapRef, 'warnings');
 
   const [metric, setMetric] = useState<Metric>('off');
+  const flow = mode === 'NVG' && (metric === 'combined' || metric === 'wind');
+  useWind(mapRef, flow, weather.features);
   useForecastLayer(mapRef, metric, weather.features);
   function chooseMetric(value: Metric) {
     setMetric(value);
@@ -151,6 +154,14 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
           {credit && <strong>Sumber: BMKG</strong>}
           {wildfires.enabled && <span>FIRMS</span>}
           {earthquakes.enabled && <span>USGS</span>}
+          {!!weather.features.length && metric === 'temperature' && <>
+            <span className="heat-scale">22–36 °C</span>
+            <span className="basis-full">Interpolasi visual dari {weather.features.length} titik pantau BMKG</span>
+          </>}
+          {!!weather.features.length && flow && <>
+            <span>km/jam</span>
+            <span className="basis-full">Interpolasi arah angin dari {weather.features.length} titik BMKG</span>
+          </>}
         </div>
       )}
       {panel && (

@@ -342,3 +342,19 @@ test('wakes follow rail bends and bus samples expire on jumps', () => {
   sampleBus(history,[1,0]);
   assert.deepEqual(history,[[1,0]]);
 });
+
+test('temperature weights clamp and missing readings contribute nothing', () => {
+  const { heatWeight } = load('flow');
+  assert.deepEqual([null,undefined,NaN,20,22,29,36,40].map(heatWeight),[0,0,0,0,0,.5,1,1]);
+});
+
+test('wind interpolates downwind vectors with exact matches and calm air', () => {
+  const { vector, interpolateWind } = load('flow');
+  const west = vector(12,'W'), north = vector(8,'N');
+  assert.ok(Math.abs(west.x-12)<1e-8 && Math.abs(north.y-8)<1e-8);
+  assert.equal(vector(null,'E'),null);
+  assert.deepEqual(vector(0,null),{x:0,y:0});
+  const sites = [{x:0,y:0,v:west},{x:2,y:0,v:north}];
+  assert.deepEqual(interpolateWind(sites,0,0),west);
+  assert.ok(Math.abs(interpolateWind(sites,1,0).x-6)<1e-8);
+});

@@ -161,3 +161,54 @@ test('briefing works with all feeds off and never requests microphone or map lay
   assert.deepEqual(calls,['bmkg/weather','bmkg/warnings','bmkg/earthquakes','earthquakes']);
   assert.match(result,/dinonaktifkan.*GPS langsung 0.*simulasi jadwal 9/s);
 });
+
+test('camera URL defaults to curated and preserves other query parameters', () => {
+  const { cameraUrl } = load('cameras');
+  const path = '/api/cctv/cameras';
+  assert.equal(cameraUrl(path), path);
+  assert.equal(cameraUrl(path + '?zone=depok',true), path + '?zone=depok&all=true');
+  assert.equal(cameraUrl(path + '?zone=depok&all=true',false), path + '?zone=depok');
+});
+
+test('static cameras exclude disabled rows and opt into non-featured rows', () => {
+  const { adaptRest } = load('staticAdapter');
+  const row = {camera_id:'a',lat:0,lon:0,stream_url:'/test',featured:true};
+  const cameras = [row,{...row,camera_id:'b',featured:false},{...row,camera_id:'c',enabled:false}];
+  assert.deepEqual(adaptRest({cameras}).cameras.map(c=>c.camera_id),['a']);
+  assert.deepEqual(adaptRest({cctv:cameras},true).cameras.map(c=>c.camera_id),['a','b']);
+});
+
+test('catalog accepts only the newest response and selects by returned ID', async () => {
+  const { catalogReader, selectedCamera } = load('cameras');
+  const requests = [];
+  const read = catalogReader((url,options)=>new Promise(resolve=>requests.push({url,options,resolve})));
+  const old = read('/catalog',true);
+  const fresh = read('/catalog',false);
+  assert.deepEqual(requests.map(r=>r.url),['/catalog?all=true','/catalog']);
+  assert.equal(requests[0].options.signal.aborted,true);
+  const response = cameras=>({ok:true,json:async()=>({cameras})});
+  const row = {camera_id:'a',lat:0,lon:0,stream_url:'/test',featured:false};
+  requests[1].resolve(response([row]));
+  const rows = await fresh;
+  requests[0].resolve(response([]));
+  assert.equal(await old,undefined);
+  assert.equal(selectedCamera(rows,'a').camera_id,'a');
+  assert.equal(selectedCamera(rows,'removed'),null);
+  const bad = catalogReader(async()=>({ok:false}));
+  await assert.rejects(bad('/catalog',false));
+  const offline = catalogReader(async()=>{throw new Error('offline');});
+  await assert.rejects(offline('/catalog',true), /offline/);
+  const pending = read('/catalog',true);
+  read.cancel();
+  requests[2].resolve(response([row]));
+  assert.equal(await pending,undefined);
+});
+
+test('non-featured counts and all five camera badges reflect catalog state', () => {
+  const { cameraSummary, cameraLabel } = load('cameras');
+  const rows = [{featured:true},{featured:false},{featured:false}];
+  assert.equal(cameraSummary(rows,true),'3 kamera · 2 non-unggulan');
+  assert.equal(cameraSummary(rows.slice(0,1),false),'1 kamera unggulan');
+  for (const [status,label] of Object.entries({online:'Online',starting:'Menyalakan',standby:'Standby',offline:'Offline',degraded:'Degraded'}))
+    assert.equal(cameraLabel({featured:false,status:status==='starting'?'standby':status,stream_state:status}),label);
+});

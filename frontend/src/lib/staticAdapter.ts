@@ -41,6 +41,7 @@ export interface RawPattern {
 }
 
 export interface RawCamera {
+  enabled?: boolean;
   camera_id?: string;
   name?: string;
   corridor?: string;
@@ -261,7 +262,7 @@ export function adaptCore(
   return { routes, stops };
 }
 
-export function adaptRest(rawRest: RawRestPayload | null | undefined): { cameras: CctvCamera[] } {
+export function adaptRest(rawRest: RawRestPayload | null | undefined, includeAll = false): { cameras: CctvCamera[] } {
   const source = Array.isArray(rawRest?.cameras)
     ? rawRest.cameras
     : Array.isArray(rawRest?.cctv)
@@ -271,7 +272,7 @@ export function adaptRest(rawRest: RawRestPayload | null | undefined): { cameras
   const cameras: CctvCamera[] = [];
   for (const c of source) {
     if (
-      !c ||
+      !c || c.enabled === false || (!includeAll && c.featured === false) ||
       typeof c.camera_id !== 'string' ||
       !Number.isFinite(c.lat) ||
       !Number.isFinite(c.lon) ||

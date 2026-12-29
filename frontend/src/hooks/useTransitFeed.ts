@@ -5,10 +5,8 @@ import { createAnimatedEntry, type AnimatedVehicle } from '@/lib/polylineAnim';
 import {
   adaptCore,
   adaptPatterns,
-  adaptRest,
   type RawCorePayload,
   type RawPatternsPayload,
-  type RawRestPayload,
 } from '@/lib/staticAdapter';
 import type {
   CctvCamera,
@@ -21,6 +19,7 @@ import type {
   WsInboundMessage,
 } from '@/types/transit';
 
+import { catalogReader } from '@/lib/cameras';
 import { API_BASE, WS_URL } from '@/lib/env';
 const STATIC_VERSION_RE = /^[a-f0-9]{16}$/;
 export const MAX_BBOX_SPAN = 0.44;
@@ -99,7 +98,8 @@ export function useTransitFeed(showAllCameras = false) {
   const lastSentViewKeyRef = useRef<string | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
   const loadedVersionRef = useRef<string | null>(null);
-  const cctvApiLoadedRef = useRef<boolean>(false);
+  const [catalog, setCatalog] = useState<{ all: boolean; status: 'ready' | 'error' }>();
+  const cameraStatus = catalog?.all === showAllCameras ? catalog.status : 'loading';
 
   // 1. Poll GET /api/meta
   useEffect(() => {
@@ -200,34 +200,26 @@ export function useTransitFeed(showAllCameras = false) {
 
   // 2b. Fetch live CCTV catalog & health status from /api/cctv/cameras every 60s
   useEffect(() => {
-    if (!API_BASE) return;
-    let active = true;
+    const read = catalogReader();
+    setCatalog(undefined);
     const fetchCctv = async () => {
       try {
-        const url = showAllCameras
-          ? `${API_BASE}/api/cctv/cameras?all=true`
-          : `${API_BASE}/api/cctv/cameras`;
-        const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data: RawRestPayload = await res.json();
-        if (!active) return;
-        const { cameras: adapted } = adaptRest(data);
-        const normalized: CctvCamera[] = adapted.map((cam) => ({
+        const rows = await read(API_BASE + '/api/cctv/cameras', showAllCameras);
+        if (!rows) return;
+        setCameras(rows.map(cam => ({
           ...cam,
           stream_url: resolveApiUrl(cam.stream_url) ?? cam.stream_url,
           snapshot_url: resolveApiUrl(cam.snapshot_url),
-        }));
-        cctvApiLoadedRef.current = true;
-        setCameras(normalized);
+        })));
+        setCatalog({ all: showAllCameras, status: 'ready' });
       } catch {
-        // Keep existing camera list if backend CCTV endpoint is temporarily unavailable
+        setCatalog({ all: showAllCameras, status: 'error' });
       }
     };
-
-    fetchCctv();
+    void fetchCctv();
     const id = window.setInterval(fetchCctv, CCTV_REFRESH_MS);
     return () => {
-      active = false;
+      read.cancel();
       window.clearInterval(id);
     };
   }, [showAllCameras]);
@@ -393,6 +385,7 @@ export function useTransitFeed(showAllCameras = false) {
     routes,
     stops,
     cameras,
+    cameraStatus,
     trafficCorridors,
     patterns,
     vehicleRevision,

@@ -287,9 +287,15 @@ test('custom basemaps retain an explicit OSM credit even without source metadata
   assert.match(source('components/TransitMap.tsx'),/customAttribution:.*© OpenStreetMap contributors/);
 });
 
-test('vehicle sources have no floating text layers', () => {
+test('only trains have collision-aware labels', () => {
   const map = source('components/TransitMap.tsx');
-  assert.doesNotMatch(map, /type: 'symbol',\s*source: '(vehicles|trains)-src'/);
+  assert.match(map, /id: 'trains-label'[\s\S]*minzoom: 11.2/);
+  const { trainLabel } = load('network');
+  assert.equal(trainLabel(' 5222 ', 'B'), '5222');
+  assert.equal(trainLabel(' ', 'BK'), 'BK');
+  assert.equal(trainLabel(null, 'S'), 'S');
+  assert.equal(trainLabel(null), '');
+  assert.doesNotMatch(map, /type: 'symbol',\s*source: 'vehicles-src'/);
 });
 
 test('motion follows bends, limits stalls and rejects backward jitter', () => {
@@ -309,4 +315,16 @@ test('motion follows bends, limits stalls and rejects backward jitter', () => {
   const b = createAnimatedEntry({...v,dist_m:90},patterns,100,a);
   advanceVehicle(b,pts,116,false);
   assert.ok(b.distance >= before && b.distance < before+1);
+});
+
+test('traffic expressions suppress green before z12 and preserve slowdowns', () => {
+  const {trafficOpacity} = load('network');
+  const expr = createPropertyExpression(trafficOpacity, latest.paint_line['line-opacity']);
+  assert.equal(expr.result,'success');
+  const at = (zoom,ratio)=>expr.value.evaluate({zoom},{properties:{congestion_ratio:ratio}});
+  assert.equal(at(11.99,.75),0);
+  assert.ok(at(16,1)<=.14 && at(12,.75)>0);
+  assert.ok(at(11,.45)>0 && at(11,.44)>0);
+  const map = source('components/TransitMap.tsx');
+  assert.ok(map.indexOf("id: 'traffic-corridors-line'") < map.indexOf("'routes-rail-casing'"));
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { freeFlow, railOpacity, trafficOpacity, trainLabel } from '@/lib/network';
 import { useEffect, useMemo, useRef } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -306,13 +307,13 @@ export function TransitMap({
             '#F59E0B',
             '#EF4444',
           ],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 1.2, 16, 3],
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, isDark ? 0.25 : 0.3, 16, isDark ? 0.45 : 0.5],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, ['case', freeFlow, 0.5, 0.7], 13, ['case', freeFlow, 0.7, 1.5], 16, ['case', freeFlow, 1, 2.6]],
+          'line-opacity': trafficOpacity,
         },
       }, firstLabel);
     }
 
-    // 1. Routes (Road lines + clean grey Rail corridors)
+    // 1. Routes (Road lines + rail corridors)
     if (!map.getSource('routes-src')) {
       map.addSource('routes-src', { type: 'geojson', promoteId: 'route_id', data: buildRouteGeoJson() });
       if (selectedRouteIdRef.current) {
@@ -344,36 +345,23 @@ export function TransitMap({
         },
       }, firstLabel);
 
-      // Clean grey railway tracks
-      map.addLayer({
-        id: 'routes-rail-casing',
-        type: 'line',
-        source: 'routes-src',
-        filter: ['==', ['get', 'mode_category'], 'rail'],
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': isDark ? '#1E293B' : '#CBD5E1',
-          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 6.5, 2.2],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.9, 0.4],
-        },
-      }, firstLabel);
-      map.addLayer({
-        id: 'routes-rail',
-        type: 'line',
-        source: 'routes-src',
-        filter: ['==', ['get', 'mode_category'], 'rail'],
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': [
-            'case',
-            ['boolean', ['feature-state', 'highlighted'], false],
-            ['get', 'color'],
-            isDark ? '#b4b5ec' : '#52548a',
-          ],
-          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.35],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.95, 0.42],
-        },
-      }, firstLabel);
+      const highlighted: maplibregl.ExpressionSpecification = ['boolean', ['feature-state', 'highlighted'], false];
+      for (const casing of [true, false]) {
+        const width = (base: number) : maplibregl.ExpressionSpecification =>
+          ['case', highlighted, base + (casing ? 3 : 1.6), base];
+        map.addLayer({
+          id: casing ? 'routes-rail-casing' : 'routes-rail',
+          type: 'line', source: 'routes-src',
+          filter: ['==', ['get', 'mode_category'], 'rail'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': casing ? (isDark ? '#11192C' : '#FFFFFF') : ['get', 'color'],
+            'line-width': ['interpolate', ['linear'], ['zoom'],
+              10, width(casing ? 2.8 : 1.6), 13, width(casing ? 4 : 2.4), 16, width(casing ? 5.6 : 3.6)],
+            'line-opacity': railOpacity(selectedRouteIdRef.current),
+          },
+        }, firstLabel);
+      }
     }
 
     // 2. Rail station circles & labels
@@ -602,6 +590,20 @@ export function TransitMap({
           'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.0, 13, 4.8, 16, 7.6],
         },
       });
+      map.addLayer({
+        id: 'trains-label', type: 'symbol', source: 'trains-src', minzoom: 11.2,
+        filter: ['has', 'train_label'],
+        layout: {
+          'symbol-placement': 'line-center', 'text-rotation-alignment': 'viewport',
+          'text-field': ['get', 'train_label'], 'text-font': TEXT_FONT,
+          'text-size': 10.5, 'text-anchor': 'bottom', 'text-offset': [0, -0.6],
+          'text-allow-overlap': false, 'text-ignore-placement': false, 'text-padding': 4,
+        },
+        paint: {
+          'text-color': isDark ? '#FFFFFF' : '#11192C',
+          'text-halo-color': isDark ? '#11192C' : '#FFFFFF', 'text-halo-width': 1.5,
+        },
+      });
     }
   };
 
@@ -663,7 +665,7 @@ export function TransitMap({
       if (entry) onSelectVehicleRef.current(entry.state);
     };
 
-    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-casing'];
+    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-casing', 'trains-label'];
     for (const layerId of interactiveVehicleLayers) {
       map.on('click', layerId, handleVehicleClick);
     }
@@ -716,7 +718,11 @@ export function TransitMap({
 
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !selectedRouteId) return;
+    if (!map) return;
+    for (const id of ['routes-rail-casing', 'routes-rail']) {
+      if (map.getLayer(id)) map.setPaintProperty(id, 'line-opacity', railOpacity(selectedRouteId));
+    }
+    if (!selectedRouteId) return;
     const target = { source: 'routes-src', id: selectedRouteId };
     if (map.getSource(target.source)) map.setFeatureState(target, { highlighted: true });
     return () => {
@@ -855,7 +861,14 @@ export function TransitMap({
             const length = Math.max(1, v.car_count ?? 6) * Math.max(8, v.car_length_m ?? 20);
             const coordinates = trainSegment(entry.distance, pts, length, zoom);
             if (coordinates.length < 2) continue;
-            trainFeatures.push({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates } });
+            trainFeatures.push({
+              type: 'Feature', geometry: { type: 'LineString', coordinates },
+              properties: {
+                ...properties, train_number: v.train_number?.trim() || undefined,
+                route_short_name: route?.short_name, headsign: v.headsign,
+                train_label: trainLabel(v.train_number, route?.short_name),
+              },
+            });
             trainPending ||= active;
           } else {
             busFeatures.push({

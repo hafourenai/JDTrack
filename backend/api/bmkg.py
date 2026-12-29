@@ -82,7 +82,7 @@ def weather(get, codes):
         if not slots:
             raise ValueError("Missing forecast")
         items.append(dict(code=code, village=loc.get("desa"), city=loc.get("kotkab"),
-                          slots=sorted(slots, key=lambda s: s["valid"])))
+                          lon=loc.get("lon"), lat=loc.get("lat"), slots=sorted(slots, key=lambda s: s["valid"])))
     return items
 
 
@@ -194,12 +194,17 @@ def handler(kind, normalize, ttl):
         if kind == "earthquakes":
             return response("ok", "" if rows else "Tidak ada data gempa", fetched, features=rows)
         if kind == "weather":
-            items = []
+            items, features = [], []
             for area in rows:
                 slot = next((s for s in area["slots"] if s["valid"] >= instant), None)
                 if slot:
                     items.append({**{k: area[k] for k in ("code", "village", "city")}, **slot})
-            return response("ok", "" if items else "Prakiraan tidak tersedia", fetched, items)
+                    try:
+                        features.append(osint.point(area["lon"], area["lat"], **items[-1]))
+                    except (ValueError, TypeError, OverflowError):
+                        # Missing or invalid optional geometry never suppresses the card.
+                        continue
+            return response("ok", "" if items else "Prakiraan tidak tersedia", fetched, items, features)
         # Re-evaluate validity even on cache hits, without modifying the cached CAP documents.
         active = [a for a in rows if a["effective"] <= instant < a["expires"]]
         items = [{k: v for k, v in a.items() if k != "polygons"} for a in active]

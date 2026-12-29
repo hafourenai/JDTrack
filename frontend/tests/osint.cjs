@@ -328,3 +328,17 @@ test('traffic expressions suppress green before z12 and preserve slowdowns', () 
   const map = source('components/TransitMap.tsx');
   assert.ok(map.indexOf("id: 'traffic-corridors-line'") < map.indexOf("'routes-rail-casing'"));
 });
+
+test('wakes follow rail bends and bus samples expire on jumps', () => {
+  const { railWake, sampleBus } = load('polylineAnim');
+  const pts = [[0,0,0],[1,0,100],[1,1,200]].map(([lon,lat,cum_dist_m])=>({lon,lat,cum_dist_m}));
+  const parts = railWake(120,pts,30);
+  assert.equal(parts.length,3);
+  assert.deepEqual(parts[0][1],[1,0]);
+  const history = [];
+  for(let i=0;i<10;i++) sampleBus(history,[i/10000,0]);
+  assert.equal(history.length,6);
+  assert.equal(history[0][0],.0004);
+  sampleBus(history,[1,0]);
+  assert.deepEqual(history,[[1,0]]);
+});

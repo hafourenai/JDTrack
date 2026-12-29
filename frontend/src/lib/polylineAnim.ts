@@ -10,6 +10,8 @@ export interface AnimatedVehicle {
   bearing: number;
   lastMs: number;
   interval: number;
+  history?: [number, number][];
+  sampledAt?: number;
 }
 
 const EARTH_M = 6_371_008.8;
@@ -95,13 +97,17 @@ export function createAnimatedEntry(
   v: VehicleState, patterns: Map<string, PatternPoint[]>, now: number, previous?: AnimatedVehicle
 ): AnimatedVehicle {
   const prev = previous?.state.pattern_id === v.pattern_id ? previous : undefined;
-  if (prev && Date.parse(v.updated_at) < Date.parse(prev.state.updated_at)) return prev;
+  if (prev && Date.parse(v.updated_at) < Date.parse(prev.state.updated_at)) return { ...prev, history: undefined, sampledAt: undefined };
+  const continuous = prev && now - prev.receivedAtMs < 12_000 &&
+    prev.state.route_id === v.route_id && prev.state.source === v.source &&
+    haversineDistanceM(prev.state.lon, prev.state.lat, v.lon, v.lat) <= 250;
   const pts = patterns.get(v.pattern_id);
   const baseDistM = typeof v.dist_m === 'number' && Number.isFinite(v.dist_m)
     ? v.dist_m : pts ? projectDistOnPattern(v.lon, v.lat, pts) : null;
   const distance = prev?.distance ?? baseDistM;
   const pos = pts && pts.length > 1 && distance !== null ? pointAtDistance(pts, distance) : v;
   return {
+    history: continuous ? prev.history : undefined, sampledAt: continuous ? prev.sampledAt : undefined,
     state: v, receivedAtMs: now, baseDistM, distance, lastMs: now,
     lon: prev?.lon ?? pos.lon, lat: prev?.lat ?? pos.lat, bearing: prev?.bearing ?? pos.bearing,
     interval: prev ? Math.max(0.25, Math.min(5, (now - prev.receivedAtMs) / 1000)) : 1,
@@ -172,7 +178,7 @@ export function slicePatternSegment(
   return coords;
 }
 
-export function trainSegment(head: number, pts: PatternPoint[], meters: number, zoom: number) {
+export function trainExtent(head: number, pts: PatternPoint[], meters: number, zoom: number) {
   const end = pts[pts.length - 1].cum_dist_m;
   const scale = 77_800 / 2 ** zoom;
   // Bound the entire consist in screen pixels, retaining every bend in the slice.
@@ -180,7 +186,24 @@ export function trainSegment(head: number, pts: PatternPoint[], meters: number, 
   // Ease the rear out of the origin instead of parking the whole marker
   // until its head has travelled a full visual length.
   const rear = Math.max(head / 3, head - length);
-  return slicePatternSegment(pts, rear, rear + length);
+  return { rear, front: rear + length };
+}
+
+export function trainSegment(head: number, pts: PatternPoint[], meters: number, zoom: number) {
+  const { rear, front } = trainExtent(head, pts, meters, zoom);
+  return slicePatternSegment(pts, rear, front);
+}
+
+export function railWake(rear: number, pts: PatternPoint[], step: number) {
+  return [0, 1, 2].map(i => slicePatternSegment(pts, rear - (i + 1) * step, rear - i * step));
+}
+
+// Keep six chronological samples. Reuse the array across packets.
+export function sampleBus(history: [number, number][], point: [number, number]) {
+  const last = history[history.length - 1];
+  if (last && haversineDistanceM(...last, ...point) > 250) history.length = 0;
+  if (history.length === 6) history.shift();
+  history.push(point);
 }
 
 export function haversineDistanceM(

@@ -6,7 +6,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainSegment,
+  trainExtent, railWake, sampleBus, slicePatternSegment,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -509,12 +509,24 @@ export function TransitMap({
       });
     }
 
-    // 4. Clean road transit dots (BRT / Feeder buses)
+    // Both wakes share the corresponding vehicle upload, below all markers.
     if (!map.getSource('vehicles-src')) {
-      map.addSource('vehicles-src', {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: [] },
-      });
+      for (const source of ['vehicles-src', 'trains-src']) {
+        const rail = source === 'trains-src';
+        map.addSource(source, {
+          type: 'geojson', tolerance: 0, data: { type: 'FeatureCollection', features: [] },
+        });
+        map.addLayer({
+          id: rail ? 'trains-wake' : 'buses-wake', type: 'line', source,
+          minzoom: rail ? 0 : 11.5, filter: ['has', 'fade'],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': ['get', 'color'],
+            'line-width': ['*', rail ? 2.8 : 2, ['get', 'fade']],
+            'line-opacity': ['*', rail ? 0.42 : 0.29, ['get', 'fade']],
+          },
+        });
+      }
 
       map.addLayer({
         id: 'vehicles-selected-halo',
@@ -532,6 +544,7 @@ export function TransitMap({
 
       map.addLayer({
         id: 'buses-dot',
+        filter: ['has', 'vehicle_id'],
         type: 'circle',
         source: 'vehicles-src',
         paint: {
@@ -542,16 +555,6 @@ export function TransitMap({
           'circle-stroke-width': 0.85,
         },
       });
-    }
-
-    // 5. Continuous rail capsules
-    if (!map.getSource('trains-src')) {
-      map.addSource('trains-src', {
-        tolerance: 0,
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: [] },
-      });
-
       map.addLayer({
         id: 'trains-selected-halo',
         type: 'line',
@@ -569,7 +572,7 @@ export function TransitMap({
         id: 'trains-casing',
         type: 'line',
         source: 'trains-src',
-        filter: ['==', ['geometry-type'], 'LineString'],
+        filter: ['has', 'vehicle_id'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#11192C' : '#FFFFFF',
@@ -582,7 +585,7 @@ export function TransitMap({
         id: 'trains-body',
         type: 'line',
         source: 'trains-src',
-        filter: ['==', ['geometry-type'], 'LineString'],
+        filter: ['has', 'vehicle_id'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
@@ -795,6 +798,11 @@ export function TransitMap({
     let rafId = 0;
     const busFeatures: GeoJSON.Feature[] = [];
     const trainFeatures: GeoJSON.Feature[] = [];
+    function wake(out: GeoJSON.Feature[], color: string, coordinates: number[][], fade: number) {
+      if (coordinates.length >= 2) out.push({
+        type: 'Feature', properties: { color, fade }, geometry: { type: 'LineString', coordinates },
+      });
+    }
     let busPending = false;
     let trainPending = false;
     let visible = true;
@@ -853,13 +861,19 @@ export function TransitMap({
           const isSelected = v.vehicle_id === selVehicle ? 1 : 0;
           const isLive = est ? 0 : 1;
 
+          const trail = active && v.speed_mps > 0.05 && v.status !== 'STOPPED_AT' && nowMs - entry.receivedAtMs < 12_000;
           const properties = {
             vehicle_id: v.vehicle_id, route_id: v.route_id, color, is_live: isLive, selected: isSelected,
           };
           if (modeCategory === 'rail') {
             if (!pts || pts.length < 2 || entry.distance === null) continue;
             const length = Math.max(1, v.car_count ?? 6) * Math.max(8, v.car_length_m ?? 20);
-            const coordinates = trainSegment(entry.distance, pts, length, zoom);
+            const { rear, front } = trainExtent(entry.distance, pts, length, zoom);
+            const coordinates = slicePatternSegment(pts, rear, front);
+            if (trail) {
+              const step = Math.min(80, 5 * 77_800 / 2 ** zoom);
+              railWake(rear, pts, step).forEach((part, i) => wake(trainFeatures, color, part, 1 - i * 0.35));
+            }
             if (coordinates.length < 2) continue;
             trainFeatures.push({
               type: 'Feature', geometry: { type: 'LineString', coordinates },
@@ -871,6 +885,18 @@ export function TransitMap({
             });
             trainPending ||= active;
           } else {
+            if (trail && zoom >= 11.5) {
+              const history = entry.history ??= [];
+              if (nowMs - (entry.sampledAt ?? -Infinity) >= 350) {
+                sampleBus(history, center);
+                entry.sampledAt = nowMs;
+              }
+              let next = center;
+              for (let i = history.length - 1; i >= 0; i--) {
+                if (history[i] !== next) wake(busFeatures, color, [history[i], next], 1 - (history.length - 1 - i) * 0.16);
+                next = history[i];
+              }
+            } else entry.history = undefined;
             busFeatures.push({
               type: 'Feature', properties: { ...properties, bearing: entry.bearing },
               geometry: { type: 'Point', coordinates: center },

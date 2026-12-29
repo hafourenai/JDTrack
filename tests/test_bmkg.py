@@ -215,3 +215,25 @@ def test_no_invented_polygon_or_unrelated_alert(monkeypatch):
     assert len(result["items"]) == 1 and not result["features"]
     text = text.replace("Jakarta", "Jawa Barat")
     assert read("warnings")["count"] == 0
+
+
+@pytest.mark.parametrize("coords", [
+    {"lon": 106.8064944459, "lat": -6.4043463942}, {}, {"lat": 0},
+    {"lat": 91, "lon": 0}, {"lat": 0, "lon": -181}, {"lat": "nan", "lon": 0},
+    {"lat": False, "lon": 0}, {"lat": 0, "lon": "inf"},
+])
+def test_weather_point(monkeypatch, coords):
+    enable(monkeypatch, "weather")
+    code = "32.76.01.1008"
+    monkeypatch.setenv("OSINT_BMKG_WEATHER_AREAS", code)
+    area = {"lokasi": {"adm4": code, **coords}, "cuaca": [[
+        {"datetime": "2026-12-28T08:00:00Z", "ws": 6.3, "wd": "W", "weather_desc": "Hujan Ringan"}]]}
+    monkeypatch.setattr(osint, "download", lambda *a, **kw: json.dumps({"data": [area]}).encode())
+    result = read("weather")
+    assert result["count"] == 1
+    item, = result["items"]
+    assert item["wind"] == 6.3 and item["direction"] == "W" and "lat" not in item
+    if coords.get("lon") == 106.8064944459:
+        assert result["features"] == [osint.point(coords["lon"], coords["lat"], **item)]
+    else:
+        assert result["features"] == []

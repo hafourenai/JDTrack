@@ -3,7 +3,7 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 import { Popup, type Map as MapLibreMap, type MapMouseEvent } from 'maplibre-gl';
 import { API_BASE } from '@/lib/env';
-import { details, paints, safeShake, wib, type Hazard, type Snapshot } from '@/lib/hazards';
+import { details, newest, paints, safeShake, wib, type Hazard, type Snapshot } from '@/lib/hazards';
 
 export function useHazard(mapRef: MutableRefObject<MapLibreMap | null>, kind: Hazard) {
   const [enabled, setEnabled] = useState(false);
@@ -61,14 +61,14 @@ export function useHazard(mapRef: MutableRefObject<MapLibreMap | null>, kind: Ha
         }
         if (!Array.isArray(result.features)) throw new Error();
         data = result;
-        const latest = result.features[0]?.properties?.time;
-        if (kind === 'bmkg' && latest) {
-          const [lon, lat] = result.features[0].geometry.coordinates;
+        const latest = newest(result.features);
+        if (kind !== 'wildfires' && latest) {
+          const [lon, lat] = latest.geometry.coordinates;
           setLatestPoint([lon, lat]);
         }
-        setStatus(kind === 'bmkg'
-          ? (latest ? result.features.length + ' titik · Terbaru ' + wib(latest) : 'Tidak ada data gempa')
-          : result.features.length + ' titik · ' + result.source + ' · ' + wib(result.fetched_at));
+        setStatus(kind === 'wildfires'
+          ? result.features.length + ' titik · ' + result.source + ' · ' + wib(result.fetched_at)
+          : latest ? 'Terbaru · ' + details(kind, result.source, latest.properties ?? {}) : 'Tidak ada data gempa');
         if (data.features.length) {
           map.on('style.load', attach);
           map.on('click', click);
@@ -81,6 +81,7 @@ export function useHazard(mapRef: MutableRefObject<MapLibreMap | null>, kind: Ha
     void load();
     return () => {
       controller.abort();
+      setStatus('Memuat…');
       setLatestPoint(null);
       popup?.remove();
       map.off('style.load', attach);

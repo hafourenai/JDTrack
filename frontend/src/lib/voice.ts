@@ -12,7 +12,11 @@ export const places = {
   jabodetabek: [106.8272, -6.1920],
 } as const;
 
+export type RequestCommand =
+  | { type: 'forecast'; value: string }
+  | { type: 'report'; value: 'warnings' | 'quake' | 'fleet' | 'help' | 'all' };
 export type Command =
+  | RequestCommand
   | { type: Hazard | 'weather' | 'warnings' | 'traffic'; value: boolean }
   | { type: 'view'; value: keyof typeof places }
   | { type: 'theme'; value: ThemePreference }
@@ -20,6 +24,14 @@ export type Command =
 
 export function parseVoice(text: string): Command | null {
   const phrase = text.toLowerCase().replace(/[.,!?]/g, '').trim().replace(/\s+/g, ' ');
+  if (/^(mode cuaca|mode angin|angin)$/.test(phrase)) return {type:'mode',value:'NVG'};
+  if (phrase === 'mode suhu') return {type:'mode',value:'FLIR'};
+  if (phrase === 'mode gempa') return {type:'mode',value:'CRT'};
+  if (/^(peringatan dini|cuaca ekstrem|warnings)$/.test(phrase)) return {type:'report',value:'warnings'};
+  if (/^(gempa terbaru|cek gempa|latest earthquake)$/.test(phrase)) return {type:'report',value:'quake'};
+  if (/^(ringkasan armada|status lalu lintas|fleet status)$/.test(phrase)) return {type:'report',value:'fleet'};
+  if (/^(bantuan|help)$/.test(phrase)) return {type:'report',value:'help'};
+  if (/^(ringkasan suara|briefing)$/.test(phrase)) return {type:'report',value:'all'};
   const place = phrase.replace(/^(?:ke|pergi ke|terbang ke|fly to|go to|zoom to|reset) /, '')
     .replace(/^stasiun /, '').replace(/ station$/, '');
   if (Object.prototype.hasOwnProperty.call(places, place)) {
@@ -52,5 +64,33 @@ export function parseVoice(text: string): Command | null {
           || [' off', ' mati', ' nonaktif'].some(s => phrase === name + s)) return { type, value: false };
     }
   }
+  const area = phrase.match(/^(?:cuaca|suhu|angin|kelembapan|hujan|weather|wind|temperature)(?: di)? (.+)$/);
+  if (area) return {type:'forecast',value:area[1]};
   return null;
+}
+
+export type Counts = Partial<Record<import('@/types/transit').VehicleSource, number>>;
+export function fleet(counts?: Counts) {
+  if (!counts || !Object.keys(counts).length) return 'Data armada tidak tersedia.';
+  return 'Armada terakhir. GPS langsung ' + (counts.live_gps ?? 0) +
+    ', komunitas ' + (counts.crowd ?? 0) + ', simulasi jadwal dengan lalu lintas ' +
+    (counts.schedule_traffic_sim ?? 0) + ', simulasi jadwal ' + (counts.schedule_sim ?? 0) + '.';
+}
+
+export function speak(text: string, synth?: SpeechSynthesis, Utterance?: typeof SpeechSynthesisUtterance,
+  done?: () => void) {
+  if (!synth || !Utterance) return done?.();
+  try {
+    synth.cancel();
+    const u = new Utterance(text);
+    u.lang = 'id-ID';
+    const voices = synth.getVoices();
+    const voice = voices.find(v => /^id-ID$/i.test(v.lang)) ?? voices.find(v => /^id\b/i.test(v.lang));
+    if (voice) u.voice = voice;
+    if (done) {
+      u.onend = done;
+      u.onerror = done;
+    }
+    synth.speak(u);
+  } catch { done?.(); }
 }

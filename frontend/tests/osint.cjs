@@ -10,7 +10,7 @@ function load(name) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   });
   const out = {};
-  new Function('exports', outputText)(out);
+  new Function('exports', 'require', outputText)(out, path => load(path.replace('./','')));
   return out;
 }
 
@@ -61,4 +61,154 @@ test('BMKG time preserves seconds and source, missing measurements are explicit'
   const url = 'https://cdn.bmkg.go.id/20261228034832.mmi.jpg';
   assert.equal(safeShake(url), url);
   assert.equal(safeShake(url.replace('.id/', '.id.example/')), null);
+});
+
+test('situational presets clear unrelated feeds', () => {
+  const { preset } = load('hazards');
+  assert.deepEqual(preset('Normal'), { metric:'off', fire:false, alerts:false, quakes:false });
+  assert.deepEqual(preset('FLIR'), { metric:'temperature', fire:true, alerts:false, quakes:false });
+  assert.deepEqual(preset('NVG'), { metric:'combined', fire:false, alerts:true, quakes:false });
+  assert.deepEqual(preset('CRT'), { metric:'off', fire:false, alerts:false, quakes:true });
+});
+
+test('wind points downwind only for known bearings', () => {
+  const { wind } = load('hazards');
+  assert.equal(wind('W').angle, 90);
+  assert.equal(wind('NNE').angle, 202.5);
+  assert.match(wind('se').label, /tenggara/);
+  for (const d of ['CALM','VAR','?',null]) assert.equal(wind(d).angle, null);
+});
+
+test('disabled, missing and invalid forecast points remain distinct', () => {
+  const { points, feedError } = load('hazards');
+  assert.match(feedError('disabled'), /dinonaktifkan/);
+  assert.equal(feedError('ok'), '');
+  assert.deepEqual(points([]), []);
+  const point = coordinates => ({geometry:{type:'Point',coordinates},properties:{code:'x'}});
+  assert.deepEqual(points([[],[null,0],[181,0],[0,91],[0,0]].map(point)), [point([0,0])]);
+});
+
+test('status requests preserve area and explicit layer commands', () => {
+  const { parseVoice } = load('voice');
+  for (const [phrase, value] of [['cuaca Depok','depok'],['suhu Bekasi','bekasi'],
+    ['angin Jakarta Pusat','jakarta pusat'],['kelembapan Tangerang','tangerang'],['hujan Bogor','bogor']])
+    assert.deepEqual(parseVoice(phrase), {type:'forecast',value});
+  for (const [phrase,value] of [['peringatan dini','warnings'],['cuaca ekstrem','warnings'],
+    ['gempa terbaru','quake'],['cek gempa','quake'],['ringkasan armada','fleet'],
+    ['status lalu lintas','fleet'],['bantuan','help']])
+    assert.deepEqual(parseVoice(phrase),{type:'report',value});
+  for (const [phrase,value] of [['mode suhu','FLIR'],['angin','NVG'],['mode cuaca','NVG'],['mode gempa','CRT']])
+    assert.deepEqual(parseVoice(phrase),{type:'mode',value});
+});
+
+test('fleet distinguishes every source and unknown state', () => {
+  const { fleet } = load('voice');
+  assert.match(fleet(), /tidak tersedia/);
+  assert.match(fleet({live_gps:1,crowd:2,schedule_traffic_sim:3,schedule_sim:4}),
+    /GPS langsung 1.*komunitas 2.*simulasi jadwal dengan lalu lintas 3.*simulasi jadwal 4/);
+});
+
+test('synthesis cancels stale speech, prefers Indonesian and tolerates missing voices', () => {
+  const { speak } = load('voice');
+  const calls = [];
+  const id = {lang:'id-ID'};
+  const synth = {cancel:()=>calls.push('cancel'),getVoices:()=>[{lang:'en-US'},id],speak:u=>calls.push(u)};
+  class Utterance { constructor(text){this.text=text;} }
+  speak('tes', synth, Utterance);
+  assert.equal(calls[0],'cancel');
+  assert.equal(calls[1].voice,id);
+  synth.getVoices = () => [];
+  speak('dua', synth, Utterance);
+  assert.equal(calls[3].lang,'id-ID');
+  speak('stop', undefined, undefined);
+});
+
+test('briefings match villages, report active headlines and select newest quake with explicit source', async () => {
+  const { report } = load('briefing');
+  const data = {
+    'bmkg/weather':{status:'ok',items:[{city:'Kota Depok',village:'Pancoran Mas',wind:6.3,direction:'W',condition:'Hujan Ringan',valid:'2026-12-29T08:00:00Z'}]},
+    'bmkg/warnings':{status:'ok',items:[{headline:'Petir',areas:['Bogor']}]},
+    'bmkg/earthquakes':{status:'disabled'},
+    earthquakes:{status:'ok',features:[1,2].map(time=>({properties:{time,place:'Lokasi '+time,mag:3,depth:4}}))}
+  };
+  const read = async key => data[key];
+  assert.match(await report({type:'forecast',value:'depok'},read),/Pancoran Mas.*Hujan Ringan.*6.3 km.jam dari barat.*WIB.*Sumber: BMKG/s);
+  assert.match(await report({type:'forecast',value:'bogor'},read),/tidak ditemukan/);
+  assert.match(await report({type:'report',value:'warnings'},read),/1 peringatan.*Petir.*Bogor.*Sumber: BMKG/s);
+  assert.match(await report({type:'report',value:'quake'},read),/dinonaktifkan.*Lokasi 2.*Magnitudo 3.*4 km.*USGS/s);
+  data['bmkg/warnings'].items = [];
+  assert.match(await report({type:'report',value:'warnings'},read),/Tidak ada peringatan aktif/);
+});
+
+test('listening prompt can finish before opening microphone', () => {
+  const { speak } = load('voice');
+  let started = false;
+  let prompt;
+  const synth = {cancel(){},getVoices:()=>[],speak:u=>{prompt=u;}};
+  speak('Mendengarkan',synth,class {},()=>{started=true;});
+  assert.equal(started,false);
+  prompt.onend();
+  assert.equal(started,true);
+});
+
+test('briefing works with all feeds off and never requests microphone or map layers', async () => {
+  const { report } = load('briefing');
+  const calls = [];
+  const result = await report({type:'report',value:'all'}, async key => {
+    calls.push(key);
+    return {status:'disabled'};
+  }, {schedule_sim:9});
+  assert.deepEqual(calls,['bmkg/weather','bmkg/warnings','bmkg/earthquakes','earthquakes']);
+  assert.match(result,/dinonaktifkan.*GPS langsung 0.*simulasi jadwal 9/s);
+});
+
+test('camera URL defaults to curated and preserves other query parameters', () => {
+  const { cameraUrl } = load('cameras');
+  const path = '/api/cctv/cameras';
+  assert.equal(cameraUrl(path), path);
+  assert.equal(cameraUrl(path + '?zone=depok',true), path + '?zone=depok&all=true');
+  assert.equal(cameraUrl(path + '?zone=depok&all=true',false), path + '?zone=depok');
+});
+
+test('static cameras exclude disabled rows and opt into non-featured rows', () => {
+  const { adaptRest } = load('staticAdapter');
+  const row = {camera_id:'a',lat:0,lon:0,stream_url:'/test',featured:true};
+  const cameras = [row,{...row,camera_id:'b',featured:false},{...row,camera_id:'c',enabled:false}];
+  assert.deepEqual(adaptRest({cameras}).cameras.map(c=>c.camera_id),['a']);
+  assert.deepEqual(adaptRest({cctv:cameras},true).cameras.map(c=>c.camera_id),['a','b']);
+});
+
+test('catalog accepts only the newest response and selects by returned ID', async () => {
+  const { catalogReader, selectedCamera } = load('cameras');
+  const requests = [];
+  const read = catalogReader((url,options)=>new Promise(resolve=>requests.push({url,options,resolve})));
+  const old = read('/catalog',true);
+  const fresh = read('/catalog',false);
+  assert.deepEqual(requests.map(r=>r.url),['/catalog?all=true','/catalog']);
+  assert.equal(requests[0].options.signal.aborted,true);
+  const response = cameras=>({ok:true,json:async()=>({cameras})});
+  const row = {camera_id:'a',lat:0,lon:0,stream_url:'/test',featured:false};
+  requests[1].resolve(response([row]));
+  const rows = await fresh;
+  requests[0].resolve(response([]));
+  assert.equal(await old,undefined);
+  assert.equal(selectedCamera(rows,'a').camera_id,'a');
+  assert.equal(selectedCamera(rows,'removed'),null);
+  const bad = catalogReader(async()=>({ok:false}));
+  await assert.rejects(bad('/catalog',false));
+  const offline = catalogReader(async()=>{throw new Error('offline');});
+  await assert.rejects(offline('/catalog',true), /offline/);
+  const pending = read('/catalog',true);
+  read.cancel();
+  requests[2].resolve(response([row]));
+  assert.equal(await pending,undefined);
+});
+
+test('non-featured counts and all five camera badges reflect catalog state', () => {
+  const { cameraSummary, cameraLabel } = load('cameras');
+  const rows = [{featured:true},{featured:false},{featured:false}];
+  assert.equal(cameraSummary(rows,true),'3 kamera · 2 non-unggulan');
+  assert.equal(cameraSummary(rows.slice(0,1),false),'1 kamera unggulan');
+  for (const [status,label] of Object.entries({online:'Online',starting:'Menyalakan',standby:'Standby',offline:'Offline',degraded:'Degraded'}))
+    assert.equal(cameraLabel({featured:false,status:status==='starting'?'standby':status,stream_state:status}),label);
 });

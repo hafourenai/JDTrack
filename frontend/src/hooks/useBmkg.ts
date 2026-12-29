@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type MutableRefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { points, feedError } from '@/lib/hazards';
 import { API_BASE } from '@/lib/env';
 
 export type Forecast = {
@@ -15,7 +16,7 @@ export type Warning = {
 };
 type Snapshot<T> = {
   status: string; message: string; items: T[];
-  features: GeoJSON.Feature<GeoJSON.Polygon>[];
+  features: GeoJSON.Feature[];
 };
 
 export function useBmkg<K extends 'weather' | 'warnings'>(
@@ -23,6 +24,7 @@ export function useBmkg<K extends 'weather' | 'warnings'>(
 ) {
   type Item = K extends 'weather' ? Forecast : Warning;
   const [enabled, setEnabled] = useState(false);
+  const [features, setFeatures] = useState<GeoJSON.Feature<GeoJSON.Point>[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState('Memuat…');
 
@@ -52,7 +54,11 @@ export function useBmkg<K extends 'weather' | 'warnings'>(
     function show(data: Snapshot<Item>) {
       if (kind === 'weather') {
         setItems(data.items);
-        setStatus(data.items.length ? '' : 'Prakiraan tidak tersedia');
+        const valid = points(data.features);
+        setFeatures(valid);
+        const missing = data.items.filter(item => 'code' in item && !valid.some(f => f.properties?.code === item.code));
+        setStatus(!data.items.length ? 'Prakiraan tidak tersedia' : missing.length ?
+          'Tanpa koordinat valid: ' + missing.map(item => (item as Forecast).code).join(', ') : '');
         return;
       }
       const now = Date.now();
@@ -60,7 +66,7 @@ export function useBmkg<K extends 'weather' | 'warnings'>(
       setItems(active);
       setStatus(active.length ? '' : 'Tidak ada peringatan aktif');
       remove();
-      polygons = data.features.filter(f => Date.parse(f.properties?.expires) > now);
+      polygons = data.features.filter((f): f is GeoJSON.Feature<GeoJSON.Polygon> => f.geometry.type === 'Polygon' && Date.parse(f.properties?.expires) > now);
       attach();
       if (active.length) {
         const next = Math.min(...active.map(item => Date.parse((item as Warning).expires)));
@@ -75,8 +81,7 @@ export function useBmkg<K extends 'weather' | 'warnings'>(
         const data: Snapshot<Item> = await res.json();
         if (controller.signal.aborted) return;
         if (data.status !== 'ok') {
-          setStatus(data.status === 'disabled' ? 'Feed dinonaktifkan' :
-            data.status === 'unconfigured' ? 'Belum dikonfigurasi' : 'Tidak tersedia');
+          setStatus(feedError(data.status));
           return;
         }
         if (!Array.isArray(data.items) || !Array.isArray(data.features)) throw new Error();
@@ -95,9 +100,10 @@ export function useBmkg<K extends 'weather' | 'warnings'>(
         remove();
       }
       setItems([]);
+      setFeatures([]);
       setStatus('Memuat…');
     };
   }, [enabled, kind, mapRef]);
 
-  return { enabled, setEnabled, items, status };
+  return { enabled, setEnabled, items, status, features };
 }

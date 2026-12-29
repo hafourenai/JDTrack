@@ -33,6 +33,7 @@ import { useTransitFeed } from '@/hooks/useTransitFeed';
 import { haversineDistanceM } from '@/lib/polylineAnim';
 import { MapTools } from './MapTools';
 import { TransitMap } from './TransitMap';
+import { cameraLabel, cameraSummary, selectedCamera as findCamera } from '@/lib/cameras';
 import { CctvPlayerCard } from './CctvPlayerCard';
 import { API_BASE } from '@/lib/env';
 import type { CctvCamera, NavTab, VehicleSource, VehicleState } from '@/types/transit';
@@ -133,6 +134,7 @@ export function TransitShell() {
     routes,
     stops,
     cameras,
+    cameraStatus,
     trafficCorridors,
     patterns,
     vehicleRevision,
@@ -151,7 +153,7 @@ export function TransitShell() {
   const [modeFilter, setModeFilter] = useState<string>('Semua');
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedVehicleFallback, setSelectedVehicleFallback] = useState<VehicleState | null>(null);
-  const [selectedCameraFallback, setSelectedCameraFallback] = useState<CctvCamera | null>(null);
+  const [cameraId, setCameraId] = useState<string | null>(null);
   const [showCctv, setShowCctv] = useState(true);
   const [showTraffic, setShowTraffic] = useState(true);
   const [showEstimated, setShowEstimated] = useState(true);
@@ -299,13 +301,10 @@ export function TransitShell() {
   }, [selectedVehicleFallback, animatedMapRef, vehicleRevision]);
 
   // Live-update the selected CCTV camera when the 60s health refresh arrives
-  const selectedCamera = useMemo(() => {
-    if (!selectedCameraFallback) return null;
-    return (
-      cameras.find((c) => c.camera_id === selectedCameraFallback.camera_id) ??
-      selectedCameraFallback
-    );
-  }, [selectedCameraFallback, cameras]);
+  const selectedCamera = useMemo(() => findCamera(cameras, cameraId), [cameras, cameraId]);
+  useEffect(() => {
+    if (cameraId && !selectedCamera) setCameraId(null);
+  }, [cameraId, selectedCamera]);
 
   // Spatial fusion: closest CCTV camera within 1.5 km of the inspected vehicle
   const nearestCamera = useMemo(() => {
@@ -584,25 +583,26 @@ export function TransitShell() {
         )}
 
         {activeTab === 'cctv' && (
-          <>
-            <div className="flex items-center justify-between gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowAllCameras((v) => !v)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
-                  showAllCameras
-                    ? 'bg-secondary-container text-on-secondary-container border-secondary/50'
-                    : 'bg-surface-container border-outline text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                {showAllCameras ? 'Menampilkan semua titik aktif' : 'Hanya titik utama (22)'}
+          <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0 [&>button]:shrink-0">
+            <div className="shrink-0 space-y-1 text-xs">
+              <button type="button" aria-label="Semua kamera CCTV" aria-pressed={showAllCameras} aria-describedby="camera-help"
+                onClick={() => setShowAllCameras(v => !v)}
+                className="flex min-h-11 min-w-11 w-full items-center justify-between rounded-xl border border-outline px-3 font-semibold aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container">
+                Semua kamera
+                <span aria-hidden="true" className="font-normal">{showAllCameras ? 'Aktif' : 'Mati'}</span>
               </button>
-              <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                {filteredCameras.length} kamera
-              </span>
+              <p id="camera-help" className="text-on-surface-variant leading-4">
+                Awalnya hanya kamera unggulan. Semua kamera mencakup titik standby dan offline.
+                Kamera non-unggulan Depok diakses saat dipilih, sesuai slot transkoder yang tersedia.
+              </p>
+              <p role="status" aria-live="polite" aria-atomic="true" className="font-medium tabular-nums">
+                {cameraStatus === 'ready' ? cameraSummary(cameras, showAllCameras) :
+                  (cameraStatus === 'loading' ? 'Memuat ' : 'Gagal memuat ') +
+                  (showAllCameras ? 'semua kamera.' : 'kamera unggulan.') +
+                  (cameras.length ? ' Masih menampilkan daftar sebelumnya.' : '')}
+              </p>
             </div>
-            <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
-            {filteredCameras.length === 0 ? (
+            {filteredCameras.length === 0 ? (cameraStatus === 'ready' || cameras.length > 0) && (
               <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant flex flex-col items-center gap-1.5">
                 <Video className="w-5 h-5 text-on-surface-variant/70" />
                 <span>
@@ -618,7 +618,7 @@ export function TransitShell() {
                   type="button"
                   onClick={() => {
                     setSelectedVehicleFallback(null);
-                    setSelectedCameraFallback(cam);
+                    setCameraId(cam.camera_id);
                     flyTo(cam.lon, cam.lat, 15.5);
                     if (!desktop) {
                       setActiveTab('peta');
@@ -646,31 +646,25 @@ export function TransitShell() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="font-headline text-sm font-semibold truncate">{cam.name}</div>
+                    {cam.featured === false && (
+                      <span className="inline-block rounded border border-outline px-1 text-[10px] text-on-surface-variant">Non-unggulan</span>
+                    )}
                     <div className="font-mono text-xs text-on-surface-variant truncate">
                       {cam.operator} ·{' '}
-                      {cam.stream_state === 'starting'
-                        ? 'Menyalakan'
-                        : cam.status === 'online'
-                        ? 'Live'
-                        : cam.status === 'standby'
-                        ? 'Standby'
-                        : cam.status === 'degraded'
-                        ? 'Degraded'
-                        : 'Offline'}
+                      {cameraLabel(cam)}
                     </div>
                   </div>
                 </button>
               ))
             )}
-              {more}
-            </div>
-          </>
+            {more}
+          </div>
         )}
       </>
     );
   }, [drawerOpen, activeResultCount, rowLimit, searchQuery, activeTab, modeFilter, filteredRoutes,
     routes, routeCounts, selectedRouteId, filteredStops, stops, filteredCameras, cameras,
-    showAllCameras, desktop, flyTo]);
+    showAllCameras, cameraStatus, desktop, flyTo]);
 
   return (
     <div className="relative w-full h-[100dvh] bg-map-canvas text-on-surface font-body overflow-hidden select-none">
@@ -696,12 +690,12 @@ export function TransitShell() {
           onBreakFollow={handleBreakFollow}
           onViewportChange={sendViewport}
           onSelectVehicle={(v) => {
-            setSelectedCameraFallback(null);
+            setCameraId(null);
             setSelectedVehicleFallback(v);
           }}
           onSelectCamera={(cam) => {
             setSelectedVehicleFallback(null);
-            setSelectedCameraFallback(cam);
+            setCameraId(cam.camera_id);
           }}
           mapInstanceRef={mapRef}
           onPitchChange={setMapPitch}
@@ -908,7 +902,7 @@ export function TransitShell() {
       {/* 4. INSPEKTOR ARMADA / CCTV */}
       <div className="fixed top-16 lg:top-3 right-3 left-3 sm:left-auto z-20 flex flex-col items-end gap-2 pointer-events-none [&>*]:pointer-events-auto">
         {selectedCamera && (
-          <CctvPlayerCard camera={selectedCamera} onClose={() => setSelectedCameraFallback(null)} />
+          <CctvPlayerCard camera={selectedCamera} onClose={() => setCameraId(null)} />
         )}
 
         {selectedVehicle && sourceMeta && delayInfo && (
@@ -1016,7 +1010,7 @@ export function TransitShell() {
                   type="button"
                   onClick={() => {
                     setFollowVehicleId(null);
-                    setSelectedCameraFallback(nearestCamera.camera);
+                    setCameraId(nearestCamera.camera.camera_id);
                     flyTo(nearestCamera.camera.lon, nearestCamera.camera.lat, 15.2);
                   }}
                   className="w-full rounded-xl px-3 py-1.5 text-xs font-medium flex items-center justify-between gap-2 transition-colors border border-outline bg-surface-container/70 text-on-surface hover:border-secondary hover:text-secondary"
@@ -1177,7 +1171,7 @@ export function TransitShell() {
         </aside>
 
         <div className="relative flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface border border-outline shadow-sm">
-          {themeReady && <MapTools mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow} />}
+          {themeReady && <MapTools counts={meta?.counts_by_source} mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow} />}
           <button
             type="button"
             aria-label="Toggle tampilan 2D atau 3D"

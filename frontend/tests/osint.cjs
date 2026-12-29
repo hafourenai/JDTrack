@@ -204,10 +204,11 @@ test('catalog accepts only the newest response and selects by returned ID', asyn
   assert.equal(await pending,undefined);
 });
 
-test('non-featured counts and all five camera badges reflect catalog state', () => {
+test('camera totals and all five camera badges reflect catalog state', () => {
   const { cameraSummary, cameraLabel } = load('cameras');
   const rows = [{featured:true},{featured:false},{featured:false}];
-  assert.equal(cameraSummary(rows,true),'3 kamera · 2 non-unggulan');
+  assert.doesNotMatch(source('components/TransitShell.tsx') + source('lib/cameras.ts'), /non-unggulan/i);
+  assert.equal(cameraSummary(rows,true),'3 kamera');
   assert.equal(cameraSummary(rows.slice(0,1),false),'1 kamera unggulan');
   for (const [status,label] of Object.entries({online:'Online',starting:'Menyalakan',standby:'Standby',offline:'Offline',degraded:'Degraded'}))
     assert.equal(cameraLabel({featured:false,status:status==='starting'?'standby':status,stream_state:status}),label);
@@ -216,7 +217,7 @@ test('non-featured counts and all five camera badges reflect catalog state', () 
 const source = path => readFileSync(__dirname + '/../src/' + path, 'utf8');
 
 test('brand images are bounded and referenced by the header and site metadata', () => {
-  for (const [file, width, limit] of [['jdt-mark.png',128,40000],['apple-touch-icon.png',180,75000],['og-jdtrack.png',600,600000]]) {
+  for (const [file, width, limit] of [['favicon-32.png',32,6000],['favicon-192.png',192,150000],['jdt-mark.png',128,40000],['apple-touch-icon.png',180,75000],['og-jdtrack.png',600,600000]]) {
     const png = readFileSync(__dirname + '/../public/brand/' + file);
     assert.equal(png.readUInt32BE(16),width);
     assert.equal(png.readUInt32BE(20),width);
@@ -224,7 +225,21 @@ test('brand images are bounded and referenced by the header and site metadata', 
     assert.ok(source(width===128?'components/TransitShell.tsx':'app/layout.tsx').includes('/brand/'+file));
   }
   assert.ok(source('app/layout.tsx').includes('https://jdtrack.web.id'));
-  for (const color of ['#11192c','#16b27d','#0cb1cd']) assert.ok(source('app/icon.svg').includes(color));
+  assert.ok(!require('node:fs').existsSync(__dirname + '/../src/app/icon.svg'));
+  assert.equal(require('node:crypto').createHash('sha256').update(readFileSync(__dirname + '/../src/app/favicon.ico')).digest('hex'),
+    '071624b4fbe293a0bf50afcee0c214d8900debff9799ee68b5236d617b5f1895');
+  assert.equal(require('node:crypto').createHash('sha256').update(readFileSync(__dirname + '/../public/brand/favicon-32.png')).digest('hex'),
+    'bc5f345e93caef5b543a7092e39b370bd6485d6323f87ac2f2d31ee6f60b957c');
+  assert.equal(require('node:crypto').createHash('sha256').update(readFileSync(__dirname + '/../public/brand/favicon-192.png')).digest('hex'),
+    'd370777c83463fb76a38d72e9d138c9b68891263cfc13c119df6a128122779de');
+  const ico = readFileSync(__dirname + '/../src/app/favicon.ico');
+  assert.equal(ico.readUInt16LE(4),3);
+  for (const [i,size] of [16,32,48].entries()) {
+    const start = ico.readUInt32LE(18+i*16);
+    assert.equal(ico.toString('ascii',start+1,start+4),'PNG');
+    assert.equal(ico.readUInt32BE(start+16),size);
+    assert.equal(ico.readUInt32BE(start+20),size);
+  }
 });
 
 test('both themes keep AA contrast for signal text, motion controls and readable popups', () => {
@@ -270,4 +285,28 @@ test('rail filters distinguish LRT Jabodebek from LRT Jakarta by route namespace
 
 test('custom basemaps retain an explicit OSM credit even without source metadata', () => {
   assert.match(source('components/TransitMap.tsx'),/customAttribution:.*© OpenStreetMap contributors/);
+});
+
+test('vehicle sources have no floating text layers', () => {
+  const map = source('components/TransitMap.tsx');
+  assert.doesNotMatch(map, /type: 'symbol',\s*source: '(vehicles|trains)-src'/);
+});
+
+test('motion follows bends, limits stalls and rejects backward jitter', () => {
+  const { trainSegment, createAnimatedEntry, advanceVehicle, frameSeconds, turn } = load('polylineAnim');
+  const pts = [[0,0,0],[1,0,100],[1,1,200]].map(([lon,lat,cum_dist_m])=>({lon,lat,cum_dist_m}));
+  assert.deepEqual(trainSegment(150,pts,100,15),[[0.5,0],[1,0],[1,0.5]]);
+  assert.ok(trainSegment(20,pts,100,15)[0][0] > trainSegment(0,pts,100,15)[0][0]);
+  assert.equal(turn(350,10,0.5),0);
+  assert.equal(frameSeconds(900),0.05);
+  const patterns = new Map([['p',pts]]);
+  const v = {pattern_id:'p',dist_m:99,speed_mps:20,bearing:350};
+  const a = createAnimatedEntry(v,patterns,0);
+  for(let ms=10;ms<=100;ms+=10) advanceVehicle(a,pts,ms,false);
+  assert.equal(a.lon,1);
+  assert.ok(Math.abs(a.lat-0.01)<1e-8);
+  const before = a.distance;
+  const b = createAnimatedEntry({...v,dist_m:90},patterns,100,a);
+  advanceVehicle(b,pts,116,false);
+  assert.ok(b.distance >= before && b.distance < before+1);
 });

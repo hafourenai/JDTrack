@@ -604,7 +604,7 @@ export function TransitShell() {
               </button>
               <p id="camera-help" className="text-on-surface-variant leading-4">
                 Tampilkan juga kamera standby dan offline.
-                Depok aktif saat dipilih jika slot tersedia.
+                Kamera tambahan Depok aktif saat dipilih jika slot transkoder penyedia tersedia.
               </p>
               <p role="status" aria-live="polite" aria-atomic="true" className="font-medium tabular-nums">
                 {cameraStatus === 'ready' ? cameraSummary(cameras, showAllCameras) :
@@ -657,9 +657,6 @@ export function TransitShell() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="font-headline text-sm font-semibold truncate">{cam.name}</div>
-                    {cam.featured === false && (
-                      <span className="inline-block rounded border border-outline px-1 text-[10px] text-on-surface-variant">Non-unggulan</span>
-                    )}
                     <div className="text-xs text-on-surface-variant truncate">{cam.operator}</div>
                   </div>
                   <span className="camera-state" data-state={cam.stream_state === 'starting' ? 'starting' : cam.status}>

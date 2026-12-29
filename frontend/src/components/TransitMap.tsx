@@ -5,10 +5,9 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  buildTrainCarFeatures,
+  trainSegment,
   haversineDistanceM,
-  sampleDistanceAt,
-  samplePositionAt,
+  advanceVehicle,
   type AnimatedVehicle,
 } from '@/lib/polylineAnim';
 import type {
@@ -169,7 +168,7 @@ export function TransitMap({
       seenNames.add(key);
       features.push({
         type: 'Feature',
-        properties: { stop_id: stop.stop_id, name: stop.name },
+        properties: { stop_id: stop.stop_id, name: stop.name, rank: stop.routes.length > 1 ? 0 : 1 },
         geometry: { type: 'Point', coordinates: [stop.lon, stop.lat] },
       });
     }
@@ -285,7 +284,6 @@ export function TransitMap({
       map.setPaintProperty(buildingLayerId, 'fill-extrusion-color', isDark ? '#26364D' : '#A7B6C7');
     }
     const trafficVis = showTrafficRef.current ? 'visible' : 'none';
-    const estVis = showEstimatedRef.current ? 'visible' : 'none';
 
     // 0. Arterial live traffic corridors (underneath transit routes & vehicles)
     if (!map.getSource('traffic-corridors-src')) {
@@ -308,8 +306,8 @@ export function TransitMap({
             '#F59E0B',
             '#EF4444',
           ],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 1.6, 16, 4.5],
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, isDark ? 0.35 : 0.4, 16, isDark ? 0.58 : 0.65],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 1.2, 16, 3],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, isDark ? 0.25 : 0.3, 16, isDark ? 0.45 : 0.5],
         },
       }, firstLabel);
     }
@@ -342,7 +340,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.2],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 1, isDark ? 0.29 : 0.23],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 1, isDark ? 0.22 : 0.17],
         },
       }, firstLabel);
 
@@ -355,7 +353,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#1E293B' : '#CBD5E1',
-          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 6.5, 2.8],
+          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 6.5, 2.2],
           'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.9, 0.4],
         },
       }, firstLabel);
@@ -372,8 +370,8 @@ export function TransitMap({
             ['get', 'color'],
             isDark ? '#b4b5ec' : '#52548a',
           ],
-          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.8],
-          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.95, 0.6],
+          'line-width': ['case', ['boolean', ['feature-state', 'highlighted'], false], 4, 1.35],
+          'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.95, 0.42],
         },
       }, firstLabel);
     }
@@ -387,10 +385,10 @@ export function TransitMap({
         type: 'circle',
         source: 'stops-rail-src',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.25, 13, 4, 16, 6],
-          'circle-color': '#FFFFFF',
-          'circle-stroke-color': isDark ? '#475569' : '#334155',
-          'circle-stroke-width': 2,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 13, 2.5, 16, 4],
+          'circle-color': isDark ? '#11192C' : '#FFFFFF',
+          'circle-stroke-color': isDark ? '#CBD5E1' : '#475569',
+          'circle-stroke-width': 1,
         },
       });
 
@@ -398,14 +396,17 @@ export function TransitMap({
         id: 'stops-rail-label',
         type: 'symbol',
         source: 'stops-rail-src',
-        minzoom: 11.2,
+        minzoom: 11,
+        filter: ['any', ['>=', ['zoom'], 13], ['==', ['get', 'rank'], 0]],
         layout: {
           'text-field': ['get', 'name'],
           'text-font': TEXT_FONT,
           'text-size': ['interpolate', ['linear'], ['zoom'], 11.2, 10, 14, 11.5],
           'text-offset': [0, 0.95],
           'text-anchor': 'top',
-          'text-optional': true,
+          'symbol-sort-key': ['get', 'rank'],
+          'text-padding': 5,
+          'text-allow-overlap': false,
         },
         paint: {
           'text-color': isDark ? '#CBD5E1' : '#334155',
@@ -541,40 +542,24 @@ export function TransitMap({
         },
       });
 
-      // Subtle dashed/faint outer ring to honestly distinguish estimated road buses without text clutter
-      map.addLayer({
-        id: 'buses-est-ring',
-        type: 'circle',
-        source: 'vehicles-src',
-        minzoom: 12.5,
-        filter: ['==', ['get', 'is_live'], 0],
-        layout: { visibility: estVis },
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.5, 7.5, 16, 11],
-          'circle-color': 'transparent',
-          'circle-stroke-width': 1,
-          'circle-stroke-opacity': 0.45,
-          'circle-stroke-color': ['get', 'color'],
-        },
-      });
-
       map.addLayer({
         id: 'buses-dot',
         type: 'circle',
         source: 'vehicles-src',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 13, 4.75, 16, 7.5],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 12, 3.25, 14, 4, 16, 5.5],
           'circle-color': ['get', 'color'],
           'circle-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.88],
-          'circle-stroke-color': '#FFFFFF',
-          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 13, 1.5],
+          'circle-stroke-color': isDark ? '#11192C' : '#FFFFFF',
+          'circle-stroke-width': 0.85,
         },
       });
     }
 
-    // 5. Articulated multi-car rail consists & KA labels
+    // 5. Continuous rail capsules
     if (!map.getSource('trains-src')) {
       map.addSource('trains-src', {
+        tolerance: 0,
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
       });
@@ -597,10 +582,10 @@ export function TransitMap({
         type: 'line',
         source: 'trains-src',
         filter: ['==', ['geometry-type'], 'LineString'],
-        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': isDark ? '#020617' : '#0F172A',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 5.0, 13, 7.2, 16, 10.8],
+          'line-color': isDark ? '#11192C' : '#FFFFFF',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 4.6, 13, 6.4, 16, 9.2],
           'line-opacity': 0.95,
         },
       });
@@ -610,31 +595,11 @@ export function TransitMap({
         type: 'line',
         source: 'trains-src',
         filter: ['==', ['geometry-type'], 'LineString'],
-        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
           'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.0, 13, 4.8, 16, 7.6],
-        },
-      });
-
-      map.addLayer({
-        id: 'trains-label',
-        type: 'symbol',
-        source: 'trains-src',
-        filter: ['==', ['geometry-type'], 'Point'],
-        layout: {
-          'text-field': ['get', 'train_label'],
-          'text-font': TEXT_FONT,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10, 14, 12],
-          'text-offset': [0.85, -0.55],
-          'text-anchor': 'left',
-          'text-allow-overlap': false,
-        },
-        paint: {
-          'text-color': isDark ? '#F8FAFC' : '#0F172A',
-          'text-halo-color': isDark ? '#0B101B' : '#FFFFFF',
-          'text-halo-width': 1.8,
         },
       });
     }
@@ -698,7 +663,7 @@ export function TransitMap({
       if (entry) onSelectVehicleRef.current(entry.state);
     };
 
-    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-casing', 'trains-label'];
+    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-casing'];
     for (const layerId of interactiveVehicleLayers) {
       map.on('click', layerId, handleVehicleClick);
     }
@@ -778,7 +743,7 @@ export function TransitMap({
     if (!map || !followVehicleId) return;
     const entry = animatedMapRef.current.get(followVehicleId);
     if (!entry) return;
-    const pos = samplePositionAt(entry, patternMapRef.current, performance.now());
+    const pos = entry;
     lastFollowPanMsRef.current = performance.now();
     map.easeTo({
       center: [pos.lon, pos.lat],
@@ -812,9 +777,6 @@ export function TransitMap({
     if (map.getLayer('traffic-corridors-line')) {
       map.setLayoutProperty('traffic-corridors-line', 'visibility', showTraffic ? 'visible' : 'none');
     }
-    if (map.getLayer('buses-est-ring')) {
-      map.setLayoutProperty('buses-est-ring', 'visibility', showEstimated ? 'visible' : 'none');
-    }
   }, [showCctv, showTraffic, showEstimated, mapInstanceRef]);
 
   const dirty = useRef(true);
@@ -822,29 +784,39 @@ export function TransitMap({
     dirty.current = true;
   }, [routes, patterns, selectedVehicleId, selectedRouteId, showEstimated, followVehicleId, vehicleRevision]);
 
-  // Limit worker uploads independently of the display refresh rate and camera movement.
+  // Sample on display frames. Each worker drains only its own latest visible changes.
   useEffect(() => {
     let rafId = 0;
-    let lastFrame = -Infinity;
+    const busFeatures: GeoJSON.Feature[] = [];
+    const trainFeatures: GeoJSON.Feature[] = [];
+    let busPending = false;
+    let trainPending = false;
+    let visible = true;
     let moving = false;
-    let hadBuses = false;
-    let hadTrains = false;
+    let busCount = 0;
+    let trainCount = 0;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const invalidate = () => { dirty.current = true; };
     const instance = mapInstanceRef.current;
     instance?.on('style.load', invalidate);
-    instance?.on('zoom', invalidate);
+    instance?.on('move', invalidate);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      invalidate();
+    });
+    if (instance) observer.observe(instance.getContainer());
     motion.addEventListener('change', invalidate);
 
     const tick = (nowMs: number) => {
       rafId = window.requestAnimationFrame(tick);
-      if ((!dirty.current && !moving) || nowMs - lastFrame < 50) return;
+      if (document.hidden || !visible || (!dirty.current && !moving && !busPending && !trainPending)) return;
       const map = mapInstanceRef.current;
       const busSrc = map?.getSource('vehicles-src') as GeoJSONSource | undefined;
       const trainSrc = map?.getSource('trains-src') as GeoJSONSource | undefined;
 
-      if (map && busSrc?.loaded() && trainSrc?.loaded()) {
-        lastFrame = nowMs;
+      if (map && busSrc && trainSrc) {
+        const refresh = dirty.current;
+        const bounds = map.getBounds();
         dirty.current = false;
         moving = false;
         const zoom = map.getZoom();
@@ -852,8 +824,7 @@ export function TransitMap({
         const selRoute = selectedRouteIdRef.current;
         const selVehicle = selectedVehicleIdRef.current;
 
-        const busFeatures: GeoJSON.Feature[] = [];
-        const trainFeatures: GeoJSON.Feature[] = [];
+        busFeatures.length = trainFeatures.length = 0;
         const followId = followVehicleIdRef.current;
         let followPos: [number, number] | null = null;
 
@@ -863,18 +834,12 @@ export function TransitMap({
           if (!showEst && est) continue;
           if (selRoute && v.route_id !== selRoute) continue;
 
-          // Reduced motion displays each reported position without extrapolation.
-          const sample = motion.matches ? { ...entry, blendOffsetM: 0 } : entry;
-          const at = motion.matches ? entry.receivedAtMs : nowMs;
-          if (!motion.matches && entry.baseDistM !== null && patternMapRef.current.has(v.pattern_id)
-              && nowMs - entry.receivedAtMs < 12_000
-              && (entry.blendOffsetM !== 0 || (v.status !== 'STOPPED_AT' && v.speed_mps > 0.05))) {
-            moving = true;
-          }
-          if (followId && v.vehicle_id === followId) {
-            const p = samplePositionAt(sample, patternMapRef.current, at);
-            followPos = [p.lon, p.lat];
-          }
+          const pts = patternMapRef.current.get(v.pattern_id);
+          const active = advanceVehicle(entry, pts, nowMs, motion.matches);
+          const center: [number, number] = [entry.lon, entry.lat];
+          if (v.vehicle_id === followId) followPos = center;
+          if (!bounds.contains(center) && v.vehicle_id !== followId) continue;
+          moving ||= active;
 
           const route = routeLookupRef.current.get(v.route_id);
           const color = route?.color ?? '#DC2626';
@@ -882,65 +847,37 @@ export function TransitMap({
           const isSelected = v.vehicle_id === selVehicle ? 1 : 0;
           const isLive = est ? 0 : 1;
 
+          const properties = {
+            vehicle_id: v.vehicle_id, route_id: v.route_id, color, is_live: isLive, selected: isSelected,
+          };
           if (modeCategory === 'rail') {
-            const pts = patternMapRef.current.get(v.pattern_id);
-            const headDist = sampleDistanceAt(sample, patternMapRef.current, at);
-            if (pts && pts.length >= 2 && headDist !== null) {
-              const carCount = Math.max(1, v.car_count ?? 6);
-              const carLengthM = Math.max(8, v.car_length_m ?? 20);
-              const trainLabel = v.train_number ?? route?.short_name ?? v.route_id;
-              const { carFeatures, labelPoint } = buildTrainCarFeatures(
-                headDist,
-                pts,
-                carCount,
-                carLengthM,
-                3.5,
-                0,
-                zoom,
-                {
-                  vehicle_id: v.vehicle_id,
-                  route_id: v.route_id,
-                  color,
-                  is_live: isLive,
-                  selected: isSelected,
-                }
-              );
-              trainFeatures.push(...carFeatures);
-              if (labelPoint) {
-                trainFeatures.push({
-                  type: 'Feature',
-                  properties: {
-                    vehicle_id: v.vehicle_id,
-                    route_id: v.route_id,
-                    train_label: trainLabel,
-                    selected: isSelected,
-                  },
-                  geometry: { type: 'Point', coordinates: labelPoint },
-                });
-              }
-            }
-            continue;
+            if (!pts || pts.length < 2 || entry.distance === null) continue;
+            const length = Math.max(1, v.car_count ?? 6) * Math.max(8, v.car_length_m ?? 20);
+            const coordinates = trainSegment(entry.distance, pts, length, zoom);
+            if (coordinates.length < 2) continue;
+            trainFeatures.push({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates } });
+            trainPending ||= active;
+          } else {
+            busFeatures.push({
+              type: 'Feature', properties: { ...properties, bearing: entry.bearing },
+              geometry: { type: 'Point', coordinates: center },
+            });
+            busPending ||= active;
           }
-
-          const pos = samplePositionAt(sample, patternMapRef.current, at);
-          busFeatures.push({
-            type: 'Feature',
-            properties: {
-              vehicle_id: v.vehicle_id,
-              route_id: v.route_id,
-              color,
-              is_live: isLive,
-              selected: isSelected,
-              bearing: pos.bearing,
-            },
-            geometry: { type: 'Point', coordinates: [pos.lon, pos.lat] },
-          });
         }
 
-        if (busFeatures.length || hadBuses) busSrc.setData({ type: 'FeatureCollection', features: busFeatures });
-        if (trainFeatures.length || hadTrains) trainSrc.setData({ type: 'FeatureCollection', features: trainFeatures });
-        hadBuses = busFeatures.length > 0;
-        hadTrains = trainFeatures.length > 0;
+        busPending ||= (refresh && busFeatures.length > 0) || busCount !== busFeatures.length;
+        trainPending ||= (refresh && trainFeatures.length > 0) || trainCount !== trainFeatures.length;
+        if (busPending && busSrc.loaded()) {
+          busSrc.setData({ type: 'FeatureCollection', features: busFeatures.slice() });
+          busCount = busFeatures.length;
+          busPending = false;
+        }
+        if (trainPending && trainSrc.loaded()) {
+          trainSrc.setData({ type: 'FeatureCollection', features: trainFeatures.slice() });
+          trainCount = trainFeatures.length;
+          trainPending = false;
+        }
 
         if (followPos && nowMs - lastFollowPanMsRef.current >= 380) {
           const center = map.getCenter();
@@ -956,7 +893,8 @@ export function TransitMap({
     return () => {
       window.cancelAnimationFrame(rafId);
       instance?.off('style.load', invalidate);
-      instance?.off('zoom', invalidate);
+      instance?.off('move', invalidate);
+      observer.disconnect();
       motion.removeEventListener('change', invalidate);
     };
   }, [animatedMapRef, patternMapRef, mapInstanceRef]);

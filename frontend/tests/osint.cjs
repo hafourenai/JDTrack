@@ -226,3 +226,23 @@ test('brand images are bounded and referenced by the header and site metadata', 
   assert.ok(source('app/layout.tsx').includes('https://jdtrack.web.id'));
   for (const color of ['#11192c','#16b27d','#0cb1cd']) assert.ok(source('app/icon.svg').includes(color));
 });
+
+test('both themes keep AA contrast for signal text, motion controls and readable popups', () => {
+  const css = source('app/globals.css');
+  assert.doesNotMatch(css,/backdrop-filter\s*:[^;]*blur/);
+  for (const rule of ['tabular-nums','prefers-reduced-motion','.maplibregl-popup-tip',
+    '.maplibregl-popup-close-button','.maplibregl-popup-content','var(--surface)']) assert.ok(css.includes(rule),rule);
+  for (const theme of [':root','.dark']) {
+    const block = css.split(theme+' {')[1].split('}')[0];
+    const lum = key => {
+      const rgb = block.split('--'+key+': ')[1].split(';')[0].split(' ').map(n=>Number(n)/255);
+      return rgb.reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+    };
+    for (const bg of ['surface','surface-container','primary','primary-container','secondary-container','warning-container']) {
+      for (const fg of bg.startsWith('surface')?['on-surface','on-surface-variant','primary','secondary','warning','error','crowd']:['on-'+bg]) {
+        const [a,b] = [lum(fg),lum(bg)].sort((x,y)=>y-x);
+        assert.ok((a+.05)/(b+.05)>=4.5,theme+' '+fg+' on '+bg);
+      }
+    }
+  }
+});

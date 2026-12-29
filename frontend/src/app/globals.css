@@ -2,60 +2,65 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Logo samples: midnight #11192c, emerald #16b27d, cyan #0cb1cd. */
 :root {
-  /* Mode Siang (06:00 - 17:59 WIB) */
-  --map-canvas: 237 242 247;
-  --surface: 255 255 255;
-  --on-surface: 15 23 42;
-  --surface-container: 241 245 249;
-  --on-surface-variant: 71 85 105;
-  --outline: 226 232 240;
-  --outline-variant: 203 213 225;
-
-  --primary: 5 150 105;
+  --map-canvas: 228 237 242;
+  --surface: 248 250 252;
+  --on-surface: 17 25 44;
+  --surface-container: 234 240 245;
+  --on-surface-variant: 67 83 104;
+  --outline: 205 216 225;
+  --outline-variant: 169 186 201;
+  --primary: 0 102 68;
   --on-primary: 255 255 255;
-  --primary-container: 209 250 229;
-  --on-primary-container: 6 95 70;
-
-  --crowd: 2 132 199;
-  --secondary: 8 145 178;
-  --secondary-container: 207 250 254;
-  --on-secondary-container: 21 94 117;
-
-  --warning: 217 119 6;
-  --warning-container: 254 243 199;
-  --on-warning-container: 146 64 14;
-
-  --error: 220 38 38;
+  --primary-container: 215 243 233;
+  --on-primary-container: 0 82 55;
+  --crowd: 7 90 121;
+  --secondary: 0 96 119;
+  --secondary-container: 216 239 246;
+  --on-secondary-container: 0 73 97;
+  --warning: 135 69 4;
+  --warning-container: 255 239 213;
+  --on-warning-container: 113 57 5;
+  --error: 176 36 55;
 }
 
 .dark {
-  /* Mode Malam (18:00 - 05:59 WIB) */
-  --map-canvas: 11 16 27;
-  --surface: 18 24 38;
-  --on-surface: 241 245 249;
-  --surface-container: 26 34 52;
-  --on-surface-variant: 148 163 184;
-  --outline: 30 41 59;
-  --outline-variant: 51 65 85;
-
-  --primary: 16 185 129;
-  --on-primary: 0 33 19;
-  --primary-container: 0 56 36;
-  --on-primary-container: 111 251 190;
-
-  --crowd: 56 189 248;
-  --secondary: 6 182 212;
-  --secondary-container: 0 54 64;
-  --on-secondary-container: 172 237 255;
-
-  --warning: 245 158 11;
-  --warning-container: 71 42 0;
-  --on-warning-container: 255 221 184;
-
-  --error: 255 84 73;
+  --map-canvas: 12 19 33;
+  --surface: 17 25 44;
+  --on-surface: 243 247 250;
+  --surface-container: 26 38 59;
+  --on-surface-variant: 177 194 212;
+  --outline: 51 66 89;
+  --outline-variant: 80 97 121;
+  --primary: 22 178 125;
+  --on-primary: 7 27 22;
+  --primary-container: 17 61 53;
+  --on-primary-container: 161 241 211;
+  --crowd: 107 204 227;
+  --secondary: 12 177 205;
+  --secondary-container: 17 59 74;
+  --on-secondary-container: 179 237 252;
+  --warning: 242 187 99;
+  --warning-container: 67 52 33;
+  --on-warning-container: 255 224 169;
+  --error: 255 144 156;
 }
 
+body, .transit-map .maplibregl-popup {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-inter), sans-serif;
+}
+button, select, input, summary { accent-color: rgb(var(--primary)); }
+button, a, select { transition: color 150ms, background-color 150ms, opacity 150ms, transform 150ms; }
+:focus-visible, input:focus-visible {
+  outline: 2px solid rgb(var(--secondary)) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  button, select, input[type=search], summary { min-height: 44px; min-width: 44px; }
+  label:has(input[type=checkbox]) { min-height: 44px; }
+}
 .custom-scroll::-webkit-scrollbar { width: 4px; }
 .custom-scroll::-webkit-scrollbar-track { background: transparent; }
 .custom-scroll::-webkit-scrollbar-thumb {
@@ -64,8 +69,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-pulse, .animate-spin { animation: none; }
-  button, section, div { transition-duration: 0s !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 .transit-map .maplibregl-ctrl-bottom-left { z-index: 30; }
@@ -89,9 +93,30 @@
   box-shadow: inset 0 0 28px rgb(15 118 110 / 14%);
 }
 [data-optic="FLIR"]::after { box-shadow: inset 0 0 28px rgb(234 88 12 / 18%); }
-[data-optic="CRT"]::after { box-shadow: inset 0 0 24px rgb(76 29 149 / 14%); }
-.hazard-popup .maplibregl-popup-content {
-  color: #182334;
+[data-optic="CRT"]::after { box-shadow: inset 0 0 24px rgb(17 25 44 / 14%); }
+
+.transit-map .maplibregl-popup-content {
+  background: rgb(var(--surface));
+  color: rgb(var(--on-surface));
+  border: 1px solid rgb(var(--outline-variant));
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgb(17 25 44 / 12%);
+  padding: 16px 44px 16px 16px;
+  font: 13px/1.55 var(--font-inter), sans-serif;
+  font-variant-numeric: tabular-nums;
   white-space: pre-line;
-  padding: 12px 24px 12px 12px;
+  overflow-wrap: anywhere;
 }
+.transit-map .maplibregl-popup-close-button {
+  color: rgb(var(--on-surface));
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  font-size: 22px;
+}
+.transit-map .maplibregl-popup-close-button:hover { background: rgb(var(--surface-container)); }
+.transit-map [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: rgb(var(--surface)); }
+.transit-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: rgb(var(--surface)); }
+.transit-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: rgb(var(--surface)); }
+.transit-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: rgb(var(--surface)); }
+.forecast-popup .maplibregl-popup-content::first-line { font-size: 15px; font-weight: 700; }

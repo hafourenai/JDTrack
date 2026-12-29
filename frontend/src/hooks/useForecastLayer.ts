@@ -83,7 +83,7 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
       const hit = map.queryRenderedFeatures(e.point,{layers})[0];
       if (!hit) return;
       popup?.remove();
-      popup = new Popup({className:'hazard-popup'}).setLngLat(e.lngLat)
+      popup = new Popup({className:'hazard-popup forecast-popup', maxWidth:'min(300px, 90vw)'}).setLngLat(e.lngLat)
         .setText(forecastText(rows[hit.properties.index])).addTo(map);
     };
     map.on('style.load',attach);

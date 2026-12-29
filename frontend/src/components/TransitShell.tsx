@@ -744,7 +744,19 @@ export function TransitShell() {
               <label key={label} className="flex gap-2 items-center min-h-9">
                 <input type="checkbox" checked={checked} onChange={e => set(e.target.checked)} />{label}
               </label>)}
-            {showTraffic && <p className="text-on-surface-variant">Hijau lancar · Jingga padat · Merah macet</p>}
+            <details>
+              <summary className="cursor-pointer py-2 font-semibold">Jalur kereta</summary>
+              {routes.filter(r => r.mode_category === 'rail').map(r => (
+                <div key={r.route_id} className="flex items-center gap-2 py-1">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: r.color }} />
+                  <b className="w-6">{r.short_name}</b>{r.long_name.split(' (')[0].replace('Commuter Line ', '')}
+                </div>
+              ))}
+            </details>
+            {showTraffic && <p className="text-on-surface-variant">Hijau lancar · Jingga padat · Merah macet
+              {trafficCorridors.some(c => c.source === 'historical_mock') && ' · Termasuk ilustrasi historis'}
+              {trafficCorridors.some(c => c.source === 'tomtom') && ' · TomTom'}
+            </p>}
             <div className="flex gap-2 items-center">
               <button
                 type="button"

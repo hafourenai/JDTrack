@@ -287,9 +287,15 @@ test('custom basemaps retain an explicit OSM credit even without source metadata
   assert.match(source('components/TransitMap.tsx'),/customAttribution:.*© OpenStreetMap contributors/);
 });
 
-test('vehicle sources have no floating text layers', () => {
+test('only trains have collision-aware labels', () => {
   const map = source('components/TransitMap.tsx');
-  assert.doesNotMatch(map, /type: 'symbol',\s*source: '(vehicles|trains)-src'/);
+  assert.match(map, /id: 'trains-label'[\s\S]*minzoom: 11.2/);
+  const { trainLabel } = load('network');
+  assert.equal(trainLabel(' 5222 ', 'B'), '5222');
+  assert.equal(trainLabel(' ', 'BK'), 'BK');
+  assert.equal(trainLabel(null, 'S'), 'S');
+  assert.equal(trainLabel(null), '');
+  assert.doesNotMatch(map, /type: 'symbol',\s*source: 'vehicles-src'/);
 });
 
 test('motion follows bends, limits stalls and rejects backward jitter', () => {
@@ -309,4 +315,46 @@ test('motion follows bends, limits stalls and rejects backward jitter', () => {
   const b = createAnimatedEntry({...v,dist_m:90},patterns,100,a);
   advanceVehicle(b,pts,116,false);
   assert.ok(b.distance >= before && b.distance < before+1);
+});
+
+test('traffic expressions suppress green before z12 and preserve slowdowns', () => {
+  const {trafficOpacity} = load('network');
+  const expr = createPropertyExpression(trafficOpacity, latest.paint_line['line-opacity']);
+  assert.equal(expr.result,'success');
+  const at = (zoom,ratio)=>expr.value.evaluate({zoom},{properties:{congestion_ratio:ratio}});
+  assert.equal(at(11.99,.75),0);
+  assert.ok(at(16,1)<=.14 && at(12,.75)>0);
+  assert.ok(at(11,.45)>0 && at(11,.44)>0);
+  const map = source('components/TransitMap.tsx');
+  assert.ok(map.indexOf("id: 'traffic-corridors-line'") < map.indexOf("'routes-rail-casing'"));
+});
+
+test('wakes follow rail bends and bus samples expire on jumps', () => {
+  const { railWake, sampleBus } = load('polylineAnim');
+  const pts = [[0,0,0],[1,0,100],[1,1,200]].map(([lon,lat,cum_dist_m])=>({lon,lat,cum_dist_m}));
+  const parts = railWake(120,pts,30);
+  assert.equal(parts.length,3);
+  assert.deepEqual(parts[0][1],[1,0]);
+  const history = [];
+  for(let i=0;i<10;i++) sampleBus(history,[i/10000,0]);
+  assert.equal(history.length,6);
+  assert.equal(history[0][0],.0004);
+  sampleBus(history,[1,0]);
+  assert.deepEqual(history,[[1,0]]);
+});
+
+test('temperature weights clamp and missing readings contribute nothing', () => {
+  const { heatWeight } = load('flow');
+  assert.deepEqual([null,undefined,NaN,20,22,29,36,40].map(heatWeight),[0,0,0,0,0,.5,1,1]);
+});
+
+test('wind interpolates downwind vectors with exact matches and calm air', () => {
+  const { vector, interpolateWind } = load('flow');
+  const west = vector(12,'W'), north = vector(8,'N');
+  assert.ok(Math.abs(west.x-12)<1e-8 && Math.abs(north.y-8)<1e-8);
+  assert.equal(vector(null,'E'),null);
+  assert.deepEqual(vector(0,null),{x:0,y:0});
+  const sites = [{x:0,y:0,v:west},{x:2,y:0,v:north}];
+  assert.deepEqual(interpolateWind(sites,0,0),west);
+  assert.ok(Math.abs(interpolateWind(sites,1,0).x-6)<1e-8);
 });

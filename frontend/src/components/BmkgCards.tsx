@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { Forecast, Warning } from '@/hooks/useBmkg';
-import { wib } from '@/lib/hazards';
+import { wib, wind } from '@/lib/hazards';
 
 function measured(value: number | null, unit: string) {
   return value == null ? '—' : value + unit;
@@ -16,7 +16,7 @@ export const BmkgCards = memo(function BmkgCards({ items }: { items: (Forecast |
             <>
               <b className="text-on-surface">{item.village || item.code} · {item.city}</b>
               <p>{item.condition || '—'} · {measured(item.temperature, ' °C')} · RH {measured(item.humidity, '%')}</p>
-              <p>Angin {item.direction || ''} {measured(item.wind, ' km/jam')}</p>
+              <p>Angin {wind(item.direction).label} {measured(item.wind, ' km/jam')}</p>
               <p>Berlaku {wib(item.valid)}</p>
             </>
           ) : (

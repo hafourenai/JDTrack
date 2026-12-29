@@ -81,28 +81,15 @@
 }
 
 
-/* Only the canvas is filtered. MapLibre credits and popups are sibling elements. */
-/* Use dark terrain in both themes and lift the midtones without clipping roads. */
-.transit-map { --optic-invert: 1; }
-.dark .transit-map { --optic-invert: 0; }
-[data-optic="FLIR"] canvas {
-  filter: invert(var(--optic-invert)) brightness(1.65) sepia(0.64) hue-rotate(-38deg) saturate(3.2);
-}
-[data-optic="NVG"] canvas {
-  filter: invert(var(--optic-invert)) grayscale(1) brightness(1.6) sepia(1) hue-rotate(62deg) saturate(3);
-}
-[data-optic="CRT"]::after, [data-optic="NVG"]::after {
+[data-optic]::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 1;
   pointer-events: none;
-  background: radial-gradient(ellipse, transparent 50%, rgb(0 14 5 / 42%));
+  box-shadow: inset 0 0 28px rgb(15 118 110 / 14%);
 }
-[data-optic="CRT"]::after {
-  background: repeating-linear-gradient(transparent 0 2px, rgb(8 12 26 / 13%) 2px 3px),
-    radial-gradient(ellipse, transparent 55%, rgb(5 8 16 / 28%));
-}
+[data-optic="FLIR"]::after { box-shadow: inset 0 0 28px rgb(234 88 12 / 18%); }
+[data-optic="CRT"]::after { box-shadow: inset 0 0 24px rgb(76 29 149 / 14%); }
 .hazard-popup .maplibregl-popup-content {
   color: #182334;
   white-space: pre-line;

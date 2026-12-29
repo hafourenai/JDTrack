@@ -62,3 +62,28 @@ test('BMKG time preserves seconds and source, missing measurements are explicit'
   assert.equal(safeShake(url), url);
   assert.equal(safeShake(url.replace('.id/', '.id.example/')), null);
 });
+
+test('situational presets clear unrelated feeds', () => {
+  const { preset } = load('hazards');
+  assert.deepEqual(preset('Normal'), { metric:'off', fire:false, alerts:false, quakes:false });
+  assert.deepEqual(preset('FLIR'), { metric:'temperature', fire:true, alerts:false, quakes:false });
+  assert.deepEqual(preset('NVG'), { metric:'combined', fire:false, alerts:true, quakes:false });
+  assert.deepEqual(preset('CRT'), { metric:'off', fire:false, alerts:false, quakes:true });
+});
+
+test('wind points downwind only for known bearings', () => {
+  const { wind } = load('hazards');
+  assert.equal(wind('W').angle, 90);
+  assert.equal(wind('NNE').angle, 202.5);
+  assert.match(wind('se').label, /tenggara/);
+  for (const d of ['CALM','VAR','?',null]) assert.equal(wind(d).angle, null);
+});
+
+test('disabled, missing and invalid forecast points remain distinct', () => {
+  const { points, feedError } = load('hazards');
+  assert.match(feedError('disabled'), /dinonaktifkan/);
+  assert.equal(feedError('ok'), '');
+  assert.deepEqual(points([]), []);
+  const point = coordinates => ({geometry:{type:'Point',coordinates},properties:{code:'x'}});
+  assert.deepEqual(points([[],[null,0],[181,0],[0,91],[0,0]].map(point)), [point([0,0])]);
+});

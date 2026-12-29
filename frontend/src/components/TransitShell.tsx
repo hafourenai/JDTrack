@@ -1177,7 +1177,7 @@ export function TransitShell() {
         </aside>
 
         <div className="relative flex flex-col items-center p-1 gap-1 rounded-2xl bg-surface border border-outline shadow-sm">
-          {themeReady && <MapTools mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow} />}
+          {themeReady && <MapTools counts={meta?.counts_by_source} mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow} />}
           <button
             type="button"
             aria-label="Toggle tampilan 2D atau 3D"

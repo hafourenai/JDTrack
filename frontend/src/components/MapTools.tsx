@@ -9,17 +9,20 @@ import { useHazard } from '@/hooks/useHazard';
 import { useForecastLayer } from '@/hooks/useForecastLayer';
 import { metrics, preset, wib, type Metric, type Mode } from '@/lib/hazards';
 import { useVoiceCommands } from '@/hooks/useVoiceCommands';
-import { places, type Command } from '@/lib/voice';
+import { API_BASE } from '@/lib/env';
+import { report } from '@/lib/briefing';
+import { places, type Counts, type Command } from '@/lib/voice';
 import type { ThemePreference } from '@/types/transit';
 
 type Props = {
+  counts?: Counts;
   mapRef: MutableRefObject<MapLibreMap | null>;
   theme: (value: ThemePreference) => void;
   traffic: (value: boolean) => void;
   breakFollow: () => void;
 };
 
-export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
+export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('Normal');
   const earthquakes = useHazard(mapRef, 'earthquakes');
@@ -58,8 +61,18 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
   ].filter(Boolean).join(' · ');
 
   const [lang, setLang] = useState('id-ID');
-  const voice = useVoiceCommands((command: Command) => {
+  const voice = useVoiceCommands((command: Command, signal) => {
     switch (command.type) {
+      case 'forecast':
+      case 'report':
+        return report(command, async path => {
+          try {
+            signal.throwIfAborted();
+            const response = await fetch(API_BASE + '/api/osint/' + path, {signal, cache:'no-store'});
+            if (response.ok) return await response.json();
+          } catch { /* Keep independent sections readable on a partial failure. */ }
+          return {status:'unavailable'};
+        }, counts);
       case 'view': {
         breakFollow();
         const reset = command.value === 'jabodetabek';
@@ -78,7 +91,7 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
     }
     const names = { traffic: 'Lalu lintas', earthquakes: 'Gempa', wildfires: 'Karhutla',
       bmkg: 'Gempa BMKG', weather: 'Cuaca BMKG', warnings: 'Peringatan BMKG' };
-    return names[command.type] + (command.value ? ' · aktif' : ' · nonaktif');
+    return names[command.type] + (command.value ? ' · diminta' : ' · nonaktif');
   });
   function close() {
     voice.stop();
@@ -105,11 +118,37 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
         </span>
       )}
       {open && (
-        <section aria-label="Pengaturan peta" onKeyDown={e => { if (e.key === 'Escape') close(); }}
+        <section aria-label="Pengaturan peta"
           className="absolute right-12 bottom-0 md:bottom-16 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto custom-scroll rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-sm">Lapisan & filter</h2>
             <button type="button" aria-label="Tutup pengaturan" onClick={close}><X size={16} /></button>
+          </div>
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <button type="button" aria-label="Ringkasan Suara tanpa mikrofon" onClick={voice.brief}
+                className="min-h-11 flex-1 bg-secondary-container text-on-secondary-container rounded-lg font-semibold">
+                Ringkasan Suara
+              </button>
+              <button type="button" aria-label="Stop Audio dan mikrofon" onClick={() => voice.stop(true)}
+                className="min-h-11 min-w-11 px-2 border border-outline rounded-lg">Stop Audio</button>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" aria-pressed={voice.listening} aria-label="Mikrofon perintah suara"
+                onClick={() => voice.listen(lang)}
+                className="min-h-11 min-w-11 flex items-center justify-center flex-1 gap-2 rounded-lg bg-surface-container">
+                <Mic size={16} />{voice.listening ? 'Mendengarkan · Stop' : 'Tekan dan bicara'}
+              </button>
+              <select aria-label="Bahasa perintah" value={lang} disabled={voice.listening}
+                onChange={e => setLang(e.target.value)} className="bg-surface border border-outline px-2 rounded-lg">
+                <option value="id-ID">ID</option><option value="en-US">EN</option>
+              </select>
+            </div>
+            <p aria-live="polite" aria-atomic="true" className="whitespace-pre-line leading-5 break-words">{voice.feedback}</p>
+            <p aria-live="assertive" aria-atomic="true">{voice.error}</p>
+            <p className="text-[11px] text-on-surface-variant">
+              Coba “bantuan” atau “cuaca Depok”. Esc berhenti. Browser dapat memproses suara secara daring.
+            </p>
           </div>
           <div role="group" aria-label="Mode situasi" className="grid grid-cols-4 p-1 rounded-xl bg-surface-container">
             {(['Normal', 'FLIR', 'NVG', 'CRT'] as const).map(value => (
@@ -164,27 +203,6 @@ export function MapTools({ mapRef, theme, traffic, breakFollow }: Props) {
               </div>
             ))}
           </fieldset>
-          <div className="border-t border-outline pt-3 space-y-2">
-            <div className="flex items-center gap-2">
-              <button type="button" disabled={!!voice.reason} aria-pressed={voice.listening}
-                onClick={() => voice.listen(lang)}
-                className="flex items-center justify-center flex-1 gap-2 rounded-lg bg-secondary-container text-on-secondary-container py-2 disabled:opacity-60">
-                <Mic size={15} />{voice.listening ? 'Mendengarkan · Stop' : 'Tekan & bicara'}
-              </button>
-              <select aria-label="Bahasa perintah" value={lang} disabled={voice.listening}
-                onChange={e => setLang(e.target.value)} className="bg-surface border border-outline p-1 rounded-lg">
-                <option value="id-ID">ID</option><option value="en-US">EN</option>
-              </select>
-            </div>
-            <p aria-live="polite" className="text-[11px] leading-4 text-on-surface-variant break-words">
-              {voice.reason || voice.feedback || (lang === 'id-ID'
-                ? '“Ke Depok” · “Nyalakan gempa” · “NVG”'
-                : '“Fly to Bogor” · “Traffic off” · “Dark theme”')}
-            </p>
-            {!voice.reason && <p className="text-[10px] text-on-surface-variant">
-              Browser dapat memproses suara melalui layanan daring.
-            </p>}
-          </div>
         </section>
       )}
     </>

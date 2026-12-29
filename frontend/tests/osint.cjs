@@ -10,7 +10,7 @@ function load(name) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   });
   const out = {};
-  new Function('exports', outputText)(out);
+  new Function('exports', 'require', outputText)(out, path => load(path.replace('./','')));
   return out;
 }
 
@@ -86,4 +86,78 @@ test('disabled, missing and invalid forecast points remain distinct', () => {
   assert.deepEqual(points([]), []);
   const point = coordinates => ({geometry:{type:'Point',coordinates},properties:{code:'x'}});
   assert.deepEqual(points([[],[null,0],[181,0],[0,91],[0,0]].map(point)), [point([0,0])]);
+});
+
+test('status requests preserve area and explicit layer commands', () => {
+  const { parseVoice } = load('voice');
+  for (const [phrase, value] of [['cuaca Depok','depok'],['suhu Bekasi','bekasi'],
+    ['angin Jakarta Pusat','jakarta pusat'],['kelembapan Tangerang','tangerang'],['hujan Bogor','bogor']])
+    assert.deepEqual(parseVoice(phrase), {type:'forecast',value});
+  for (const [phrase,value] of [['peringatan dini','warnings'],['cuaca ekstrem','warnings'],
+    ['gempa terbaru','quake'],['cek gempa','quake'],['ringkasan armada','fleet'],
+    ['status lalu lintas','fleet'],['bantuan','help']])
+    assert.deepEqual(parseVoice(phrase),{type:'report',value});
+  for (const [phrase,value] of [['mode suhu','FLIR'],['angin','NVG'],['mode cuaca','NVG'],['mode gempa','CRT']])
+    assert.deepEqual(parseVoice(phrase),{type:'mode',value});
+});
+
+test('fleet distinguishes every source and unknown state', () => {
+  const { fleet } = load('voice');
+  assert.match(fleet(), /tidak tersedia/);
+  assert.match(fleet({live_gps:1,crowd:2,schedule_traffic_sim:3,schedule_sim:4}),
+    /GPS langsung 1.*komunitas 2.*simulasi jadwal dengan lalu lintas 3.*simulasi jadwal 4/);
+});
+
+test('synthesis cancels stale speech, prefers Indonesian and tolerates missing voices', () => {
+  const { speak } = load('voice');
+  const calls = [];
+  const id = {lang:'id-ID'};
+  const synth = {cancel:()=>calls.push('cancel'),getVoices:()=>[{lang:'en-US'},id],speak:u=>calls.push(u)};
+  class Utterance { constructor(text){this.text=text;} }
+  speak('tes', synth, Utterance);
+  assert.equal(calls[0],'cancel');
+  assert.equal(calls[1].voice,id);
+  synth.getVoices = () => [];
+  speak('dua', synth, Utterance);
+  assert.equal(calls[3].lang,'id-ID');
+  speak('stop', undefined, undefined);
+});
+
+test('briefings match villages, report active headlines and select newest quake with explicit source', async () => {
+  const { report } = load('briefing');
+  const data = {
+    'bmkg/weather':{status:'ok',items:[{city:'Kota Depok',village:'Pancoran Mas',wind:6.3,direction:'W',condition:'Hujan Ringan',valid:'2026-12-29T08:00:00Z'}]},
+    'bmkg/warnings':{status:'ok',items:[{headline:'Petir',areas:['Bogor']}]},
+    'bmkg/earthquakes':{status:'disabled'},
+    earthquakes:{status:'ok',features:[1,2].map(time=>({properties:{time,place:'Lokasi '+time,mag:3,depth:4}}))}
+  };
+  const read = async key => data[key];
+  assert.match(await report({type:'forecast',value:'depok'},read),/Pancoran Mas.*Hujan Ringan.*6.3 km.jam dari barat.*WIB.*Sumber: BMKG/s);
+  assert.match(await report({type:'forecast',value:'bogor'},read),/tidak ditemukan/);
+  assert.match(await report({type:'report',value:'warnings'},read),/1 peringatan.*Petir.*Bogor.*Sumber: BMKG/s);
+  assert.match(await report({type:'report',value:'quake'},read),/dinonaktifkan.*Lokasi 2.*Magnitudo 3.*4 km.*USGS/s);
+  data['bmkg/warnings'].items = [];
+  assert.match(await report({type:'report',value:'warnings'},read),/Tidak ada peringatan aktif/);
+});
+
+test('listening prompt can finish before opening microphone', () => {
+  const { speak } = load('voice');
+  let started = false;
+  let prompt;
+  const synth = {cancel(){},getVoices:()=>[],speak:u=>{prompt=u;}};
+  speak('Mendengarkan',synth,class {},()=>{started=true;});
+  assert.equal(started,false);
+  prompt.onend();
+  assert.equal(started,true);
+});
+
+test('briefing works with all feeds off and never requests microphone or map layers', async () => {
+  const { report } = load('briefing');
+  const calls = [];
+  const result = await report({type:'report',value:'all'}, async key => {
+    calls.push(key);
+    return {status:'disabled'};
+  }, {schedule_sim:9});
+  assert.deepEqual(calls,['bmkg/weather','bmkg/warnings','bmkg/earthquakes','earthquakes']);
+  assert.match(result,/dinonaktifkan.*GPS langsung 0.*simulasi jadwal 9/s);
 });

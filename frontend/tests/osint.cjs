@@ -246,3 +246,28 @@ test('both themes keep AA contrast for signal text, motion controls and readable
     }
   }
 });
+
+test('commuter labels retain mode presets and Indonesian voice aliases', () => {
+  const { modeLabels, preset } = load('hazards');
+  const { parseVoice } = load('voice');
+  for (const [key,label,alias] of [['Normal','Normal','mode normal'],['FLIR','Suhu','mode suhu'],
+    ['NVG','Cuaca & Angin','mode cuaca'],['CRT','Gempa','mode gempa']]) {
+    assert.equal(modeLabels[key],label);
+    for (const phrase of [alias,key.toLowerCase()]) {
+      const command = parseVoice(phrase);
+      assert.deepEqual(command,{type:'mode',value:key});
+      assert.deepEqual(preset(command.value),preset(key));
+    }
+  }
+});
+
+test('rail filters distinguish LRT Jabodebek from LRT Jakarta by route namespace', () => {
+  const { adaptCore } = load('staticAdapter');
+  const routes = [{route_id:'LRT:BK',operator_code:'LRTJ'},
+    {route_id:'LRTJ:PG',operator_code:'LRTJKT',mode:'LRT'}];
+  assert.deepEqual(adaptCore({routes}).routes.map(r=>r.mode),['LRT','LRTJ']);
+});
+
+test('custom basemaps retain an explicit OSM credit even without source metadata', () => {
+  assert.match(source('components/TransitMap.tsx'),/customAttribution:.*© OpenStreetMap contributors/);
+});

@@ -10,7 +10,8 @@ function badge(p: Forecast, metric: Metric) {
   const temp = p.temperature;
   const color = metric === 'temperature' ? temp == null ? '#475569' :
     temp < 26 ? '#0369a1' : temp < 32 ? '#a34a05' : '#b91c1c' :
-    metric === 'humidity' ? '#0f766e' : metric !== 'wind' && rain ? '#1d4ed8' : '#334155';
+    metric === 'humidity' ? (p.humidity == null ? '#475569' : p.humidity < 60 ? '#45617a' :
+      p.humidity < 80 ? '#006077' : '#006644') : metric !== 'wind' && rain ? '#1d4ed8' : '#334155';
   const speed = p.wind == null ? '—' : p.wind + ' km/jam';
   const lines = metric === 'temperature' ? [temp == null ? '—' : temp + '°C'] :
     metric === 'humidity' ? [p.humidity == null ? '—' : p.humidity + '%'] :

@@ -731,7 +731,10 @@ export function TransitMap({
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || isOpenFreeMap(theme)) return;
-    const credits = new maplibregl.AttributionControl({ compact: false });
+    const credits = new maplibregl.AttributionControl({
+      compact: false,
+      customAttribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>',
+    });
     map.addControl(credits, 'bottom-left');
     return () => {
       if (mapInstanceRef.current) map.removeControl(credits);

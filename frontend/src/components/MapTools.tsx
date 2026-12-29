@@ -1,20 +1,42 @@
 'use client';
 
-import { useEffect, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Mic, SlidersHorizontal, X } from 'lucide-react';
 import { useBmkg } from '@/hooks/useBmkg';
 import { BmkgCards } from './BmkgCards';
 import { useHazard } from '@/hooks/useHazard';
 import { useForecastLayer } from '@/hooks/useForecastLayer';
-import { metrics, preset, wib, type Metric, type Mode } from '@/lib/hazards';
+import { metrics, modeLabels, preset, wib, type Metric, type Mode } from '@/lib/hazards';
 import { useVoiceCommands } from '@/hooks/useVoiceCommands';
 import { API_BASE } from '@/lib/env';
 import { report } from '@/lib/briefing';
 import { places, type Counts, type Command } from '@/lib/voice';
 import type { ThemePreference } from '@/types/transit';
 
+export type Tool = 'layers' | 'voice' | null;
+
+const descriptions = {
+  Normal: 'Peta utama · Transit dan lalu lintas',
+  FLIR: 'Suhu udara BMKG dan titik panas NASA FIRMS',
+  NVG: 'Kondisi, hujan, angin dan peringatan dini BMKG',
+  CRT: 'Gempa BMKG dan USGS',
+};
+
+function Scale({ metric }: { metric: Metric }) {
+  const temperature = metric === 'temperature';
+  if (!temperature && metric !== 'humidity') return null;
+  const colors = temperature ? ['#0369a1','#a34a05','#b91c1c'] : ['#45617a','#006077','#006644'];
+  const labels = temperature ? ['<26 °C','26–<32 °C','≥32 °C'] : ['<60%','60–<80%','≥80%'];
+  return <div className="flex text-center text-xs">
+    {labels.map((label,i) => <span key={label} className="flex-1 pt-1 border-t-4" style={{borderColor:colors[i]}}>{label}</span>)}
+  </div>;
+}
+
 type Props = {
+  panel: Tool;
+  selectPanel: (value: Tool) => void;
+  children: React.ReactNode;
   counts?: Counts;
   mapRef: MutableRefObject<MapLibreMap | null>;
   theme: (value: ThemePreference) => void;
@@ -22,8 +44,9 @@ type Props = {
   breakFollow: () => void;
 };
 
-export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props) {
-  const [open, setOpen] = useState(false);
+export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, traffic, breakFollow }: Props) {
+  const layersOpen = panel === 'layers';
+  const voiceOpen = panel === 'voice';
   const [mode, setMode] = useState<Mode>('Normal');
   const earthquakes = useHazard(mapRef, 'earthquakes');
   const wildfires = useHazard(mapRef, 'wildfires');
@@ -50,7 +73,7 @@ export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props)
   const legend = [
     weather.enabled && (metric === 'temperature' ? '°C · biru <26 · jingga 26–<32 · merah ≥32' :
       metric === 'humidity' ? 'Kelembapan %' :
-      [metric !== 'wind' && 'Biru tua: hujan', metric !== 'condition' && 'Panah menuju · km/jam'].filter(Boolean).join(' · ')),
+      [metric !== 'wind' && 'Biru tua: hujan', metric !== 'condition' && '↑ Arah tujuan angin · km/jam'].filter(Boolean).join(' · ')),
     weather.enabled && weather.items[0] && (weather.items[0].village + ' · berlaku ' +
       wib(weather.items[0].valid) + ' · terbit ' + wib(weather.items[0].issued)),
     wildfires.enabled && 'FIRMS · titik panas',
@@ -80,7 +103,7 @@ export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props)
           ...(reset && { bearing: 0, pitch: 0 }), duration: 550 });
         return 'Peta · ' + command.value;
       }
-      case 'mode': applyMode(command.value); return 'Mode · ' + command.value;
+      case 'mode': applyMode(command.value); return 'Mode · ' + modeLabels[command.value];
       case 'theme': theme(command.value); return 'Tema · ' + command.value;
       case 'bmkg': bmkg.setEnabled(command.value); break;
       case 'weather': chooseMetric(command.value ? 'condition' : 'off'); break;
@@ -94,8 +117,7 @@ export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props)
     return names[command.type] + (command.value ? ' · diminta' : ' · nonaktif');
   });
   function close() {
-    voice.stop();
-    setOpen(false);
+    selectPanel(null);
   }
 
   useEffect(() => {
@@ -105,36 +127,50 @@ export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props)
     return () => { delete container.dataset.optic; };
   }, [mode, mapRef]);
 
+  // The drawer can also be dismissed by switching navigation tabs.
+  const wasVoiceOpen = useRef(false);
+  useEffect(() => {
+    if (wasVoiceOpen.current && !voiceOpen) voice.stop();
+    wasVoiceOpen.current = voiceOpen;
+  }, [voiceOpen]);
+
+  const credit = weather.enabled || warnings.enabled || bmkg.enabled;
   return (
     <>
-      <button type="button" title="Lapisan & filter" aria-label="Lapisan & filter" aria-expanded={open}
-        onClick={() => open ? close() : setOpen(true)}
-        className="grid place-items-center w-8 h-8 rounded-lg hover:bg-surface-container aria-expanded:bg-secondary-container">
-        <SlidersHorizontal className="w-4 h-4" />
+      <button type="button" aria-label="Lapisan & Cuaca" aria-expanded={layersOpen}
+        onClick={() => selectPanel(layersOpen ? null : 'layers')} className="tool-toggle">
+        <SlidersHorizontal size={17} /><span>Lapisan<span className="hidden sm:inline"> & Cuaca</span></span>
       </button>
-      {legend && !open && (
-        <span className="absolute bottom-full mb-2 right-0 rounded-lg bg-surface px-2 py-1 border border-outline text-[11px] w-[min(240px,65vw)] pointer-events-none">
-          <b>{mode}</b> · {legend}
-        </span>
+      <button type="button" aria-label="Suara" aria-expanded={voiceOpen}
+        onClick={() => selectPanel(voiceOpen ? null : 'voice')} className="tool-toggle">
+        <Mic size={17} />Suara
+      </button>
+      {legend && (
+        <div className="map-key" aria-label="Legenda aktif">
+          <b>{weather.enabled && metric !== preset(mode).metric ? metrics[metric] : modeLabels[mode]}</b>
+          {credit && <strong>Sumber: BMKG</strong>}
+          {wildfires.enabled && <span>FIRMS</span>}
+          {earthquakes.enabled && <span>USGS</span>}
+        </div>
       )}
-      {open && (
-        <section aria-label="Pengaturan peta"
-          className="absolute right-12 bottom-0 md:bottom-16 z-10 w-[min(280px,calc(100vw-72px))] max-h-[calc(100dvh-160px)] overflow-auto custom-scroll rounded-2xl p-3 border border-outline bg-surface shadow-sm text-xs space-y-3">
+      {panel && (
+        <section className="tool-panel custom-scroll" aria-label={voiceOpen ? 'Asisten suara' : 'Lapisan & Cuaca'}>
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-sm">Lapisan & filter</h2>
-            <button type="button" aria-label="Tutup pengaturan" onClick={close}><X size={16} /></button>
+            <h2 className="font-headline font-bold text-lg">{voiceOpen ? 'Suara' : 'Lapisan & Cuaca'}</h2>
+            <button type="button" className="grid place-items-center w-11 h-11" aria-label="Tutup panel" onClick={close}><X size={18} /></button>
           </div>
-          <div className="space-y-2">
+          {voiceOpen ? (
+          <div className="space-y-3">
             <div className="flex gap-2">
               <button type="button" aria-label="Ringkasan Suara tanpa mikrofon" onClick={voice.brief}
-                className="min-h-11 flex-1 bg-secondary-container text-on-secondary-container rounded-lg font-semibold">
+                className="min-h-11 flex-1 bg-primary text-on-primary rounded-lg font-semibold">
                 Ringkasan Suara
               </button>
               <button type="button" aria-label="Stop Audio dan mikrofon" onClick={() => voice.stop(true)}
-                className="min-h-11 min-w-11 px-2 border border-outline rounded-lg">Stop Audio</button>
+                className="min-h-11 min-w-11 px-2 border border-outline rounded-lg">Stop · Esc</button>
             </div>
             <div className="flex gap-2">
-              <button type="button" aria-pressed={voice.listening} aria-label="Mikrofon perintah suara"
+              <button type="button" aria-pressed={voice.listening} aria-label="Tekan dan bicara · Mikrofon perintah suara"
                 onClick={() => voice.listen(lang)}
                 className="min-h-11 min-w-11 flex items-center justify-center flex-1 gap-2 rounded-lg bg-surface-container">
                 <Mic size={16} />{voice.listening ? 'Mendengarkan · Stop' : 'Tekan dan bicara'}
@@ -144,32 +180,34 @@ export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props)
                 <option value="id-ID">ID</option><option value="en-US">EN</option>
               </select>
             </div>
-            <p aria-live="polite" aria-atomic="true" className="whitespace-pre-line leading-5 break-words">{voice.feedback}</p>
-            <p aria-live="assertive" aria-atomic="true">{voice.error}</p>
+            <p aria-live="polite" aria-atomic="true" className="whitespace-pre-line leading-6 text-sm break-words select-text bg-surface-container rounded-lg p-3 text-on-surface">{voice.feedback || 'Dengarkan ringkasan tanpa mikrofon atau tekan dan bicara.'}</p>
+            <p className="text-error font-medium" aria-live="assertive" aria-atomic="true">{voice.error}</p>
             <p className="text-[11px] text-on-surface-variant">
               Coba “bantuan” atau “cuaca Depok”. Esc berhenti. Browser dapat memproses suara secara daring.
             </p>
           </div>
-          <div role="group" aria-label="Mode situasi" className="grid grid-cols-4 p-1 rounded-xl bg-surface-container">
+          ) : (
+          <>
+          <div role="group" aria-label="Mode situasi" className="grid gap-1">
             {(['Normal', 'FLIR', 'NVG', 'CRT'] as const).map(value => (
               <button type="button" key={value} aria-pressed={value === mode} onClick={() => applyMode(value)}
-                className="py-2 rounded-lg font-medium aria-pressed:bg-surface aria-pressed:text-secondary aria-pressed:shadow-sm">
-                {value}
+                className="text-left rounded-lg p-2 border border-transparent hover:bg-surface-container aria-pressed:bg-primary-container aria-pressed:border-primary aria-pressed:text-on-primary-container">
+                <span className="flex justify-between font-semibold text-sm">{modeLabels[value]}
+                  {value !== 'Normal' && <small className="font-medium">{value}</small>}</span>
+                {descriptions[value]}
               </button>
             ))}
           </div>
-          <p className="leading-5">FLIR · Suhu BMKG dan titik panas NASA FIRMS.<br />
-            NVG · Kondisi, angin dan peringatan BMKG.<br />
-            CRT · Gempa BMKG dan USGS.<br />
-            Prakiraan per wilayah, bukan radar atau sensor kamera IR/NVG. Normal mematikan lapisan situasi.
-          </p>
+          <p className="text-on-surface-variant">Prakiraan per wilayah, bukan radar atau sensor kamera. Normal mematikan lapisan situasi.</p>
+          {children}
           <label className="block">Cuaca BMKG
             <select className="block w-full rounded-lg bg-surface border border-outline p-2 mt-1"
               value={metric} onChange={e => chooseMetric(e.target.value as Metric)}>
               {Object.entries(metrics).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
-          {legend && <p className="leading-5 font-medium">{legend}</p>}
+          <Scale metric={metric} />
+          {legend && <p className="leading-5 p-2 rounded-lg bg-surface-container">{legend}</p>}
           {([['Gempa USGS', earthquakes], ['NASA FIRMS / Hotspot', wildfires]] as const).map(([label, layer]) => (
             <div key={label}>
               <label className="flex items-center gap-2 cursor-pointer font-medium">
@@ -203,6 +241,8 @@ export function MapTools({ counts, mapRef, theme, traffic, breakFollow }: Props)
               </div>
             ))}
           </fieldset>
+          </>
+          )}
         </section>
       )}
     </>

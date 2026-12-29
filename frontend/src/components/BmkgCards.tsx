@@ -8,16 +8,21 @@ function measured(value: number | null, unit: string) {
 
 export const BmkgCards = memo(function BmkgCards({ items }: { items: (Forecast | Warning)[] }) {
   return (
-    <div className="space-y-2 mt-2 text-[11px] leading-4">
+    <div className="space-y-2 mt-2 text-xs leading-5">
       {items.map((item, index) => (
         <article key={'code' in item ? item.code : item.issued + index}
-          className="p-2.5 bg-surface-container rounded-lg text-on-surface-variant">
+          className="p-3 border border-outline bg-surface rounded-lg text-on-surface-variant">
           {'code' in item ? (
             <>
-              <b className="text-on-surface">{item.village || item.code} · {item.city}</b>
-              <p>{item.condition || '—'} · {measured(item.temperature, ' °C')} · RH {measured(item.humidity, '%')}</p>
-              <p>Angin {wind(item.direction).label} {measured(item.wind, ' km/jam')}</p>
-              <p>Berlaku {wib(item.valid)}</p>
+              <h3 className="font-headline text-sm font-bold text-on-surface">{item.village || item.code}</h3>
+              <p>{item.city}</p>
+              <div className="flex gap-2 items-center justify-between my-2">
+                <strong className="text-2xl text-on-surface">{measured(item.temperature, ' °C')}</strong>
+                <span className="bg-secondary-container text-on-secondary-container rounded-md px-2 py-1">{item.condition || '—'}</span>
+              </div>
+              <p>Kelembapan <b>{measured(item.humidity, '%')}</b></p>
+              <p>Angin <b>{measured(item.wind, ' km/jam')}</b> {wind(item.direction).label}</p>
+              <p className="mt-2 pt-2 border-t border-outline">Berlaku {wib(item.valid)}</p>
             </>
           ) : (
             <>

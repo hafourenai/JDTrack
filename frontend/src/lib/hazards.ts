@@ -57,6 +57,10 @@ export function safeShake(value: unknown) {
     ? value : null;
 }
 
+export const modeLabels: Record<Mode, string> = {
+  Normal: 'Normal', FLIR: 'Suhu', NVG: 'Cuaca & Angin', CRT: 'Gempa',
+};
+
 export const metrics = {
   off: 'Mati', temperature: 'Suhu (°C)', humidity: 'Kelembapan (%)',
   wind: 'Angin', condition: 'Kondisi / Hujan', combined: 'Kondisi + angin (NVG)',

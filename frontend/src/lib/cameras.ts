@@ -36,9 +36,7 @@ export function selectedCamera(rows: CctvCamera[], id: string | null) {
 }
 
 export function cameraSummary(rows: CctvCamera[], includeAll: boolean) {
-  return rows.length + ' kamera' + (includeAll
-    ? ' · ' + rows.filter(row => row.featured === false).length + ' non-unggulan'
-    : ' unggulan');
+  return rows.length + (includeAll ? ' kamera' : ' kamera unggulan');
 }
 
 export function cameraLabel(camera: CctvCamera) {

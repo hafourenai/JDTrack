@@ -430,7 +430,8 @@ test('one weather selector drives the HUD and wind without a preset', () => {
   assert.match(forecastText({code:'test', village:null, city:null}), /^test/);
   const tools = source('components/MapTools.tsx');
   assert.doesNotMatch(tools,/Mode situasi|Lapisan & Cuaca|Cuaca Jabodetabek/);
-  assert.equal(tools.match(/<select[^>]+value=\{metric\}/gs)?.length,1);
+  assert.doesNotMatch(tools, /<select[^>]*value=\{metric\}/);
+  assert.match(tools, /<WeatherMenu metric=\{metric\} chooseMetric=\{chooseMetric\}/);
   for (const label of ['aria-label="Lapisan"', 'Animasi cuaca', 'Matikan lapisan aktif', 'Peringatan & Bencana'])
     assert.ok(tools.includes(label),label);
 });
@@ -482,4 +483,44 @@ test('rain tint compiles in both palettes below traffic', () => {
     }
   }
   assert.match(source('hooks/useForecastLayer.ts'),/map.addLayer\(rainLayer\(dark\), 'traffic-corridors-line'\)/);
+});
+
+test('BMKG menu offers six direct radios with roving focus and two-column navigation', () => {
+  const { outputText } = ts.transpileModule(source('components/MapTools.tsx'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  });
+  const out = {};
+  new Function('exports','require',outputText)(out, path =>
+    path === 'react/jsx-runtime' ? require(path) : path === '@/lib/hazards' ? load('hazards') : {});
+  const values = ['off','temperature','humidity','wind','condition','combined'];
+  const labels = ['Mati','Suhu (°C)','Kelembapan (%)','Angin','Kondisi / Hujan','Kondisi + Angin'];
+  let selected, focused;
+  const children = values.map((_,i) => ({ focus: () => { focused = i; } }));
+  for (const [i, metric] of values.entries()) {
+    const group = out.WeatherMenu({ metric, chooseMetric: value => { selected = value; } });
+    assert.equal(group.props.role,'radiogroup');
+    assert.equal(group.props['aria-label'],'Cuaca BMKG');
+    const buttons = group.props.children;
+    assert.deepEqual(buttons.map(b => b.props.children), labels);
+    buttons.forEach(({type,props},j) => {
+      assert.equal(type,'button');
+      assert.equal(props.type,'button');
+      assert.equal(props.role,'radio');
+      assert.equal(props['aria-checked'],i === j);
+      assert.equal(props.tabIndex,i === j ? 0 : -1);
+      props.onClick();
+      assert.equal(selected,values[j]);
+    });
+    for (const [key,index] of Object.entries({
+      ArrowLeft:(i+5)%6, ArrowRight:(i+1)%6, ArrowUp:(i+4)%6, ArrowDown:(i+2)%6, Home:0, End:5,
+    })) {
+      let prevented = false;
+      selected = focused = undefined;
+      buttons[i].props.onKeyDown({key, currentTarget:{parentElement:{children}}, preventDefault(){ prevented=true; }});
+      assert.ok(prevented);
+      assert.equal(focused,index);
+      assert.equal(selected,values[index]);
+    }
+    buttons[i].props.onKeyDown({key:'Tab', preventDefault: () => assert.fail('Tab must leave the group')});
+  }
 });

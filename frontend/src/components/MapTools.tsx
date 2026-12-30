@@ -19,6 +19,44 @@ import type { ThemePreference } from '@/types/transit';
 
 export type Tool = 'layers' | 'voice' | null;
 
+const metricOptions = Object.keys(metrics) as Metric[];
+
+export function WeatherMenu({ metric, chooseMetric }: {
+  metric: Metric;
+  chooseMetric: (value: Metric) => void;
+}) {
+  return (
+    <div className="weather-menu" role="radiogroup" aria-label="Cuaca BMKG">
+      {metricOptions.map((value, index) => {
+        const active = metric === value;
+        return (
+          <button key={value} type="button" role="radio" aria-checked={active}
+            tabIndex={active ? 0 : -1} onClick={() => chooseMetric(value)}
+            onKeyDown={event => {
+              const count = metricOptions.length;
+              let next: number;
+              switch (event.key) {
+                case 'ArrowLeft': next = (index + count - 1) % count; break;
+                case 'ArrowRight': next = (index + 1) % count; break;
+                case 'ArrowUp': next = (index + count - 2) % count; break;
+                case 'ArrowDown': next = (index + 2) % count; break;
+                case 'Home': next = 0; break;
+                case 'End': next = count - 1; break;
+                default: return;
+              }
+              event.preventDefault();
+              const button = event.currentTarget.parentElement?.children[next] as HTMLButtonElement;
+              button.focus();
+              chooseMetric(metricOptions[next]);
+            }}>
+            {metrics[value]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Scale({ metric }: { metric: Metric }) {
   const temperature = metric === 'temperature';
   if (!temperature && metric !== 'humidity') return null;
@@ -214,16 +252,9 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
           </div>
           ) : (
           <>
-          {active && <button type="button" className="text-sm font-semibold text-primary py-2"
-            onClick={() => applyMode('Normal')}>Matikan lapisan aktif</button>}
-          {children}
           <section className="space-y-2 pb-3 border-b border-outline">
-            <label className="block font-semibold">Cuaca BMKG
-              <select className="block w-full rounded-lg bg-surface border border-outline p-2 mt-2 font-normal"
-                value={metric} onChange={e => chooseMetric(e.target.value as Metric)}>
-                {Object.entries(metrics).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-            </label>
+            <h3 className="font-semibold">Cuaca BMKG</h3>
+            <WeatherMenu metric={metric} chooseMetric={chooseMetric} />
             {(flow || conditions) && <button type="button" aria-pressed={animate} disabled={reduced}
               className="flex items-center gap-2 py-2 text-primary disabled:text-on-surface-variant"
               onClick={() => setPlaying(v => !v)}>
@@ -238,6 +269,9 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
               <BmkgCards items={weather.items} />
             </details>}
           </section>
+          {active && <button type="button" className="text-sm font-semibold text-primary py-2"
+            onClick={() => applyMode('Normal')}>Matikan lapisan aktif</button>}
+          {children}
           <fieldset className="space-y-2">
             <legend className="font-semibold mb-1">Peringatan & Bencana</legend>
             {hazards.map(([label, layer]) => (

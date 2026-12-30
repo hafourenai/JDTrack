@@ -11,6 +11,16 @@ export const trafficOpacity: ExpressionSpecification = [
   15, ['case', freeFlow, 0.13, 0.54],
 ];
 
-export function railOpacity(selected: string | null): ExpressionSpecification {
-  return ['case', ['boolean', ['feature-state', 'highlighted'], false], 1, selected ? 0.28 : 0.85];
+export function railPaint(dark: boolean) {
+  const bed = dark ? '#0B1120' : '#FFFFFF';
+  const width = (far: number, mid: number, near: number): ExpressionSpecification =>
+    ['interpolate', ['linear'], ['zoom'], 10, far, 13, mid, 16, near];
+  return {
+    casing: { 'line-color': bed, 'line-width': width(3, 5, 7), 'line-opacity': 0.95 },
+    core: { 'line-color': dark ? '#94A3B8' : '#334155', 'line-width': width(1.4, 3, 4.6), 'line-opacity': 0.88 },
+    ties: {
+      'line-color': bed, 'line-width': width(0.6, 1.25, 2.2), 'line-dasharray': [3, 3],
+      'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 13, 0.78, 16, 0.9] as ExpressionSpecification,
+    },
+  };
 }

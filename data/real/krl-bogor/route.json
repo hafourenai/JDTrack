@@ -11,6 +11,7 @@
   "car_length_m": 20.0,
   "dir0_headsign": "Jakarta Kota",
   "dir1_headsign": "Bogor",
+  "branch_stops": {"nambo": ["NMO", "CBN", "PDRG"]},
   "geometry_source": "osm",
   "parallel_offset_m": 4.5
 }

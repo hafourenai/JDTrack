@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from backend.geometry import build_cumulative_distances, locate_stop
-from scripts.import_timetable import load_tracks_from_dir
+from scripts.import_timetable import branch_tracks, load_tracks_from_dir
 from scripts.jabodetabek_catalog import (
+    EXTRA_STATION_ALIASES,
     KRL_BOGOR,
     KRL_CIKARANG,
     KRL_RANGKASBITUNG,
@@ -109,6 +110,10 @@ def _compute_segment_durations(preset_name: str, data_dir: Path) -> tuple[list[S
         cum = build_cumulative_distances(coords)
         dists = cum
 
+    return list(preset.stations), _segment_seconds(dists)
+
+
+def _segment_seconds(dists: list[float]) -> list[int]:
     seg_secs: list[int] = []
     for a, b in zip(dists, dists[1:]):
         dist_m = max(300.0, b - a)
@@ -116,7 +121,7 @@ def _compute_segment_durations(preset_name: str, data_dir: Path) -> tuple[list[S
         # Round to nearest 15s, minimum 90s between stations
         rounded = max(90, int(round(raw_sec / 15.0) * 15))
         seg_secs.append(rounded)
-    return list(preset.stations), seg_secs
+    return seg_secs
 
 
 def _departures_for_pattern(
@@ -180,15 +185,12 @@ def generate_krl_rows(
                 if direction_id == 0:
                     st_slice = stations[i0 : i1 + 1]
                     seg_slice = seg_runs_fwd[i0:i1]
-                    headsign = stations[i1].name
                     dir_shift = 0
                 else:
                     st_slice = list(reversed(stations[i0 : i1 + 1]))
                     seg_slice = list(reversed(seg_runs_fwd[i0:i1]))
-                    headsign = stations[i0].name
                     dir_shift = 180
 
-                n_stops = len(st_slice)
                 for dep_base in deps:
                     dep0 = dep_base + dir_shift
                     if dep0 > end_sec:
@@ -200,36 +202,70 @@ def generate_krl_rows(
                         train_no = str(ka_odd)
                         ka_odd += 2
 
-                    cur = dep0
-                    for seq, st in enumerate(st_slice):
-                        if seq == 0:
-                            arr_sec = cur
-                            dep_sec = cur
-                        elif seq == n_stops - 1:
-                            cur += seg_slice[seq - 1]
-                            arr_sec = cur
-                            dep_sec = cur
-                        else:
-                            cur += seg_slice[seq - 1]
-                            arr_sec = cur
-                            dwell = 60 if st.code in MAJOR_HUB_CODES else 30
-                            cur += dwell
-                            dep_sec = cur
+                    _append_trip(rows, st_slice, seg_slice, dep0, train_no, direction_id,
+                                 service_mask, car_count, car_length_m)
 
-                        rows.append(
-                            {
-                                "train_number": train_no,
-                                "headsign": headsign,
-                                "direction_id": direction_id,
-                                "service_mask": service_mask,
-                                "stop_id": st.code,
-                                "arrival_hhmmss": format_hhmmss(arr_sec),
-                                "departure_hhmmss": format_hhmmss(dep_sec),
-                                "car_count": car_count,
-                                "car_length_m": car_length_m,
-                            }
-                        )
+    if preset_name == "krl-bogor":
+        root = data_dir / preset_name
+        pair = branch_tracks(root).get("NMO")
+        if pair:
+            # Daily estimated service, not official Gapeka. Run times use OSM
+            # distances, cruise speed, braking allowance and the same hub dwell.
+            with (root / "stops.csv").open(encoding="utf-8-sig") as f:
+                points = {r["stop_id"]: (float(r["lon"]), float(r["lat"])) for r in csv.DictReader(f)}
+            spur = [EXTRA_STATION_ALIASES[k] for k in ("NMO", "CBN", "PDRG")]
+            through = spur + stations[code_to_idx["CTA"]:]
+            for direction, coords in pair.items():
+                calls = through[::-1] if direction else through
+                cum = build_cumulative_distances(coords)
+                runs = _segment_seconds([locate_stop(coords, cum, points[st.code]) for st in calls])
+                # 90 min headways. Stagger entry into the shared single track by 45 min.
+                trunk = sum(runs[:-3]) + sum(_dwell(st) for st in calls[1:-3]) if direction else 0
+                phase = (45 * 60 - trunk) % 5400 if direction else 0
+                for i, dep in enumerate(range(start_sec + phase, end_sec + 1, 5400)[:12]):
+                    _append_trip(rows, calls, runs, dep, f"NMO-{2*i+direction+1:02d}",
+                                 direction, 127, car_count, car_length_m)
     return rows
+
+
+def _dwell(st: StationSpec) -> int:
+    return 60 if st.code in MAJOR_HUB_CODES else 30
+
+
+def _append_trip(rows: list[dict[str, Any]], st_slice: list[StationSpec], seg_slice: list[int],
+                 dep0: int, train_no: str, direction_id: int, service_mask: int,
+                 car_count: int, car_length_m: float) -> None:
+    n_stops = len(st_slice)
+    headsign = st_slice[-1].name
+    cur = dep0
+    for seq, st in enumerate(st_slice):
+        if seq == 0:
+            arr_sec = cur
+            dep_sec = cur
+        elif seq == n_stops - 1:
+            cur += seg_slice[seq - 1]
+            arr_sec = cur
+            dep_sec = cur
+        else:
+            cur += seg_slice[seq - 1]
+            arr_sec = cur
+            dwell = _dwell(st)
+            cur += dwell
+            dep_sec = cur
+
+        rows.append(
+            {
+                "train_number": train_no,
+                "headsign": headsign,
+                "direction_id": direction_id,
+                "service_mask": service_mask,
+                "stop_id": st.code,
+                "arrival_hhmmss": format_hhmmss(arr_sec),
+                "departure_hhmmss": format_hhmmss(dep_sec),
+                "car_count": car_count,
+                "car_length_m": car_length_m,
+            }
+        )
 
 
 def main() -> None:

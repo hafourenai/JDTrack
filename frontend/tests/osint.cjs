@@ -384,3 +384,13 @@ test('journey orders stops, distinguishes dwell from travel and handles missing 
     ['Halte',undefined,'D','E',undefined,undefined]);
   assert.equal(at(100,{eta_next_stop_sec:0}).eta,0);
 });
+
+test('camera icons keep five distinct states and fail closed to degraded', () => {
+  const { cameraIcon } = load('cameraIcon');
+  const states = ['online','offline','standby','starting','degraded'];
+  const ids = states.map(status => cameraIcon(status === 'starting' ? 'online' : status,
+    status === 'starting' ? 'starting' : undefined));
+  assert.deepEqual(ids,states.map(state => 'camera-' + state));
+  assert.equal(cameraIcon('offline','starting'),'camera-starting');
+  assert.equal(cameraIcon('unknown','live'),'camera-degraded');
+});

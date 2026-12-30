@@ -1,5 +1,7 @@
 'use client';
 
+import { cameraIcon, registerCameras } from '@/lib/cameraIcon';
+
 import { freeFlow, railOpacity, trafficOpacity, trainLabel } from '@/lib/network';
 import { useEffect, useMemo, useRef } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
@@ -202,7 +204,8 @@ export function TransitMap({
         camera_id: c.camera_id,
         name: c.name,
         status: c.status,
-        visual_status: c.stream_state === 'starting' ? 'starting' : c.status,
+        icon: cameraIcon(c.status, c.stream_state),
+        selected: c.camera_id === selectedCameraIdRef.current ? 1 : 0,
       },
       geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
     })),
@@ -444,6 +447,7 @@ export function TransitMap({
 
     // 3b. Clustered CCTV layer
     if (!map.getSource('cctv-src')) {
+      registerCameras(map, isDark);
       map.addSource('cctv-src', {
         type: 'geojson',
         data: buildCameraGeoJson(),
@@ -459,8 +463,8 @@ export function TransitMap({
         filter: ['has', 'point_count'],
         layout: { visibility: cctvVis },
         paint: {
-          'circle-color': isDark ? '#003640' : '#CFFAFE',
-          'circle-stroke-color': isDark ? '#06B6D4' : '#0891B2',
+          'circle-color': isDark ? '#11192C' : '#F8FAFC',
+          'circle-stroke-color': isDark ? '#0FB5A6' : '#0F766E',
           'circle-stroke-width': 2,
           'circle-radius': ['step', ['to-number', ['get', 'point_count'], 0], 14, 10, 17, 30, 20],
         },
@@ -477,34 +481,21 @@ export function TransitMap({
           'text-font': TEXT_FONT,
           'text-size': 11,
         },
-        paint: { 'text-color': isDark ? '#ACEDFF' : '#155E75' },
+        paint: { 'text-color': isDark ? '#F8FAFC' : '#11192C' },
       });
 
       map.addLayer({
         id: 'cctv-points',
-        type: 'circle',
+        type: 'symbol',
         source: 'cctv-src',
         filter: ['!', ['has', 'point_count']],
-        layout: { visibility: cctvVis },
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 13, 5.5, 16, 7],
-          'circle-color': [
-            'match',
-            ['get', 'visual_status'],
-            'offline', '#7F1D1D',
-            'starting', '#78350F',
-            'standby', '#0C4A6E',
-            isDark ? '#003640' : '#FFFFFF',
-          ],
-          'circle-stroke-color': [
-            'match',
-            ['get', 'visual_status'],
-            'offline', '#EF4444',
-            'starting', '#F59E0B',
-            'standby', '#38BDF8',
-            isDark ? '#06B6D4' : '#0891B2',
-          ],
-          'circle-stroke-width': 2.5,
+        layout: {
+          visibility: cctvVis,
+          'icon-image': ['get', 'icon'],
+          'icon-size': ['case', ['==', ['get', 'selected'], 1], 1.25, 1],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'symbol-sort-key': ['get', 'selected'],
         },
       });
     }
@@ -737,7 +728,7 @@ export function TransitMap({
     const map = mapInstanceRef.current;
     (map?.getSource('cctv-src') as GeoJSONSource | undefined)?.setData(buildCameraGeoJson());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cameras]);
+  }, [cameras, selectedCameraId]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;

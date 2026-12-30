@@ -1,5 +1,6 @@
 'use client';
 
+import { telemetry, visibleVehicle } from '@/lib/journey';
 import { cameraIcon, registerCameras } from '@/lib/cameraIcon';
 
 import { freeFlow, railPaint, trafficOpacity, trainLabel } from '@/lib/network';
@@ -59,8 +60,7 @@ interface TransitMapProps {
   onPitchChange?: (pitch: number) => void;
 }
 
-const isEstimated = (s: VehicleState['source']) =>
-  s === 'schedule_traffic_sim' || s === 'schedule_sim';
+const isEstimated = (source: VehicleState['source']) => telemetry({ source }).isSimulated;
 
 export function TransitMap({
   theme,
@@ -838,7 +838,7 @@ export function TransitMap({
         for (const entry of animatedMapRef.current.values()) {
           const v = entry.state;
           const est = isEstimated(v.source);
-          if (!showEst && est) continue;
+          if (!visibleVehicle(v, showEst)) continue;
           if (selRoute && v.route_id !== selRoute) continue;
 
           const pts = patternMapRef.current.get(v.pattern_id);
@@ -871,9 +871,9 @@ export function TransitMap({
             trainFeatures.push({
               type: 'Feature', geometry: { type: 'LineString', coordinates },
               properties: {
-                ...properties, train_number: v.train_number?.trim() || undefined,
+                ...properties, train_number: telemetry(v).trainNumber,
                 route_short_name: route?.short_name, headsign: v.headsign,
-                train_label: trainLabel(v.train_number, route?.short_name),
+                train_label: trainLabel(telemetry(v).trainNumber, route?.short_name),
               },
             });
             trainPending ||= active;

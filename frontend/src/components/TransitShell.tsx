@@ -25,7 +25,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import { journey } from '@/lib/journey';
+import { journey, telemetry, visibleVehicle, visibleSelection, DEFAULT_SHOW_ESTIMATED } from '@/lib/journey';
 import { useTimeTheme } from '@/hooks/useTimeTheme';
 import { useTransitFeed } from '@/hooks/useTransitFeed';
 import { haversineDistanceM } from '@/lib/polylineAnim';
@@ -47,8 +47,8 @@ const SOURCE_META: Record<
     tone: 'bg-primary-container/75 border border-primary/50 text-on-primary-container',
   },
   crowd: {
-    label: 'Laporan Komunitas Aktif',
-    desc: 'Posisi terverifikasi dari telemetri penumpang aktif.',
+    label: 'Laporan pengguna',
+    desc: 'Lokasi dilaporkan pengguna; bukan jadwal resmi operator.',
     isLive: true,
     tone: 'bg-secondary-container/75 border border-crowd/50 text-on-secondary-container',
   },
@@ -59,7 +59,7 @@ const SOURCE_META: Record<
     tone: 'bg-warning-container/75 border border-dashed border-warning text-on-warning-container',
   },
   schedule_sim: {
-    label: 'Prediksi Jadwal',
+    label: 'Simulasi · jadwal belum resmi',
     desc: 'Posisi dihitung dari jadwal & kurva gerak tanpa sensor lalu lintas.',
     isLive: false,
     tone: 'bg-surface-container border border-dashed border-outline-variant text-on-surface',
@@ -74,8 +74,8 @@ function formatClockFromSec(sec: number): string {
 }
 
 function formatTrainTitle(v: VehicleState, fallbackTitle: string): string {
-  if (!v.train_number) return fallbackTitle;
-  const no = v.train_number.trim();
+  if (!telemetry(v).trainNumber) return fallbackTitle;
+  const no = telemetry(v).trainNumber!;
   const isRail = v.mode_category === 'rail';
   if (!isRail) return `${fallbackTitle} · ${no}`;
   return /^[0-9]+$/.test(no) ? `KA ${no}` : no;
@@ -158,7 +158,7 @@ export function TransitShell() {
   const [cameraId, setCameraId] = useState<string | null>(null);
   const [showCctv, setShowCctv] = useState(true);
   const [showTraffic, setShowTraffic] = useState(true);
-  const [showEstimated, setShowEstimated] = useState(true);
+  const [showEstimated, setShowEstimated] = useState(DEFAULT_SHOW_ESTIMATED);
   const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
 
   // Tahap 4: Crowdsourced live tracking state
@@ -285,7 +285,7 @@ export function TransitShell() {
     <div className="fleet-badges">
       {(['live_gps', 'crowd', 'schedule_traffic_sim', 'schedule_sim'] as const).map((key,i) => (
         <span key={key} className={SOURCE_META[key].tone}>
-          {['GPS langsung', 'Komunitas', 'Sim. lalu lintas', 'Sim. jadwal'][i]} <b>{meta?.counts_by_source ? counts[key] ?? 0 : '—'}</b>
+          {['GPS langsung', 'Laporan pengguna', 'Sim. lalu lintas', 'Sim. jadwal'][i]} <b>{key.startsWith('schedule_') && !showEstimated ? 'nonaktif' : meta?.counts_by_source ? counts[key] ?? 0 : '—'}</b>
         </span>
       ))}
     </div>
@@ -302,12 +302,17 @@ export function TransitShell() {
 
   // Live-update the inspected vehicle whenever a WS delta arrives
   const selectedVehicle = useMemo(() => {
+    if (!visibleSelection(selectedVehicleFallback, showEstimated)) return null;
     if (!selectedVehicleFallback) return null;
-    return (
-      animatedMapRef.current.get(selectedVehicleFallback.vehicle_id)?.state ??
-      selectedVehicleFallback
-    );
-  }, [selectedVehicleFallback, animatedMapRef, vehicleRevision]);
+    return visibleSelection(animatedMapRef.current.get(selectedVehicleFallback.vehicle_id)?.state ??
+      selectedVehicleFallback, showEstimated);
+  }, [selectedVehicleFallback, animatedMapRef, vehicleRevision, showEstimated]);
+  useEffect(() => {
+    if (!showEstimated && selectedVehicleFallback && telemetry(selectedVehicleFallback).isSimulated) {
+      setSelectedVehicleFallback(null);
+      setFollowVehicleId(null);
+    }
+  }, [showEstimated, selectedVehicleFallback]);
 
   // Live-update the selected CCTV camera when the 60s health refresh arrives
   const selectedCamera = useMemo(() => findCamera(cameras, cameraId), [cameras, cameraId]);
@@ -347,9 +352,12 @@ export function TransitShell() {
 
   const q = searchQuery.trim().toLowerCase();
 
+  const visibleVehicles = useMemo(() => [...animatedMapRef.current.values()].map(entry => entry.state)
+    .filter(v => visibleVehicle(v, showEstimated)), [animatedMapRef, vehicleRevision, showEstimated]);
   const filteredRoutes = useMemo(
     () =>
       routes.filter((r) => {
+        if (!visibleVehicles.some(v => v.route_id === r.route_id)) return false;
         const matchMode = modeFilter === 'Semua' || r.mode === modeFilter;
         const matchText =
           !q ||
@@ -358,7 +366,7 @@ export function TransitShell() {
           r.mode.toLowerCase().includes(q);
         return matchMode && matchText;
       }),
-    [routes, modeFilter, q]
+    [routes, modeFilter, q, visibleVehicles]
   );
 
   const filteredStops = useMemo(
@@ -435,7 +443,8 @@ export function TransitShell() {
   const activeRoute = selectedVehicle
     ? routes.find((r) => r.route_id === selectedVehicle.route_id)
     : null;
-  const sourceMeta = selectedVehicle ? SOURCE_META[selectedVehicle.source] : null;
+  const trust = selectedVehicle ? telemetry(selectedVehicle) : null;
+  const sourceMeta = selectedVehicle ? { ...SOURCE_META[selectedVehicle.source], label: telemetry(selectedVehicle).label, desc: telemetry(selectedVehicle).notice } : null;
   const delayInfo = selectedVehicle ? formatDelay(selectedVehicle.delay_sec) : null;
   const accuracyPct = selectedVehicle
     ? Math.round(
@@ -504,9 +513,8 @@ export function TransitShell() {
             <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
               {filteredRoutes.length === 0 ? (
                 <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
-                  {routes.length === 0
-                    ? 'Memuat daftar rute dari snapshot statis...'
-                    : 'Tidak ada rute yang cocok dengan filter saat ini.'}
+                  {!showEstimated ? 'Belum ada armada GPS langsung. Aktifkan Simulasi armada di Lapisan untuk ilustrasi jalur.' : 'Tidak ada armada yang cocok dengan filter saat ini.'}
+                  {!showEstimated && <button type="button" className="block mx-auto mt-3 text-primary" onClick={() => setShowEstimated(true)}>Aktifkan Simulasi armada</button>}
                 </div>
               ) : (
                 filteredRoutes.slice(0, rowLimit).map((r) => {
@@ -534,7 +542,7 @@ export function TransitShell() {
                           {r.long_name}
                         </div>
                         <div className="text-xs text-on-surface-variant tabular-nums">
-                          {r.mode} · {routeCounts ? c?.live ?? 0 : '–'} GPS/komunitas · {routeCounts ? c?.est ?? 0 : '–'} simulasi
+                          {r.mode} · {routeCounts ? c?.live ?? 0 : '–'} GPS / Laporan · {showEstimated ? (routeCounts ? c?.est ?? 0 : '–') : 'nonaktif'} simulasi
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />
@@ -659,7 +667,7 @@ export function TransitShell() {
     );
   }, [drawerOpen, activeResultCount, rowLimit, searchQuery, activeTab, modeFilter, filteredRoutes,
     routes, routeCounts, selectedRouteId, filteredStops, stops, filteredCameras, cameras,
-    showAllCameras, cameraStatus, desktop, flyTo]);
+    showAllCameras, cameraStatus, desktop, flyTo, showEstimated]);
 
   return (
     <div className="relative w-full h-[100dvh] bg-map-canvas text-on-surface font-body overflow-hidden select-none">
@@ -703,19 +711,19 @@ export function TransitShell() {
           <img src="/brand/jdt-mark.png" width="28" height="28" alt="" />
           <span className="font-headline text-base font-bold tracking-tight">JDTrack</span>
         </div>
-        <div role="status" className="connection" title={streamLabel}>
+        <div role="status" className="connection" title={showEstimated ? streamLabel : counts.live_gps ? 'GPS langsung' : counts.crowd ? 'Laporan pengguna' : 'GPS belum terhubung'}>
           <span className={isStreamActive ? 'bg-primary' : 'bg-warning'} />
           <span className="sr-only">Koneksi data: </span>
-          {isStreamActive ? 'Live' : !API_BASE || meta?.static_version === 'offline' ? 'Offline' : 'Reconnect'}
-          <b className="hidden sm:inline">{meta?.active_vehicles ?? animatedMapRef.current.size}<span className="sr-only"> armada</span></b>
+          {isStreamActive ? (counts.live_gps ? 'GPS' : counts.crowd ? 'Laporan' : 'Simulasi') : !API_BASE || meta?.static_version === 'offline' ? 'Offline' : 'Reconnect'}
+          <b className="hidden xl:inline">{(counts.live_gps ?? 0) + (counts.crowd ?? 0)} GPS / Laporan · Simulasi {showEstimated ? (counts.schedule_sim ?? 0) + (counts.schedule_traffic_sim ?? 0) : 'nonaktif'}<span className="sr-only"> armada</span></b>
         </div>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-        {themeReady && <MapTools panel={tool} selectPanel={selectPanel} counts={meta?.counts_by_source}
+        {themeReady && <MapTools panel={tool} selectPanel={selectPanel} counts={{ ...counts, schedule_sim: showEstimated ? counts.schedule_sim : 0, schedule_traffic_sim: showEstimated ? counts.schedule_traffic_sim : 0 }}
           mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow}>
           <details className="border-y border-outline py-1">
             <summary className="cursor-pointer font-semibold py-3">Peta & Lalu Lintas</summary>
             {([['Lalu lintas',showTraffic,setShowTraffic],['Kamera CCTV',showCctv,setShowCctv],
-              ['Armada simulasi',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
+              ['Simulasi armada (jadwal belum resmi)',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
               <label key={label} className="flex gap-2 items-center min-h-9">
                 <input type="checkbox" checked={checked} onChange={e => set(e.target.checked)} />{label}
               </label>)}
@@ -728,6 +736,7 @@ export function TransitShell() {
                 </div>
               ))}
             </details>
+            <p className="text-on-surface-variant">{counts.live_gps ? 'Telemetri GPS tersedia.' : 'Feed GPS operator belum terhubung.'} Simulasi hanya ilustrasi jalur.</p>
             {showTraffic && <p className="text-on-surface-variant">Hijau lancar · Jingga padat · Merah macet
               {trafficCorridors.some(c => c.source === 'historical_mock') && ' · Termasuk ilustrasi historis'}
               {trafficCorridors.some(c => c.source === 'tomtom') && ' · TomTom'}
@@ -906,7 +915,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="font-mono text-xs text-on-surface-variant">
-                    {(selectedVehicle.car_count ?? 1) > 1
+                    {trust?.isSimulated ? 'Ilustrasi jalur' : (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>
@@ -923,6 +932,7 @@ export function TransitShell() {
             </header>
 
             <section aria-label="Arah" className="text-xs">
+              {trust?.isSimulated && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
               {(trip.origin || trip.destination) && (
                 <div className="flex items-center gap-2 border-y border-outline py-2">
                   {trip.origin && <div className="flex-1">Asal<strong className="block">{trip.origin}</strong></div>}
@@ -935,11 +945,11 @@ export function TransitShell() {
                   {trip.noun} sebelumnya · {trip.previous}
                 </li>}
                 <li className="journey-step journey-current" style={{borderColor: activeRoute?.color ?? 'rgb(var(--primary))'}}>
-                  <strong>{selectedVehicle.train_number && selectedVehicle.train_number + ' · '}
+                  <strong>{trust?.trainNumber && trust.trainNumber + ' · '}
                     {trip.current ? withStopNoun(trip.current, isSelectedRail) :
                       selectedVehicle.status === 'STOPPED_AT' ? 'Berhenti' : 'Posisi saat ini'}
                   </strong>
-                  {selectedVehicle.delay_sec !== 0 && <span className={delayInfo.className}> · {delayInfo.text}</span>}
+                  {trust?.realtime && selectedVehicle.delay_sec !== 0 && <span className={delayInfo.className}> · {delayInfo.text}</span>}
                   <div className={`mt-1 rounded-lg px-2 py-1.5 ${sourceMeta.tone}`}>
                     <b>{sourceMeta.label}</b>
                     <p>{sourceMeta.desc}</p>
@@ -1038,13 +1048,13 @@ export function TransitShell() {
 
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1">
-                <span className="text-[11px] text-on-surface-variant">Kecepatan</span>
+                <span className="text-[11px] text-on-surface-variant">{trust?.isSimulated ? 'Kecepatan model' : 'Kecepatan'}</span>
                 <span className="font-mono text-xs font-semibold tabular-nums">
                   {Math.round(selectedVehicle.speed_mps * 3.6)} km/j
                 </span>
               </div>
               <div className="rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1">
-                <span className="text-[11px] text-on-surface-variant">Akurasi</span>
+                <span className="text-[11px] text-on-surface-variant">{trust?.isSimulated ? 'Keyakinan model' : 'Keyakinan lokasi'}</span>
                 <span className="font-mono text-xs font-semibold tabular-nums">{accuracyPct}%</span>
                 <div className="w-full h-1.5 rounded-full bg-outline overflow-hidden">
                   <div

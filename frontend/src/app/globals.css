@@ -200,6 +200,29 @@ body:has(.map-key) { --clearance: calc(var(--nav) + 64px); }
   font-size: 12px;
   line-height: 1.5;
 }
+.weather-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.weather-menu button {
+  min-height: 38px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--on-surface));
+  background: rgb(var(--surface-container));
+  border: 1px solid rgb(var(--outline));
+  border-radius: 8px;
+}
+.weather-menu button:hover { border-color: rgb(var(--primary)); }
+.weather-menu button[aria-checked=true] {
+  background: rgb(var(--primary-container));
+  color: rgb(var(--on-primary-container));
+  border-color: rgb(var(--primary));
+  box-shadow: inset 0 0 0 1px rgb(var(--primary));
+  font-weight: 700;
+}
 .tool-panel > * + * { margin-top: 12px; }
 .tool-panel [role=status] { padding: 8px; background: rgb(var(--surface-container)); border-radius: 6px; font-size: 12px; }
 .inspector { position: fixed; z-index: 20; flex-direction: column; width: min(360px, 100vw - 24px); }

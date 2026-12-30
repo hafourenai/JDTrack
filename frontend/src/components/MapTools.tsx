@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Mic, Pause, Play, SlidersHorizontal, X } from 'lucide-react';
 import { useBmkg } from '@/hooks/useBmkg';
 import { BmkgCards } from './BmkgCards';
 import { useHazard } from '@/hooks/useHazard';
+import { useRain } from '@/hooks/useRain';
+import { classifyRain, motionAllowed, rainLegend } from '@/lib/weatherVisual';
 import { useWind } from '@/hooks/useWind';
 import { useForecastLayer } from '@/hooks/useForecastLayer';
 import { metrics, modeLabels, preset, weatherView, type Metric, type Mode } from '@/lib/hazards';
@@ -59,8 +61,15 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
 
   const [metric, setMetric] = useState<Metric>('off');
   const { flow, conditions, heading } = weatherView(metric, weather.enabled);
-  const animate = playing && !reduced;
-  useWind(mapRef, flow, weather.features, animate);
+  const animate = motionAllowed(playing, reduced);
+  const sites = useMemo(() => conditions ? weather.features.filter(point => {
+    const rain = classifyRain(point.properties?.condition);
+    return rain.isRain || (animate && rain.hasThunder);
+  }) : [], [conditions, weather.features, animate]);
+  const raining = sites.filter(point => classifyRain(point.properties?.condition).isRain).length;
+  const total = weather.features.length;
+  useWind(mapRef, flow, weather.features, animate, raining > 0);
+  useRain(mapRef, sites, animate);
   useForecastLayer(mapRef, metric, weather.features);
   function chooseMetric(value: Metric) {
     setMetric(value);
@@ -158,9 +167,13 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
             <span className="heat-scale">22–36 °C</span>
             <span className="basis-full">Interpolasi visual dari {weather.features.length} titik pantau BMKG</span>
           </>}
+          {conditions && total > 0 && (raining ? <>
+            <span className="basis-full">Ilustrasi hujan dari {raining}/{total} titik prakiraan BMKG. Bukan radar hujan.</span>
+            <span className="basis-full">{rainLegend.map(({label,color},i) =>
+              <span key={label}>{i > 0 && ' · '}<span style={{borderBottom: '2px solid ' + color}}>{label}</span></span>)}</span>
+          </> : <span className="basis-full">Tidak ada prakiraan hujan di {total} titik BMKG.</span>)}
           {!!weather.features.length && flow && <>
-            <span>km/jam</span>
-            <span className="basis-full">Interpolasi arah angin dari {weather.features.length} titik BMKG</span>
+            <span className="basis-full">Interpolasi arah angin dari {total} titik BMKG · km/jam</span>
           </>}
         </div>
       )}
@@ -220,7 +233,10 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
             <Scale metric={metric} />
             {flow && <p>↑ Arah tujuan angin · km/jam</p>}
             {weather.enabled && weather.status && <p role="status">{weather.status}</p>}
-            {weather.enabled && <BmkgCards items={weather.items} />}
+            {weather.enabled && weather.items.length > 0 && <details>
+              <summary className="cursor-pointer font-medium py-2">Prakiraan per wilayah ({weather.items.length})</summary>
+              <BmkgCards items={weather.items} />
+            </details>}
           </section>
           <fieldset className="space-y-2">
             <legend className="font-semibold mb-1">Peringatan & Bencana</legend>

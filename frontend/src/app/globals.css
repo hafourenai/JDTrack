@@ -208,6 +208,8 @@ body:has(.map-key) { --clearance: calc(var(--nav) + 64px); }
 .map-actions button { width: 40px; height: 40px; }
 .map-key {
   display: flex;
+  flex-wrap: wrap;
+  max-width: min(300px, 100vw - 24px);
   gap: 8px;
   bottom: calc(var(--nav) + 24px);
   right: 12px;
@@ -278,11 +280,12 @@ body:has(.map-key) { --clearance: calc(var(--nav) + 64px); }
   .compact-tool { display: flex; padding: 0; min-width: 34px; }
   .connection { padding: 4px 6px; }
   .tool-panel { top: auto; bottom: var(--clearance); max-height: min(68dvh, 100dvh - var(--bar) - var(--clearance) - 12px); }
-  .map-key { bottom: calc(var(--nav) + 42px); max-width: calc(100vw - 24px); gap: 6px; }
+  .map-key { bottom: calc(var(--nav) + 42px); gap: 6px; }
 }
 
-.map-key:has(.basis-full) { flex-wrap: wrap; width: min(300px, 100vw - 24px); row-gap: 2px; }
-body:has(.map-key .basis-full) { --clearance: calc(var(--nav) + 102px); }
+.map-key:has(.basis-full) { width: min(300px, 100vw - 24px); row-gap: 2px; }
+body:has(.map-key .basis-full) { --clearance: calc(var(--nav) + 164px); }
+.map-key .basis-full { line-height: 1.4; }
 .heat-scale {
   border-bottom: 4px solid;
   border-image: linear-gradient(to right, #427DAA, #6EB8AE, #E4C47C, #D98855, #AD4545) 1;

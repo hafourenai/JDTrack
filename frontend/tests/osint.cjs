@@ -97,7 +97,7 @@ test('status requests preserve area and explicit layer commands', () => {
     ['gempa terbaru','quake'],['cek gempa','quake'],['ringkasan armada','fleet'],
     ['status lalu lintas','fleet'],['bantuan','help']])
     assert.deepEqual(parseVoice(phrase),{type:'report',value});
-  for (const [phrase,value] of [['mode suhu','FLIR'],['angin','NVG'],['mode cuaca','NVG'],['mode gempa','CRT']])
+  for (const [phrase,value] of [['mode suhu','FLIR'],['angin','NVG'],['mode cuaca','NVG'],['mode angin','NVG'],['mode gempa','CRT']])
     assert.deepEqual(parseVoice(phrase),{type:'mode',value});
 });
 
@@ -424,6 +424,7 @@ test('one weather selector drives the HUD and wind without a preset', () => {
     assert.equal(weatherView(metric,false).heading,'');
   }
   assert.equal(weatherView('off',false).heading,'');
+  assert.equal(weatherView('off',true).heading,'');
   assert.equal(weatherView('condition',true).flow,false);
   assert.equal(metrics.combined,'Kondisi + Angin');
   assert.match(forecastText({code:'test', village:null, city:null}), /^test/);
@@ -432,4 +433,53 @@ test('one weather selector drives the HUD and wind without a preset', () => {
   assert.equal(tools.match(/<select[^>]+value=\{metric\}/gs)?.length,1);
   for (const label of ['aria-label="Lapisan"', 'Animasi cuaca', 'Matikan lapisan aktif', 'Peringatan & Bencana'])
     assert.ok(tools.includes(label),label);
+});
+
+test('rain follows qualitative descriptions, never standalone thunder or missing values', () => {
+  const { classifyRain } = load('weatherVisual');
+  for (const [level,weight,conditions] of [
+    ['none',0,['Cerah','Berawan','',null,undefined,'unknown','Petir']],
+    ['light',.35,['Hujan Ringan','GERIMIS']],
+    ['moderate',.65,['Hujan Sedang','Hujan']],
+    ['heavy',.9,['Hujan Lebat','hujan sangat lebat','Hujan Ekstrem']],
+    ['thunder',1,['Hujan Petir','hujan disertai petir','Badai Petir']],
+  ]) for (const condition of conditions) {
+    const rain = classifyRain(condition);
+    assert.equal(rain.level,level);
+    assert.equal(rain.weight,weight);
+    assert.equal(rain.isRain,weight > 0);
+    assert.equal(rain.hasThunder,level === 'thunder' || condition === 'Petir');
+  }
+});
+
+test('rain remains localized, bounded and static on pause or reduced motion', () => {
+  const { dropCount, rainRadius, slant, motionAllowed } = load('weatherVisual');
+  assert.equal(dropCount(360,0,1),0);
+  assert.equal(dropCount(480,1,1),72);
+  assert.equal(dropCount(1280,1,1),150);
+  assert.ok(dropCount(1280,9,1)*9 <= 150);
+  assert.ok(dropCount(360,1,.35) < dropCount(360,1,.9));
+  assert.equal(rainRadius(0),rainRadius(8));
+  assert.ok(rainRadius(9)<rainRadius(12));
+  assert.equal(rainRadius(15),rainRadius(22));
+  assert.equal(slant(null),0);
+  assert.equal(slant({x:0,y:0}),0);
+  assert.ok(slant({x:-10,y:0})<0);
+  for (const playing of [true,false]) for (const reduced of [true,false])
+    assert.equal(motionAllowed(playing,reduced),playing && !reduced);
+});
+
+test('rain tint compiles in both palettes below traffic', () => {
+  const { rainLayer } = load('weatherVisual');
+  for (const dark of [true,false]) {
+    const layer = rainLayer(dark);
+    assert.equal(layer.id,'jd-weather-rain-tint');
+    assert.equal(layer.type,'heatmap');
+    assert.ok(layer.paint['heatmap-opacity'] >= .22 && layer.paint['heatmap-opacity'] <= .36);
+    for (const [key,value] of Object.entries(layer.paint)) {
+      const result = createPropertyExpression(value,latest.paint_heatmap[key]);
+      assert.equal(result.result,'success',key + JSON.stringify(result.result === 'error' && result.value));
+    }
+  }
+  assert.match(source('hooks/useForecastLayer.ts'),/map.addLayer\(rainLayer\(dark\), 'traffic-corridors-line'\)/);
 });

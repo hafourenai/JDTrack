@@ -370,7 +370,7 @@ test('journey orders stops, distinguishes dwell from travel and handles missing 
   const { journey } = load('journey');
   const names = new Map(['A','B','C'].map(name => ['id'+name,{name}]));
   const stops = ['A','B','C'].map((stop_id,i) => ({stop_id:"id"+stop_id,stop_seq:i,stop_dist_m:i*100})).reverse();
-  const at = (dist_m, extra={}) => journey({dist_m,...extra}, {stops}, names, true);
+  const at = (dist_m, extra={}) => journey({source:'live_gps',dist_m,...extra}, {stops}, names, true);
   const mid = at(150);
   assert.deepEqual([mid.origin,mid.destination,mid.previous,mid.current,mid.next,mid.noun],
     ['A','C','B',undefined,'C','Stasiun']);
@@ -523,4 +523,36 @@ test('BMKG menu offers six direct radios with roving focus and two-column naviga
     }
     buttons[i].props.onKeyDown({key:'Tab', preventDefault: () => assert.fail('Tab must leave the group')});
   }
+});
+
+
+test('telemetry separates observations from unverified schedule payloads', () => {
+  const { telemetry, journey } = load('journey');
+  for (const source of ['live_gps','crowd','schedule_sim','schedule_traffic_sim']) {
+    const v = {source,train_number:'NMO-01',eta_next_stop_sec:90,next_arrival_sec:300,eta_sec:90,scheduled_time:'05:00'};
+    const trust = telemetry(v);
+    assert.equal(trust.isSimulated, source.startsWith('schedule_'));
+    assert.equal(trust.scheduleVerified, false);
+    assert.equal(trust.trainNumber, source === 'live_gps' ? 'NMO-01' : undefined);
+    const trip = journey(v,undefined,new Map(),true);
+    assert.equal(trip.eta, source === 'live_gps' ? 90 : undefined);
+    assert.equal(trip.arrival, source === 'live_gps' ? 300 : undefined);
+    if (trust.isSimulated) assert.match(trust.notice,/Jam tiba dan ETA disembunyikan/);
+    if (source === 'crowd') assert.equal(trust.label,'Laporan pengguna');
+  }
+});
+
+
+test('simulation opt-in filters lists and clears hidden selections', () => {
+  const { DEFAULT_SHOW_ESTIMATED, visibleVehicle, visibleSelection } = load('journey');
+  assert.equal(DEFAULT_SHOW_ESTIMATED,false);
+  const vehicles = ['live_gps','crowd','schedule_sim','schedule_traffic_sim'].map(source => ({source}));
+  assert.deepEqual(vehicles.filter(v => visibleVehicle(v,false)), vehicles.slice(0,2));
+  for (const v of vehicles) {
+    assert.equal(visibleSelection(v,false), v.source.startsWith('schedule_') ? null : v);
+    assert.equal(visibleSelection(v,true),v);
+  }
+  const shell = readFileSync(__dirname + '/../src/components/TransitShell.tsx','utf8');
+  assert.match(shell,/useState\(DEFAULT_SHOW_ESTIMATED\)/);
+  assert.match(shell,/visibleSelection\(selectedVehicleFallback, showEstimated\)/);
 });

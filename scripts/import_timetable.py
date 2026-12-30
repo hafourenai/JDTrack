@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from backend.geometry import Coord, build_cumulative_distances, locate_stop, offset_polyline_m
+from backend.geometry import Coord, haversine_m, build_cumulative_distances, locate_stop, offset_polyline_m
 from scripts.build_static_transit import write_snapshots
 
 TIME_RE = re.compile(r"^(\d+):([0-5]\d):([0-5]\d)$")
@@ -120,6 +120,23 @@ def load_tracks_from_dir(directory: Path, parallel_offset_m: float = 2.25) -> di
     raise FileNotFoundError(f"No track_dir0/track_dir1.geojson or track.geojson in {directory}")
 
 
+def branch_tracks(directory: Path) -> dict[str, dict[int, list[Coord]]]:
+    """Map branch-only stop IDs to their pair of directional shapes."""
+    meta = directory / "route.json"
+    if not meta.is_file():
+        return {}
+    by_stop = {}
+    for name, ids in json.loads(meta.read_bytes()).get("branch_stops", {}).items():
+        if not re.fullmatch(r"[a-z0-9_-]+", name):
+            raise ValueError(f"Invalid branch name {name}")
+        pair = {d: _read_single_linestring(directory / f"track_{name}_dir{d}.geojson") for d in (0, 1)}
+        for sid in ids:
+            if sid in by_stop:
+                raise ValueError(f"Ambiguous branch stop {sid}")
+            by_stop[sid] = pair
+    return by_stop
+
+
 def build_timetable_dataset(
     track_path: Path | None,
     stops_path: Path,
@@ -212,6 +229,7 @@ def build_timetable_dataset(
     }
 
     patterns: list[dict[str, Any]] = []
+    branches = branch_tracks(stops_path.parent)
     pattern_by_sig: dict[tuple[int, tuple[str, ...]], dict[str, Any]] = {}
     trips: list[dict[str, Any]] = []
     stop_times: list[dict[str, Any]] = []
@@ -235,13 +253,21 @@ def build_timetable_dataset(
         stop_ids = tuple(r["stop_id"] for r in rows)
         sig = (direction_id, stop_ids)
         if sig not in pattern_by_sig:
-            coords = tracks[direction_id]
+            overrides = [branches[sid] for sid in stop_ids if sid in branches]
+            if any(pair is not overrides[0] for pair in overrides):
+                raise ValueError(f"Train {train_no} mixes branch shapes")
+            coords = (overrides[0] if overrides else tracks)[direction_id]
             cum = build_cumulative_distances(coords)
             pat_stops: list[dict[str, Any]] = []
             prev_dist = -1.0
             for seq, sid in enumerate(stop_ids):
                 s = stops_by_id[sid]
                 dist_m = locate_stop(coords, cum, (s["lon"], s["lat"]))
+                if overrides:
+                    if min(haversine_m(c, (s["lon"], s["lat"])) for c in coords) > 100:
+                        raise ValueError(f"Stop {sid} too far from branch vertices")
+                    if dist_m <= prev_dist:
+                        raise ValueError(f"Non-increasing branch projection at {sid} for train {train_no}")
                 if dist_m + 1e-3 < prev_dist:
                     raise ValueError(
                         f"Stop {sid} projects backwards along direction {direction_id} track "

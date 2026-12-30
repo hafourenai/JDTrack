@@ -94,10 +94,17 @@ def validate_rail_dir(
     with stops_path.open("r", encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.DictReader(fh))
 
+    # This report covers the main track. The importer checks branch shapes
+    # against their own ordered trip calls, including shared stations.
+    meta = directory / "route.json"
+    branches = json.loads(meta.read_bytes()).get("branch_stops", {}) if meta.is_file() else {}
+    branch_only = {sid for ids in branches.values() for sid in ids}
     prev_dist = -1.0
     prev_name = ""
     for row in rows:
         sid = (row.get("stop_id") or "").strip()
+        if sid in branch_only:
+            continue
         name = (row.get("name") or sid).strip()
         lon = float(row["lon"])
         lat = float(row["lat"])

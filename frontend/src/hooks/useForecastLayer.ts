@@ -92,7 +92,7 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
         });
         if (samples.length) {
           map.addSource(rainSource, { type: 'geojson', data: { type: 'FeatureCollection', features: samples } });
-          map.addLayer(rainLayer(dark), 'traffic-corridors-line');
+          map.addLayer(rainLayer(dark), map.getLayer('jd-bmkg-cap-fill') ? 'jd-bmkg-cap-fill' : 'traffic-corridors-line');
         }
       }
       if (metric === 'temperature') {
@@ -113,7 +113,7 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
               0, 'rgba(62,113,157,0)', 0.12, '#427DAA', 0.38, '#6EB8AE',
               0.58, '#E4C47C', 0.8, '#D98855', 1, '#AD4545'],
           },
-        }, 'traffic-corridors-line');
+        }, map.getLayer('jd-bmkg-cap-fill') ? 'jd-bmkg-cap-fill' : 'traffic-corridors-line');
       }
       rows.forEach((p,i) => map.addImage(images[i], badge(p,metric,dark)));
       map.addSource(id, { type:'geojson', data: { type:'FeatureCollection', features:data } });

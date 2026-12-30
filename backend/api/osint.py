@@ -66,21 +66,29 @@ def download(host: str, path: str, *, max_bytes=MAX_BYTES, timeout=10) -> bytes:
     # Avoid HTTP client URL logs: FIRMS credentials are embedded in the request path.
     conn = PublicConnection(host, timeout=min(5, timeout), context=ssl.create_default_context())
     deadline = monotonic() + timeout
+    body = bytearray()
     try:
         conn.request("GET", path, headers={"User-Agent": "JDTrack-HazardSnapshot/1.0"})
         response = conn.getresponse()
         if response.status != 200 or response.getheader("Content-Encoding", "identity").lower() != "identity":
             raise ValueError("Unexpected provider response")
-        body = bytearray()
         while chunk := response.read1(65536):
             if monotonic() > deadline or len(body) + len(chunk) > max_bytes:
-                raise ValueError("Response limit exceeded")
+                raise DownloadLimitError("Response limit exceeded")
             body.extend(chunk)
         if response.length:
             raise ValueError("Truncated response")
         return bytes(body)
+    except Exception as exc:
+        # Account for bytes already consumed by failed CAP requests, without logging paths.
+        exc.bytes_read = len(body)
+        raise
     finally:
         conn.close()
+
+
+class DownloadLimitError(ValueError):
+    pass
 
 
 def number(value):
@@ -147,6 +155,25 @@ def cached_reader(refresh, ttl):
                 cached = await asyncio.to_thread(refresh, target)
                 expires = monotonic() + ttl
             return cached
+
+    return read
+
+
+def resilient_reader(refresh, ttl, failure_ttl=45):
+    """One last-good snapshot and one in-flight refresh per worker, with short failure backoff."""
+    lock = asyncio.Lock()
+    last_good, fetched, retry_at, stale = None, None, 0., False
+
+    async def read(target):
+        nonlocal last_good, fetched, retry_at, stale
+        async with lock:
+            if monotonic() >= retry_at:
+                rows, timestamp = await asyncio.to_thread(refresh, target)
+                stale = rows is None
+                if not stale:
+                    last_good, fetched = rows, timestamp
+                retry_at = monotonic() + (failure_ttl if stale else ttl)
+            return last_good, fetched, stale
 
     return read
 

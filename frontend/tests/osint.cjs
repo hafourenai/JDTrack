@@ -482,7 +482,7 @@ test('rain tint compiles in both palettes below traffic', () => {
       assert.equal(result.result,'success',key + JSON.stringify(result.result === 'error' && result.value));
     }
   }
-  assert.match(source('hooks/useForecastLayer.ts'),/map.addLayer\(rainLayer\(dark\), 'traffic-corridors-line'\)/);
+  assert.match(source('hooks/useForecastLayer.ts'),/map.addLayer\(rainLayer\(dark\), map.getLayer\('jd-bmkg-cap-fill'\) \? 'jd-bmkg-cap-fill' : 'traffic-corridors-line'\)/);
 });
 
 test('BMKG menu offers six direct radios with roving focus and two-column navigation', () => {
@@ -555,4 +555,58 @@ test('simulation opt-in filters lists and clears hidden selections', () => {
   const shell = readFileSync(__dirname + '/../src/components/TransitShell.tsx','utf8');
   assert.match(shell,/useState\(DEFAULT_SHOW_ESTIMATED\)/);
   assert.match(shell,/visibleSelection\(selectedVehicleFallback, showEstimated\)/);
+});
+
+test('BMKG warning popup preserves raw labels and escapes every upstream string', () => {
+  const { warningHTML, warningStatus, warningBounds, warningLayers } = load('bmkgWarnings');
+  const raw = {headline:'Hujan Lebat disertai Petir di Jakarta',severity:'Moderate',areas:['Jakarta'],
+    description:'CIGOMBONG <img src=x onerror=alert(1)>',effective:'2026-12-30T08:40:00Z',expires:'2026-12-30T10:00:00Z'};
+  const html = warningHTML(raw);
+  assert.match(html,/di Jakarta/); assert.doesNotMatch(html,/DKI Jakarta|Severe|<img/);
+  assert.match(html,/&lt;img/); assert.match(html,/Moderate/); assert.match(html,/15:40.*17:00.*WIB/);
+  assert.match(html,/Sumber: BMKG/);
+  assert.match(warningStatus({status:'ok',items:[],features:[]}),/Tidak ada peringatan dini aktif untuk Jabodetabek/);
+  assert.match(warningStatus({status:'unavailable',items:[],features:[]}),/Gagal/);
+  assert.match(warningStatus({status:'ok',items:[raw],features:[],stale:true,partial:true}),/terakhir.*sebagian/i);
+  assert.deepEqual(warningBounds([{geometry:{type:'Polygon',coordinates:[[[106,-7],[107,-7],[107,-6],[106,-7]]]}}]),[[106,-7],[107,-6]]);
+  assert.equal(warningBounds([]),null);
+  for (const dark of [false,true]) {
+    const layers = warningLayers(dark);
+    assert.deepEqual(layers.map(l=>l.id),['jd-bmkg-cap-fill','jd-bmkg-cap-line']);
+    for (const layer of layers) for (const [key,expr] of Object.entries(layer.paint)) {
+      if (!Array.isArray(expr)) continue;
+      const compiled = createPropertyExpression(expr,latest['paint_' + layer.type][key]);
+      assert.equal(compiled.result,'success');
+      const colors = ['Extreme','Severe','Moderate','Minor','Unknown'].map(severity=>compiled.value.evaluate({zoom:12},{type:'Polygon',properties:{severity}}));
+      if (key.endsWith('color')) assert.equal(new Set(colors.map(c=>JSON.stringify(c))).size,5);
+    }
+  }
+});
+
+test('warning polling pauses hidden tabs, prevents overlap, resumes and aborts on cleanup', async () => {
+  const { pollWarnings, WARNING_POLL_MS, activeWarnings, warningTime, warningPadding } = load('bmkgWarnings');
+  let clock=0, callback, event, signal, finish, calls=0;
+  const visibility={hidden:false,addEventListener:(name,fn)=>event=fn,removeEventListener:()=>event=null};
+  const timers={setTimeout:(fn,delay)=>{callback=fn;return 1;},clearTimeout:()=>{callback=null;}};
+  const stop=pollWarnings(s=>{calls++;signal=s;return new Promise(r=>finish=r);},visibility,timers,()=>clock);
+  callback(); assert.equal(calls,1);
+  visibility.hidden=true;event();assert.equal(signal.aborted,true);
+  visibility.hidden=false;clock=WARNING_POLL_MS+1;event();assert.equal(callback,null);
+  finish();await new Promise(r=>setImmediate(r));callback();assert.equal(calls,2);
+  stop();assert.equal(signal.aborted,true);assert.equal(event,null);finish();
+  assert.equal(warningTime('2026-12-30T08:40:00Z'),'15:40 WIB');
+  assert.equal(warningPadding(360,740).bottom,355);
+  assert.equal(warningPadding(1440,900).left,440);
+  const item={effective:'2026-12-30T08:00:00Z',expires:'2026-12-30T09:00:00Z'};
+  const data={status:'ok',fetched_at:'original',stale:true,partial:true,items:[item],features:[]};
+  assert.equal(activeWarnings(data,Date.parse(item.expires)).items.length,0);
+  assert.equal(activeWarnings(data,Date.parse(item.expires)).fetched_at,'original');
+});
+
+test('warning overlays stay above weather wash and below traffic with safe popup wiring', () => {
+  const map=readFileSync(__dirname+'/../src/components/TransitMap.tsx','utf8');
+  const forecast=readFileSync(__dirname+'/../src/hooks/useForecastLayer.ts','utf8');
+  assert.match(map,/warningLayers/); assert.match(map,/warningHTML/);
+  assert.match(map,/traffic-corridors-line/);
+  assert.match(forecast,/jd-bmkg-cap-fill/);
 });

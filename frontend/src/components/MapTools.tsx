@@ -5,6 +5,8 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Mic, Pause, Play, SlidersHorizontal, X } from 'lucide-react';
 import { useBmkg } from '@/hooks/useBmkg';
 import { BmkgCards } from './BmkgCards';
+import { useWarningLayers } from './TransitMap';
+import { warningBounds, warningPadding, warningTime } from '@/lib/bmkgWarnings';
 import { useHazard } from '@/hooks/useHazard';
 import { useRain } from '@/hooks/useRain';
 import { classifyRain, motionAllowed, rainLegend } from '@/lib/weatherVisual';
@@ -96,6 +98,15 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
   const bmkg = useHazard(mapRef, 'bmkg');
   const weather = useBmkg(mapRef, 'weather');
   const warnings = useBmkg(mapRef, 'warnings');
+  useWarningLayers(mapRef,warnings.enabled,warnings.polygons);
+  function focusWarning(features: GeoJSON.Feature[]) {
+    const bounds=warningBounds(features);
+    if (!bounds) return;
+    breakFollow();
+    mapRef.current?.fitBounds(bounds,{padding:warningPadding(window.innerWidth,window.innerHeight),
+      duration:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650,maxZoom:12});
+    selectPanel(null);
+  }
 
   const [metric, setMetric] = useState<Metric>('off');
   const { flow, conditions, heading } = weatherView(metric, weather.enabled);
@@ -288,10 +299,13 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
                     close();
                   }}>Lihat gempa terbaru</button>
                 )}
-                {layer === warnings && warnings.enabled && <BmkgCards items={warnings.items} />}
+                {layer === warnings && warnings.enabled && <>
+                  {warnings.snapshot?.fetched_at && <p>Diperbarui {warningTime(warnings.snapshot.fetched_at)}</p>}
+                  <BmkgCards items={warnings.items} onFocus={focusWarning} />
+                </>}
               </div>
             ))}
-            {warnings.enabled && <p>Jingga · peringatan</p>}
+            {warnings.enabled && <p>Severity BMKG: Extreme · Severe · Moderate · Minor · Unknown/lainnya</p>}
             {(bmkg.enabled || earthquakes.enabled) && <p>Ukuran: magnitudo · km: merah &lt;60, cokelat 60–&lt;300, ungu ≥300</p>}
           </fieldset>
           </>

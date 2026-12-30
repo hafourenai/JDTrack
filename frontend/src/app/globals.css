@@ -120,6 +120,10 @@ button, a, select { transition: color 150ms, background-color 150ms, opacity 150
 .transit-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: rgb(var(--surface)); }
 .transit-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: rgb(var(--surface)); }
 .forecast-popup .maplibregl-popup-content::first-line { font-size: 15px; font-weight: 700; }
+.bmkg-warning-popup { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; max-height: min(350px, 48dvh); overflow-y: auto; }
+.bmkg-warning-popup h3 { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.bmkg-warning-popup p { margin: 6px 0; }
+.bmkg-warning-description { white-space: pre-wrap; }
 
 :root {
   --bar: 56px;

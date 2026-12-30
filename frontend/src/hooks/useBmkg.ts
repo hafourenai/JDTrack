@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useState, type MutableRefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { activeWarnings, pollWarnings, warningStatus, type Warning, type Freshness } from '@/lib/bmkgWarnings';
 import { points, feedError } from '@/lib/hazards';
 import { API_BASE } from '@/lib/env';
 
@@ -11,13 +12,9 @@ export type Forecast = {
   temperature: number | null; humidity: number | null; wind: number | null;
   direction: string | null; issued: string | null; valid: string;
 };
-export type Warning = {
-  headline: string; description: string; severity: string | null; areas: string[];
-  issued: string; effective: string; expires: string;
-};
-type Snapshot<T> = {
-  status: string; message: string; items: T[];
-  features: GeoJSON.Feature[];
+export type { Warning } from '@/lib/bmkgWarnings';
+export type Snapshot<T> = Freshness & {
+  status: string; message: string; items: T[]; features: GeoJSON.Feature[];
 };
 
 export function useBmkg<K extends 'weather' | 'warnings'>(
@@ -25,86 +22,52 @@ export function useBmkg<K extends 'weather' | 'warnings'>(
 ) {
   type Item = K extends 'weather' ? Forecast : Warning;
   const [enabled, setEnabled] = useState(false);
-  const [features, setFeatures] = useState<GeoJSON.Feature<GeoJSON.Point>[]>([]);
-  const [items, setItems] = useState<Item[]>([]);
-  const [status, setStatus] = useState('Memuat…');
-
+  const [snapshot, setSnapshot] = useState<Snapshot<Item> | null>(null);
+  const [instant, setInstant] = useState(Date.now);
   useEffect(() => {
     if (!enabled) return;
-    const controller = new AbortController();
-    const map = mapRef.current;
-    const id = 'jd-bmkg-cap';
-    let timer: number | undefined;
-    let polygons: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
-
-    function remove() {
-      if (!mapRef.current || !map) return;
-      if (map.getLayer(id)) map.removeLayer(id);
-      if (map.getSource(id)) map.removeSource(id);
-    }
-
-    function attach() {
-      if (!map || !polygons.length || !map.getLayer('traffic-corridors-line') || map.getSource(id)) return;
-      map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: polygons } });
-      map.addLayer({ id, type: 'fill', source: id, paint: {
-        'fill-color': '#f97316', 'fill-opacity': 0.22, 'fill-outline-color': '#c2410c',
-      } }, 'traffic-corridors-line');
-    }
-
-    // A one-shot expiry removes old CAP areas locally. It never polls the network.
-    function show(data: Snapshot<Item>) {
-      if (kind === 'weather') {
-        setItems(data.items);
-        const valid = points(data.features);
-        setFeatures(valid);
-        const missing = data.items.filter(item => 'code' in item && !valid.some(f => f.properties?.code === item.code));
-        setStatus(!data.items.length ? 'Prakiraan tidak tersedia' : missing.length ?
-          'Tanpa koordinat valid: ' + missing.map(item => (item as Forecast).code).join(', ') : '');
-        return;
-      }
-      const now = Date.now();
-      const active = data.items.filter(item => 'expires' in item && Date.parse(item.expires) > now);
-      setItems(active);
-      setStatus(active.length ? '' : 'Tidak ada peringatan aktif');
-      remove();
-      polygons = data.features.filter((f): f is GeoJSON.Feature<GeoJSON.Polygon> => f.geometry.type === 'Polygon' && Date.parse(f.properties?.expires) > now);
-      attach();
-      if (active.length) {
-        const next = Math.min(...active.map(item => Date.parse((item as Warning).expires)));
-        timer = window.setTimeout(() => show(data), Math.min(next - now + 1, 2147483647));
-      }
-    }
-
-    async function load() {
+    const load = async (signal: AbortSignal) => {
       try {
-        const res = await fetch(API_BASE + '/api/osint/bmkg/' + kind, { signal: controller.signal, cache: 'no-store' });
+        const res = await fetch(API_BASE + '/api/osint/bmkg/' + kind, {signal,cache:'no-store'});
         if (!res.ok) throw new Error();
         const data: Snapshot<Item> = await res.json();
-        if (controller.signal.aborted) return;
-        if (data.status !== 'ok') {
-          setStatus(feedError(data.status));
-          return;
-        }
+        if (signal.aborted) return;
         if (!Array.isArray(data.items) || !Array.isArray(data.features)) throw new Error();
-        if (kind === 'warnings') map?.on('style.load', attach);
-        show(data);
+        setSnapshot(previous => data.status !== 'ok' && previous ?
+          {...previous,status:data.status,message:data.message,stale:true} : data);
+        setInstant(Date.now());
       } catch {
-        if (!controller.signal.aborted) setStatus('Tidak tersedia');
+        if (!signal.aborted) setSnapshot(previous => ({
+          ...(previous || {items:[],features:[]}), status:'unavailable',
+          message:'Gagal memuat / refresh peringatan', stale:!!previous,
+        }));
       }
-    }
-    void load();
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-      if (kind === 'warnings') {
-        map?.off('style.load', attach);
-        remove();
-      }
-      setItems([]);
-      setFeatures([]);
-      setStatus('Memuat…');
     };
-  }, [enabled, kind, mapRef]);
+    const controller = new AbortController();
+    const stop = kind === 'warnings' ? pollWarnings(load) : (void load(controller.signal), () => controller.abort());
+    return () => { stop();setSnapshot(null); };
+  }, [enabled, kind]);
 
-  return { enabled, setEnabled, items, status, features };
+  const data = useMemo(() => kind === 'warnings' && snapshot ?
+    activeWarnings(snapshot as Snapshot<Warning>, instant) : snapshot, [kind,snapshot,instant]);
+  // Schedule only the next local validity boundary, retaining fetched_at unchanged.
+  useEffect(() => {
+    if (!enabled || kind !== 'warnings' || !snapshot) return;
+    const dates = (snapshot.items as Warning[]).flatMap(i=>[Date.parse(i.effective),Date.parse(i.expires)])
+      .filter(t=>Number.isFinite(t) && t > Date.now());
+    if (!dates.length) return;
+    const timer = window.setTimeout(()=>setInstant(Date.now()),Math.min(Math.min(...dates)-Date.now()+1,2147483647));
+    return () => window.clearTimeout(timer);
+  }, [enabled,kind,snapshot,instant]);
+
+  const items = (data?.items ?? []) as Item[];
+  const features = useMemo(()=>points(data?.features ?? []),[data]);
+  let status = !data ? 'Memuat…' : kind === 'warnings' ? warningStatus(data as Snapshot<Warning>) :
+    data.status !== 'ok' ? feedError(data.status) : !items.length ? 'Prakiraan tidak tersedia' : '';
+  if (kind === 'weather' && data?.status === 'ok') {
+    const missing = (items as Forecast[]).filter(i=>!features.some(f=>f.properties?.code === i.code));
+    if (missing.length) status='Tanpa koordinat valid: ' + missing.map(i=>i.code).join(', ');
+  }
+  const polygons = useMemo(()=>(data?.features ?? []).filter((f): f is GeoJSON.Feature<GeoJSON.Polygon> => f.geometry.type === 'Polygon'),[data]);
+  return {enabled,setEnabled,items,status,features,polygons,snapshot:data};
 }

@@ -34,6 +34,7 @@ import { TransitMap } from './TransitMap';
 import { cameraLabel, cameraSummary, selectedCamera as findCamera } from '@/lib/cameras';
 import { CctvPlayerCard } from './CctvPlayerCard';
 import { API_BASE } from '@/lib/env';
+import { ComulineSchedule } from './ComulineSchedule';
 import type { CctvCamera, NavTab, VehicleSource, VehicleState } from '@/types/transit';
 
 const SOURCE_META: Record<
@@ -369,6 +370,11 @@ export function TransitShell() {
     [routes, modeFilter, q, visibleVehicles]
   );
 
+  const bogorStops = useMemo(() => {
+    const ids = new Set(patterns.filter(p => p.route_id === 'KRL:BOGOR')
+      .flatMap(p => (p.stops ?? []).map(s => s.stop_id)));
+    return stops.filter(s => ids.has(s.stop_id) && s.stop_id.startsWith('KRL:'));
+  }, [patterns, stops]);
   const filteredStops = useMemo(
     () =>
       stops.filter(
@@ -557,6 +563,7 @@ export function TransitShell() {
 
         {activeTab === 'halte' && (
           <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
+            <ComulineSchedule stops={bogorStops} />
             {filteredStops.length === 0 ? (
               <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
                 {stops.length === 0
@@ -666,7 +673,7 @@ export function TransitShell() {
       </>
     );
   }, [drawerOpen, activeResultCount, rowLimit, searchQuery, activeTab, modeFilter, filteredRoutes,
-    routes, routeCounts, selectedRouteId, filteredStops, stops, filteredCameras, cameras,
+    routes, routeCounts, selectedRouteId, filteredStops, bogorStops, stops, filteredCameras, cameras,
     showAllCameras, cameraStatus, desktop, flyTo, showEstimated]);
 
   return (

@@ -30,7 +30,7 @@ for i, (rid, name, source, number) in enumerate([
     refs = []
     names = ['Pondok Rajeg', 'Cibinong', 'Nambo'] if i == 0 else ['Origin', 'Middle', 'Destination']
     for j, name in enumerate(names):
-        sid = f'{i}-{j}'
+        sid = ['KRL:PDRG', 'KRL:CBN', 'KRL:NMO'][j] if i == 0 else f'{i}-{j}'
         stops.append(dict(stop_id=sid, name=name, lon=coords[j][0], lat=lat, routes=[rid]))
         refs.append(dict(stop_id=sid, stop_seq=j, stop_dist_m=j * 650))
     patterns.append(dict(pattern_id=f'p{i}', route_id=rid, direction_id=0, coords=coords,
@@ -74,6 +74,9 @@ def requests(route):
             body = dict(routes=routes, stops=stops)
         elif 'patterns-' in url:
             body = dict(patterns=patterns)
+        elif '/api/comuline/bogor/' in url:
+            body = dict(station=url.rsplit('/', 1)[1], days={'2025-03-30': [
+                dict(time='07:15:00', train='1501C', destination='JAKK')]})
         elif '/cctv/cameras' in url:
             body = dict(cameras=[dict(camera_id='s1cam', name='Camera fixture', corridor='Fixture',
                          operator='Fixture', lat=-6.18, lon=106.834, status='online', featured=True,
@@ -159,6 +162,15 @@ if __name__ == '__main__':
                 page.evaluate("window.__s1map.jumpTo({center:[106.826,-6.193],zoom:13})")
                 page.wait_for_timeout(500)
                 assert [f['vehicle_id'] for f in features(page)] == ['v3'], features(page)
+                page.get_by_role('button', name='Halte', exact=True).filter(visible=True).click()
+                page.get_by_role('button', name='Jadwal via Comuline · Lin Bogor').click()
+                page.get_by_label('Stasiun keberangkatan').select_option('KRL:NMO')
+                page.get_by_text('Comuline belum menyediakan keberangkatan untuk tanggal ini.').wait_for()
+                assert not page.get_by_text('1501C', exact=True).count()
+                page.get_by_label('Tanggal layanan (WIB)').select_option('2025-03-30')
+                page.get_by_text('1501C', exact=True).wait_for()
+                assert page.get_by_text('07:15:00', exact=True).is_visible()
+                page.get_by_role('button', name='Halte', exact=True).filter(visible=True).click()
                 nav = page.get_by_role('button', name='Armada', exact=True).filter(visible=True)
                 nav.click()
                 assert page.get_by_text('KRL GPS', exact=True).is_visible()

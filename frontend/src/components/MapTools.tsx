@@ -140,9 +140,13 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
   const credit = weather.enabled || warnings.enabled || bmkg.enabled;
   return (
     <>
+      <button type="button" className="tool-toggle compact-tool" aria-label="Kontrol" aria-expanded={!!panel}
+        onClick={() => selectPanel(panel ? null : 'layers')}>
+        <SlidersHorizontal size={16} />
+      </button>
       <button type="button" aria-label="Lapisan & Cuaca" aria-expanded={layersOpen}
         onClick={() => selectPanel(layersOpen ? null : 'layers')} className="tool-toggle">
-        <SlidersHorizontal size={17} /><span>Lapisan<span className="hidden sm:inline"> & Cuaca</span></span>
+        <SlidersHorizontal size={17} />Lapisan
       </button>
       <button type="button" aria-label="Suara" aria-expanded={voiceOpen}
         onClick={() => selectPanel(voiceOpen ? null : 'voice')} className="tool-toggle">
@@ -168,6 +172,8 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
         <section className="tool-panel custom-scroll" aria-label={voiceOpen ? 'Asisten suara' : 'Lapisan & Cuaca'}>
           <div className="flex items-center justify-between">
             <h2 className="font-headline font-bold text-lg">{voiceOpen ? 'Suara' : 'Lapisan & Cuaca'}</h2>
+            <button type="button" className="sm:hidden ml-auto px-2 text-secondary font-semibold"
+              onClick={() => selectPanel(voiceOpen ? 'layers' : 'voice')}>{voiceOpen ? 'Lapisan' : 'Suara'}</button>
             <button type="button" className="grid place-items-center w-11 h-11" aria-label="Tutup panel" onClick={close}><X size={18} /></button>
           </div>
           {voiceOpen ? (

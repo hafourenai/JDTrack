@@ -713,7 +713,7 @@ export function TransitShell() {
         {themeReady && <MapTools panel={tool} selectPanel={selectPanel} counts={meta?.counts_by_source}
           mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow}>
           <details className="border-y border-outline py-1">
-            <summary className="cursor-pointer font-semibold py-3">Kontrol peta dan lalu lintas</summary>
+            <summary className="cursor-pointer font-semibold py-3">Peta & Lalu Lintas</summary>
             {([['Lalu lintas',showTraffic,setShowTraffic],['Kamera CCTV',showCctv,setShowCctv],
               ['Armada simulasi',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
               <label key={label} className="flex gap-2 items-center min-h-9">

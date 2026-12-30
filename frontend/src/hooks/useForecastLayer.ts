@@ -1,37 +1,53 @@
+import { classifyRain, rainId, rainLayer, rainSource } from '@/lib/weatherVisual';
 import { heatWeight } from '@/lib/flow';
 import { useEffect, type MutableRefObject } from 'react';
 import { Popup, type Map as LibreMap, type MapMouseEvent } from 'maplibre-gl';
 import { forecastText, wind, type Metric } from '@/lib/hazards';
 import type { Forecast } from './useBmkg';
 
-function badge(p: Forecast, metric: Metric) {
+function badge(p: Forecast, metric: Metric, dark: boolean) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  const rain = /hujan/i.test(p.condition || '');
+  const rain = classifyRain(p.condition);
+  const condition = metric === 'condition' || metric === 'combined';
+  const thunder = condition && rain.hasThunder;
   const temp = p.temperature;
   const color = metric === 'temperature' ? temp == null ? '#475569' :
     temp < 26 ? '#0369a1' : temp < 32 ? '#a34a05' : '#b91c1c' :
     metric === 'humidity' ? (p.humidity == null ? '#475569' : p.humidity < 60 ? '#45617a' :
-      p.humidity < 80 ? '#006077' : '#006644') : metric !== 'wind' && rain ? '#1d4ed8' : '#334155';
+      p.humidity < 80 ? '#006077' : '#006644') : condition && rain.isRain ? rain.color :
+      dark ? '#334155' : '#475569';
   const speed = p.wind == null ? '—' : p.wind + ' km/jam';
   const lines = metric === 'temperature' ? [temp == null ? '—' : temp + '°C'] :
     metric === 'humidity' ? [p.humidity == null ? '—' : p.humidity + '%'] :
     metric === 'wind' ? [speed] : metric === 'combined' ? [p.condition || '—', speed] : [p.condition || '—'];
   const font = 'bold 12px sans-serif';
   ctx.font = font;
-  const w = canvas.width = Math.ceil(Math.min(150, Math.max(...lines.map(s => ctx.measureText(s).width)))) + 18;
+  const inset = thunder ? 10 : 0;
+  const w = canvas.width = Math.ceil(Math.min(150, Math.max(...lines.map(s => ctx.measureText(s).width)))) + 18 + inset;
   const h = canvas.height = 10 + 16 * lines.length;
   ctx.font = font;
   ctx.beginPath();
   ctx.roundRect(1,1,w-2,h-2,9);
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = thunder ? '#F7C972' : '#fff';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
-  lines.forEach((s,i) => ctx.fillText(s,w/2,17+i*16,w-12));
+  lines.forEach((s,i) => ctx.fillText(s,(w+inset)/2,17+i*16,w-12-inset));
+  if (thunder) {
+    ctx.fillStyle = '#F7C972';
+    ctx.beginPath();
+    ctx.moveTo(8, 5);
+    ctx.lineTo(3, 13);
+    ctx.lineTo(6, 13);
+    ctx.lineTo(4, 20);
+    ctx.lineTo(10, 10);
+    ctx.lineTo(7, 10);
+    ctx.fill();
+  }
   return ctx.getImageData(0,0,w,h);
 }
 
@@ -68,6 +84,17 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
     }}));
     const attach = () => {
       if (!map.getLayer('stops-rail') || map.getSource(id)) return;
+      const dark = document.documentElement.classList.contains('dark');
+      if (metric === 'condition' || metric === 'combined') {
+        const samples = features.flatMap((f,i) => {
+          const { isRain, weight } = classifyRain(rows[i].condition);
+          return isRain ? [{ ...f, properties: { weight } }] : [];
+        });
+        if (samples.length) {
+          map.addSource(rainSource, { type: 'geojson', data: { type: 'FeatureCollection', features: samples } });
+          map.addLayer(rainLayer(dark), 'traffic-corridors-line');
+        }
+      }
       if (metric === 'temperature') {
         const samples = features.flatMap((f,i) => {
           const temperature = rows[i].temperature;
@@ -88,7 +115,7 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
           },
         }, 'traffic-corridors-line');
       }
-      rows.forEach((p,i) => map.addImage(images[i], badge(p,metric)));
+      rows.forEach((p,i) => map.addImage(images[i], badge(p,metric,dark)));
       map.addSource(id, { type:'geojson', data: { type:'FeatureCollection', features:data } });
       map.addLayer({ id, source:id, type:'symbol', layout:{
         'icon-image':['get','image'], 'icon-anchor':'bottom', 'icon-ignore-placement':true, 'icon-allow-overlap':true,
@@ -118,7 +145,8 @@ export function useForecastLayer(ref: MutableRefObject<LibreMap | null>, metric:
       map.off('style.load',attach);
       map.off('click',click);
       if (!ref.current) return;
-      for (const l of [direction,id,heat]) if (map.getLayer(l)) map.removeLayer(l);
+      for (const l of [direction,id,heat,rainId]) if (map.getLayer(l)) map.removeLayer(l);
+      if (map.getSource(rainSource)) map.removeSource(rainSource);
       if (map.getSource(temp)) map.removeSource(temp);
       if (map.getSource(id)) map.removeSource(id);
       for (const image of [...images,direction]) if (map.hasImage(image)) map.removeImage(image);

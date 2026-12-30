@@ -63,9 +63,15 @@ export const modeLabels: Record<Mode, string> = {
 
 export const metrics = {
   off: 'Mati', temperature: 'Suhu (°C)', humidity: 'Kelembapan (%)',
-  wind: 'Angin', condition: 'Kondisi / Hujan', combined: 'Kondisi + angin (NVG)',
+  wind: 'Angin', condition: 'Kondisi / Hujan', combined: 'Kondisi + Angin',
 };
 export type Metric = keyof typeof metrics;
+export function weatherView(metric: Metric, enabled: boolean) {
+  const flow = enabled && (metric === 'wind' || metric === 'combined');
+  const conditions = enabled && (metric === 'condition' || metric === 'combined');
+  return { flow, conditions, heading: enabled && metric !== 'off' ? metrics[metric] : '' };
+}
+
 export function preset(mode: Mode) {
   const metric: Metric = mode === 'FLIR' ? 'temperature' : mode === 'NVG' ? 'combined' : 'off';
   return { metric, fire: mode === 'FLIR', alerts: mode === 'NVG', quakes: mode === 'CRT' };
@@ -97,7 +103,7 @@ export function wind(raw?: string | null) {
 
 export function forecastText(p: import('../hooks/useBmkg').Forecast) {
   const unit = (n: number | null, suffix: string) => n == null ? 'tidak tersedia' : n + suffix;
-  return [[p.village || p.code, p.city].filter(Boolean).join(', '), p.condition || 'Kondisi tidak tersedia',
+  return [[p.village?.trim() || p.code, p.city?.trim()].filter(Boolean).join(', '), p.condition || 'Kondisi tidak tersedia',
     'Suhu ' + unit(p.temperature,' °C') + ', kelembapan ' + unit(p.humidity,'%'),
     'Angin ' + unit(p.wind,' km/jam') + ' ' + wind(p.direction).label,
     'Berlaku ' + wib(p.valid), 'Terbit ' + wib(p.issued), 'Sumber: BMKG'].join('\n');

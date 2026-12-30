@@ -7,10 +7,15 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import csv
+import io
+from datetime import date, datetime
 import os
 import urllib.request
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
+
+from backend.schedule import is_schedule_currently_effective, route_metadata
 
 OFFICIAL_TJ_GTFS_URL = "https://gtfs.transjakarta.co.id/files/file_gtfs.zip"
 REQUIRED_GTFS_FILES = ("routes.txt", "stops.txt", "trips.txt", "stop_times.txt")
@@ -20,6 +25,60 @@ def _row_count(zf: ZipFile, name: str) -> int:
     data = zf.read(name).decode("utf-8-sig")
     lines = data.splitlines()
     return max(0, len(lines) - 1)
+
+
+def inspect_gtfs_zip(path: Path, reference_date: date, source: dict | None = None) -> dict:
+    """Inspect local evidence. Structural completeness alone cannot establish official origin."""
+    tables = (*REQUIRED_GTFS_FILES, "agency.txt", "feed_info.txt", "calendar_dates.txt",
+              "calendar.txt", "frequencies.txt")
+    with path.open("rb") as raw:
+        digest = hashlib.file_digest(raw, "sha256").hexdigest()
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        present = {name: name in names for name in tables}
+
+        def rows(name):
+            if present[name]:
+                with archive.open(name) as stream, io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as reader:
+                    yield from csv.DictReader(reader)
+
+        services = {"active": [], "expired": [], "future": []}
+        for row in rows("calendar.txt"):
+            start, end = (datetime.strptime(row[k], "%Y%m%d").date() for k in ("start_date", "end_date"))
+            if end < start:
+                raise ValueError("Reversed GTFS service window")
+            bucket = "expired" if end < reference_date else "future" if start > reference_date else "active"
+            services[bucket].append(row["service_id"])
+        frequency_trips = set()
+        frequencies = 0
+        for row in rows("frequencies.txt"):
+            frequencies += 1
+            frequency_trips.add(row["trip_id"])
+        frequency_routes = set()
+        trip_services = set()
+        for row in rows("trips.txt"):
+            trip_services.add(row["service_id"])
+            if row["trip_id"] in frequency_trips:
+                frequency_routes.add(row["route_id"])
+        feed = next(rows("feed_info.txt"), {})
+        publisher = all(feed.get(field) for field in ("feed_publisher_name", "feed_publisher_url", "feed_lang"))
+        today = reference_date.strftime("%Y%m%d")
+        feed_current = ((feed.get("feed_start_date") or today) <= today <= (feed.get("feed_end_date") or today))
+        complete = (all(present[name] for name in tables if name != "frequencies.txt")
+                    and publisher and feed_current and bool(trip_services)
+                    and trip_services.issubset(services["active"]) and not services["expired"]
+                    and not frequencies and len(names) == len(set(names))
+                    and all(next(rows(name), None) for name in ("agency.txt", "routes.txt", "stops.txt", "stop_times.txt")))
+        verified = False
+        if complete and source is not None:
+            meta = route_metadata(source)
+            verified = (meta["source_sha256"] == digest
+                        and is_schedule_currently_effective(meta, reference_date))
+        return {"present": present, "file_count": len(names), "source_sha256": digest,
+                "services": services, "frequency_rows": frequencies,
+                "frequency_trip_count": len(frequency_trips), "frequency_routes": sorted(frequency_routes),
+                "requires_review": not complete,
+                "schedule_provenance": "verified_official" if verified else "gtfs_unverified"}
 
 
 def validate_gtfs_zip(path: Path) -> dict[str, int]:

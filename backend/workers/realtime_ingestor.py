@@ -18,6 +18,7 @@ from backend.logging_security import configure_http_logging
 from backend.config import Settings
 from backend.geometry import interpolate_on_pattern, locate_stop
 from backend.models import ModeCategory, VehicleState
+from backend.schedule import vehicle_schedule
 from backend.store import RedisError, RedisStore, Store, grid_key
 from backend.workers.transit_simulator import (
     ActiveTrip,
@@ -58,6 +59,7 @@ class TripResolver:
 
     def __init__(self, data: dict[str, Any]):
         route_meta: dict[str, dict] = {r["route_id"]: r for r in data.get("routes", [])}
+        self.schedule_by_route = {rid: vehicle_schedule(row) for rid, row in route_meta.items()}
         stop_names: dict[str, str] = {
             s["stop_id"]: s["name"] for s in data.get("stops", [])
         }
@@ -379,6 +381,7 @@ def observation_to_state(
         eta_next = max(0, int(round(motion.next_arrival_sec + delay_sec - now_sec_wib)))
 
     return VehicleState(
+        **resolver.schedule_by_route.get(active_trip.route_id, {}),
         vehicle_id=active_trip.vehicle_id,
         route_id=active_trip.route_id,
         pattern_id=p.pattern_id,

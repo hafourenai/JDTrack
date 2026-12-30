@@ -64,6 +64,8 @@ def test_stopped_at_in_transit_eta_and_metadata() -> None:
 
     s_dwell = step_trip(trip, datetime(2026, 12, 19, 7, 0, 10, tzinfo=WIB), {})
     assert s_dwell is not None
+    assert s_dwell.is_estimated and s_dwell.telemetry_status == "schedule_estimated"
+    assert s_dwell.schedule_provenance == "synthetic_estimate"
     assert s_dwell.status == "STOPPED_AT"
     assert s_dwell.speed_mps == 0.0
     assert s_dwell.prev_stop_name == "Depok"
@@ -146,6 +148,8 @@ def test_enriched_seed_contains_krl_mrt_and_buses() -> None:
     due_trips = index.due(datetime(2026, 12, 19, 7, 10, tzinfo=WIB))
     krl_1192 = [t for t in due_trips if t.train_number == "1192"]
     assert len(krl_1192) == 1
+    assert all(t.schedule is index.schedule_by_route[t.route_id] for t in due_trips)
+    assert all("schedule_provenance" not in row for key in ("trips", "stop_times") for row in data[key])
     assert "Depok" in krl_1192[0].pattern.stop_names
     assert "Jakarta Kota" in krl_1192[0].pattern.stop_names
 

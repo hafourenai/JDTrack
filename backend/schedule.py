@@ -1,0 +1,78 @@
+"""Route-level schedule evidence shared by importers and telemetry producers."""
+import re
+from datetime import date
+from typing import Literal, get_args
+from urllib.parse import urlsplit
+
+ScheduleProvenance = Literal["synthetic_estimate", "gtfs_unverified", "headway_only", "verified_official"]
+SOURCE_FIELDS = ("source_label", "source_url", "source_retrieved_at", "source_effective_from",
+                 "source_effective_until", "source_sha256", "license", "attribution")
+TJ_SOURCE = {
+    "schedule_provenance": "gtfs_unverified",
+    "source_label": "GTFS TransJakarta",
+    "source_url": "https://ppid.transjakarta.co.id/informasi/berkala",
+    "license": "CC BY 4.0",
+    "attribution": "PT Transportasi Jakarta",
+}
+
+
+def provenance(value, route_id="") -> ScheduleProvenance:
+    if value in get_args(ScheduleProvenance):
+        return value
+    tj = isinstance(route_id, str) and route_id.startswith("TJ:")
+    return "gtfs_unverified" if value is None and tj else "synthetic_estimate"
+
+
+def iso_date(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError(f"Expected YYYY-MM-DD, got {value!r}")
+    return date.fromisoformat(value)
+
+
+def route_metadata(raw):
+    kind = provenance(raw.get("schedule_provenance"), raw.get("route_id", ""))
+    defaults = TJ_SOURCE if kind == "gtfs_unverified" and raw.get("route_id", "").startswith("TJ:") else {}
+    fields = {key: raw.get(key, defaults.get(key)) for key in SOURCE_FIELDS}
+    if kind == "verified_official":
+        if not all(isinstance(fields[k], str) and fields[k].strip()
+                   for k in ("source_label", "source_url", "source_retrieved_at", "source_sha256")):
+            raise ValueError("Official schedule requires label, URL, retrieval date and SHA-256")
+        url = urlsplit(fields["source_url"])
+        if url.scheme not in ("https", "http") or not url.hostname:
+            raise ValueError("Invalid official source URL")
+        if not re.fullmatch("[0-9a-f]{64}", fields["source_sha256"]):
+            raise ValueError("Invalid official source SHA-256")
+    for key in ("source_retrieved_at", "source_effective_from", "source_effective_until"):
+        if fields[key] is not None:
+            iso_date(fields[key])
+    start, end = fields["source_effective_from"], fields["source_effective_until"]
+    if start and end and start > end:
+        raise ValueError("Schedule effective dates reversed")
+    return {"schedule_provenance": kind, **fields}
+
+
+def is_schedule_currently_effective(route, reference_date: date) -> bool:
+    if route.get("schedule_provenance") != "verified_official":
+        return False
+    start, end = route.get("source_effective_from"), route.get("source_effective_until")
+    try:
+        return ((start is None or reference_date >= iso_date(start))
+                and (end is None or reference_date <= iso_date(end)))
+    except ValueError:
+        return False
+
+
+def vehicle_schedule(route):
+    try:
+        meta = route_metadata(route)
+    except ValueError:
+        # Partially migrated or malformed route evidence must never unlock a schedule.
+        meta = route_metadata({"route_id": route.get("route_id", "")})
+    return {
+        "schedule_provenance": meta["schedule_provenance"],
+        "schedule_source_label": meta["source_label"],
+        "schedule_effective_from": meta["source_effective_from"],
+        "schedule_effective_until": meta["source_effective_until"],
+        "schedule_attribution": meta["attribution"],
+        "schedule_license": meta["license"],
+    }

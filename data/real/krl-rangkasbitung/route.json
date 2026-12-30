@@ -1,5 +1,7 @@
 {
   "preset": "krl-rangkasbitung",
+  "schedule_provenance": "synthetic_estimate",
+  "source_note": "Generated timetable. GAPEKA 2025 PDF awaits offline import in S2b or later.",
   "namespace": "KRL",
   "route_id": "RANGKAS",
   "short_name": "R",

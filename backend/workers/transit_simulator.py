@@ -9,6 +9,7 @@ import time
 from zoneinfo import ZoneInfo
 
 from backend.config import Settings
+from backend.schedule import vehicle_schedule
 from backend.geometry import Coord, interpolate_on_pattern
 from backend.models import SOURCE_RANK, ModeCategory, VehicleState, VehicleStatus
 from backend.store import RedisError, RedisStore, Store, grid_key
@@ -49,6 +50,7 @@ class ActiveTrip:
     car_length_m: float = 20.0
     service_day: date | None = None
     carryover_active: bool = False
+    schedule: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -259,6 +261,7 @@ def step_trip(trip: ActiveTrip, now: datetime, traffic: dict[str, dict]) -> Vehi
     actual_speed = 0.0 if motion.status == "STOPPED_AT" else motion.speed_mps / factor
 
     return VehicleState(
+        **trip.schedule,
         vehicle_id=trip.vehicle_id,
         route_id=trip.route_id,
         pattern_id=trip.pattern.pattern_id,
@@ -290,6 +293,7 @@ class ScheduleIndex:
 
     def __init__(self, data: dict):
         route_meta: dict[str, dict] = {r["route_id"]: r for r in data["routes"]}
+        self.schedule_by_route = {rid: vehicle_schedule(route) for rid, route in route_meta.items()}
         stop_names_by_id: dict[str, str] = {
             s["stop_id"]: s["name"] for s in data.get("stops", [])
         }
@@ -382,6 +386,7 @@ class ScheduleIndex:
                     car_count=int(t.get("car_count") or 1),
                     car_length_m=float(t.get("car_length_m") or 20.0),
                     service_day=day,
+                    schedule=self.schedule_by_route.get(t["route_id"], {}),
                 )
             )
         return result

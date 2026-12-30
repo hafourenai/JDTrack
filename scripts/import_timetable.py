@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.geometry import Coord, haversine_m, build_cumulative_distances, locate_stop, offset_polyline_m
+from backend.schedule import route_metadata
 from scripts.build_static_transit import write_snapshots
 
 TIME_RE = re.compile(r"^(\d+):([0-5]\d):([0-5]\d)$")
@@ -218,7 +219,10 @@ def build_timetable_dataset(
     if not grouped:
         raise ValueError("timetable.csv contains no trip rows")
 
+    meta_path = timetable_path.parent / "route.json"
+    metadata = route_metadata(json.loads(meta_path.read_bytes()) if meta_path.is_file() else {})
     route = {
+        **metadata,
         "route_id": route_id,
         "operator_code": operator_code,
         "short_name": short_name,

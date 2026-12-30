@@ -219,6 +219,7 @@ def create_crowd_router(
                 bearing=bearing % 360.0,
                 speed_mps=max(0.0, median_speed),
                 delay_sec=delay_sec,
+                **current.model_dump(include={k for k in VehicleState.model_fields if k.startswith("schedule_")}),
                 source="crowd",
                 confidence=confidence,
                 grid=grid_key(lon, lat),

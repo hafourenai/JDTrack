@@ -3,7 +3,7 @@ import type { Map } from 'maplibre-gl';
 import { interpolateWind, vector, type WindSite } from '@/lib/flow';
 import type { Forecast } from './useBmkg';
 
-export function useWind(ref: MutableRefObject<Map | null>, enabled: boolean, points: GeoJSON.Feature<GeoJSON.Point>[]) {
+export function useWind(ref: MutableRefObject<Map | null>, enabled: boolean, points: GeoJSON.Feature<GeoJSON.Point>[], animate: boolean) {
   useEffect(() => {
     const map = ref.current;
     if (!enabled || !map || !points.length) return;
@@ -14,7 +14,6 @@ export function useWind(ref: MutableRefObject<Map | null>, enabled: boolean, poi
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     map.getCanvasContainer().append(canvas);
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     let sites: WindSite[] = [];
     let particles: { x: number; y: number; life: number }[] = [];
     let width = 0, height = 0, frame = 0, last = 0;
@@ -29,7 +28,7 @@ export function useWind(ref: MutableRefObject<Map | null>, enabled: boolean, poi
         const v = interpolateWind(sites, p.x, p.y);
         const speed = Math.hypot(v.x, v.y);
         if (speed < 0.01) continue;
-        if (!reduce.matches) {
+        if (animate) {
           // Visual speed in pixels per second scales with BMKG km/h.
           p.x += v.x * dt * 2;
           p.y += v.y * dt * 2;
@@ -50,7 +49,7 @@ export function useWind(ref: MutableRefObject<Map | null>, enabled: boolean, poi
           ctx!.stroke();
         }
       }
-      if (!reduce.matches && sites.some(s => s.v.x || s.v.y)) frame = requestAnimationFrame(draw);
+      if (animate && sites.some(s => s.v.x || s.v.y)) frame = requestAnimationFrame(draw);
     }
     const sync = () => {
       cancelAnimationFrame(frame);
@@ -84,15 +83,13 @@ export function useWind(ref: MutableRefObject<Map | null>, enabled: boolean, poi
       draw(performance.now());
     };
     map.on('move', sync).on('resize', sync).on('style.load', sync);
-    reduce.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
     sync();
     return () => {
       cancelAnimationFrame(frame);
       map.off('move', sync).off('resize', sync).off('style.load', sync);
-      reduce.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
       canvas.remove();
     };
-  }, [ref, enabled, points]);
+  }, [ref, enabled, points, animate]);
 }

@@ -7,7 +7,7 @@ import { API_BASE } from '@/lib/env';
 
 export type Forecast = {
   lat?: number | null; lon?: number | null;
-  code: string; village: string; city: string; condition: string | null;
+  code: string; village: string | null; city: string | null; condition: string | null;
   temperature: number | null; humidity: number | null; wind: number | null;
   direction: string | null; issued: string | null; valid: string;
 };

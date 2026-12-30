@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { Mic, SlidersHorizontal, X } from 'lucide-react';
+import { Mic, Pause, Play, SlidersHorizontal, X } from 'lucide-react';
 import { useBmkg } from '@/hooks/useBmkg';
 import { BmkgCards } from './BmkgCards';
 import { useHazard } from '@/hooks/useHazard';
 import { useWind } from '@/hooks/useWind';
 import { useForecastLayer } from '@/hooks/useForecastLayer';
-import { metrics, modeLabels, preset, wib, type Metric, type Mode } from '@/lib/hazards';
+import { metrics, modeLabels, preset, weatherView, type Metric, type Mode } from '@/lib/hazards';
 import { useVoiceCommands } from '@/hooks/useVoiceCommands';
 import { API_BASE } from '@/lib/env';
 import { report } from '@/lib/briefing';
@@ -16,13 +16,6 @@ import { places, type Counts, type Command } from '@/lib/voice';
 import type { ThemePreference } from '@/types/transit';
 
 export type Tool = 'layers' | 'voice' | null;
-
-const descriptions = {
-  Normal: 'Peta utama · Transit dan lalu lintas',
-  FLIR: 'Suhu udara BMKG dan titik panas NASA FIRMS',
-  NVG: 'Kondisi, hujan, angin dan peringatan dini BMKG',
-  CRT: 'Gempa BMKG dan USGS',
-};
 
 function Scale({ metric }: { metric: Metric }) {
   const temperature = metric === 'temperature';
@@ -48,7 +41,15 @@ type Props = {
 export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, traffic, breakFollow }: Props) {
   const layersOpen = panel === 'layers';
   const voiceOpen = panel === 'voice';
-  const [mode, setMode] = useState<Mode>('Normal');
+  const [playing, setPlaying] = useState(true);
+  const [reduced, setReduced] = useState(true);
+  useEffect(() => {
+    const media = matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduced(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
   const earthquakes = useHazard(mapRef, 'earthquakes');
   const wildfires = useHazard(mapRef, 'wildfires');
 
@@ -57,8 +58,9 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
   const warnings = useBmkg(mapRef, 'warnings');
 
   const [metric, setMetric] = useState<Metric>('off');
-  const flow = mode === 'NVG' && (metric === 'combined' || metric === 'wind');
-  useWind(mapRef, flow, weather.features);
+  const { flow, conditions, heading } = weatherView(metric, weather.enabled);
+  const animate = playing && !reduced;
+  useWind(mapRef, flow, weather.features, animate);
   useForecastLayer(mapRef, metric, weather.features);
   function chooseMetric(value: Metric) {
     setMetric(value);
@@ -66,25 +68,19 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
   }
   function applyMode(value: Mode) {
     const config = preset(value);
-    setMode(value);
     chooseMetric(config.metric);
     wildfires.setEnabled(config.fire);
     warnings.setEnabled(config.alerts);
     earthquakes.setEnabled(config.quakes);
     bmkg.setEnabled(config.quakes);
   }
-  const legend = [
-    weather.enabled && (metric === 'temperature' ? '°C · biru <26 · jingga 26–<32 · merah ≥32' :
-      metric === 'humidity' ? 'Kelembapan %' :
-      [metric !== 'wind' && 'Biru tua: hujan', metric !== 'condition' && '↑ Arah tujuan angin · km/jam'].filter(Boolean).join(' · ')),
-    weather.enabled && weather.items[0] && (weather.items[0].village + ' · berlaku ' +
-      wib(weather.items[0].valid) + ' · terbit ' + wib(weather.items[0].issued)),
-    wildfires.enabled && 'FIRMS · titik panas',
-    warnings.enabled && 'Jingga · peringatan',
-    (bmkg.enabled || earthquakes.enabled) && 'Ukuran: magnitudo · km: merah <60, cokelat 60–<300, ungu ≥300',
-    (weather.enabled || warnings.enabled || bmkg.enabled) && 'Sumber: BMKG',
-    earthquakes.enabled && 'USGS',
-  ].filter(Boolean).join(' · ');
+  const hazards = [
+    ['Peringatan Dini BMKG', warnings], ['Gempa BMKG', bmkg],
+    ['Gempa USGS', earthquakes], ['Hotspot NASA FIRMS', wildfires],
+  ] as const;
+  const active = weather.enabled || hazards.some(([, layer]) => layer.enabled);
+  const optic = weather.enabled ? (metric === 'temperature' ? 'FLIR' : 'NVG')
+    : warnings.enabled ? 'NVG' : wildfires.enabled ? 'FLIR' : active ? 'CRT' : null;
 
   const [lang, setLang] = useState('id-ID');
   const voice = useVoiceCommands((command: Command, signal) => {
@@ -125,10 +121,10 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
 
   useEffect(() => {
     const container = mapRef.current?.getCanvasContainer();
-    if (!container || mode === 'Normal') return;
-    container.dataset.optic = mode;
+    if (!container || !optic) return;
+    container.dataset.optic = optic;
     return () => { delete container.dataset.optic; };
-  }, [mode, mapRef]);
+  }, [optic, mapRef]);
 
   // The drawer can also be dismissed by switching navigation tabs.
   const wasVoiceOpen = useRef(false);
@@ -144,7 +140,7 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
         onClick={() => selectPanel(panel ? null : 'layers')}>
         <SlidersHorizontal size={16} />
       </button>
-      <button type="button" aria-label="Lapisan & Cuaca" aria-expanded={layersOpen}
+      <button type="button" aria-label="Lapisan" aria-expanded={layersOpen}
         onClick={() => selectPanel(layersOpen ? null : 'layers')} className="tool-toggle">
         <SlidersHorizontal size={17} />Lapisan
       </button>
@@ -152,9 +148,9 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
         onClick={() => selectPanel(voiceOpen ? null : 'voice')} className="tool-toggle">
         <Mic size={17} />Suara
       </button>
-      {legend && (
+      {active && (
         <div className="map-key" aria-label="Legenda aktif">
-          <b>{weather.enabled && metric !== preset(mode).metric ? metrics[metric] : modeLabels[mode]}</b>
+          <b>{heading || 'Peringatan & Bencana'}</b>
           {credit && <strong>Sumber: BMKG</strong>}
           {wildfires.enabled && <span>FIRMS</span>}
           {earthquakes.enabled && <span>USGS</span>}
@@ -169,9 +165,9 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
         </div>
       )}
       {panel && (
-        <section className="tool-panel custom-scroll" aria-label={voiceOpen ? 'Asisten suara' : 'Lapisan & Cuaca'}>
+        <section className="tool-panel custom-scroll" aria-label={voiceOpen ? 'Asisten suara' : 'Lapisan'}>
           <div className="flex items-center justify-between">
-            <h2 className="font-headline font-bold text-lg">{voiceOpen ? 'Suara' : 'Lapisan & Cuaca'}</h2>
+            <h2 className="font-headline font-bold text-lg">{voiceOpen ? 'Suara' : 'Lapisan'}</h2>
             <button type="button" className="sm:hidden ml-auto px-2 text-secondary font-semibold"
               onClick={() => selectPanel(voiceOpen ? 'layers' : 'voice')}>{voiceOpen ? 'Lapisan' : 'Suara'}</button>
             <button type="button" className="grid place-items-center w-11 h-11" aria-label="Tutup panel" onClick={close}><X size={18} /></button>
@@ -205,58 +201,48 @@ export function MapTools({ panel, selectPanel, children, counts, mapRef, theme, 
           </div>
           ) : (
           <>
-          <div role="group" aria-label="Mode situasi" className="grid gap-1">
-            {(['Normal', 'FLIR', 'NVG', 'CRT'] as const).map(value => (
-              <button type="button" key={value} aria-pressed={value === mode} onClick={() => applyMode(value)}
-                className="text-left rounded-lg p-2 border border-transparent hover:bg-surface-container aria-pressed:bg-primary-container aria-pressed:border-primary aria-pressed:text-on-primary-container">
-                <span className="flex justify-between font-semibold text-sm">{modeLabels[value]}
-                  {value !== 'Normal' && <small className="font-medium">{value}</small>}</span>
-                {descriptions[value]}
-              </button>
-            ))}
-          </div>
-          <p className="text-on-surface-variant">Prakiraan per wilayah, bukan radar atau sensor kamera. Normal mematikan lapisan situasi.</p>
+          {active && <button type="button" className="text-sm font-semibold text-primary py-2"
+            onClick={() => applyMode('Normal')}>Matikan lapisan aktif</button>}
           {children}
-          <label className="block">Cuaca BMKG
-            <select className="block w-full rounded-lg bg-surface border border-outline p-2 mt-1"
-              value={metric} onChange={e => chooseMetric(e.target.value as Metric)}>
-              {Object.entries(metrics).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </label>
-          <Scale metric={metric} />
-          {legend && <p className="leading-5 p-2 rounded-lg bg-surface-container">{legend}</p>}
-          {([['Gempa USGS', earthquakes], ['NASA FIRMS / Hotspot', wildfires]] as const).map(([label, layer]) => (
-            <div key={label}>
-              <label className="flex items-center gap-2 cursor-pointer font-medium">
-                <input type="checkbox" checked={layer.enabled} onChange={e => layer.setEnabled(e.target.checked)} />
-                {label}
-              </label>
-              {layer.enabled && <p role="status" className="mt-1 pl-5 text-on-surface-variant text-[11px]">{layer.status}</p>}
-            </div>
-          ))}
-          <fieldset className="space-y-2 border-y border-outline py-2">
-            {([['Gempa BMKG', bmkg], ['Cuaca Jabodetabek (BMKG)', weather],
-              ['Peringatan Dini BMKG', warnings]] as const).map(([label, layer]) => (
+          <section className="space-y-2 pb-3 border-b border-outline">
+            <label className="block font-semibold">Cuaca BMKG
+              <select className="block w-full rounded-lg bg-surface border border-outline p-2 mt-2 font-normal"
+                value={metric} onChange={e => chooseMetric(e.target.value as Metric)}>
+                {Object.entries(metrics).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            {(flow || conditions) && <button type="button" aria-pressed={animate} disabled={reduced}
+              className="flex items-center gap-2 py-2 text-primary disabled:text-on-surface-variant"
+              onClick={() => setPlaying(v => !v)}>
+              {animate ? <Pause size={15}/> : <Play size={15}/>} Animasi cuaca{reduced && ' · Gerak dikurangi'}
+            </button>}
+            <p>Prakiraan per wilayah, bukan radar atau sensor kamera.</p>
+            <Scale metric={metric} />
+            {flow && <p>↑ Arah tujuan angin · km/jam</p>}
+            {weather.enabled && weather.status && <p role="status">{weather.status}</p>}
+            {weather.enabled && <BmkgCards items={weather.items} />}
+          </section>
+          <fieldset className="space-y-2">
+            <legend className="font-semibold mb-1">Peringatan & Bencana</legend>
+            {hazards.map(([label, layer]) => (
               <div key={label}>
-                {layer !== weather && <label className="flex items-center gap-2 cursor-pointer font-medium">
+                <label className="flex items-center gap-2 cursor-pointer min-h-9">
                   <input type="checkbox" checked={layer.enabled} onChange={e => layer.setEnabled(e.target.checked)} />
                   {label}
-                </label>}
-                {layer.enabled && layer.status && (
-                  <p role="status" className="mt-1 pl-5 text-on-surface-variant text-[11px]">
-                    {layer.status} · Sumber: BMKG
-                  </p>
-                )}
-                {layer.enabled && 'latestPoint' in layer && layer.latestPoint && (
-                  <button type="button" className="ml-5 text-[11px] underline" onClick={() => {
+                </label>
+                {layer.enabled && layer.status && <p role="status">{layer.status}</p>}
+                {layer === bmkg && bmkg.enabled && bmkg.latestPoint && (
+                  <button type="button" className="ml-5 underline" onClick={() => {
                     breakFollow();
-                    mapRef.current?.easeTo({ center: layer.latestPoint!, zoom: 10, duration: 550 });
+                    mapRef.current?.easeTo({ center: bmkg.latestPoint!, zoom: 10, duration: 550 });
                     close();
                   }}>Lihat gempa terbaru</button>
                 )}
-                {layer.enabled && 'items' in layer && layer.items.length > 0 && <BmkgCards items={layer.items} />}
+                {layer === warnings && warnings.enabled && <BmkgCards items={warnings.items} />}
               </div>
             ))}
+            {warnings.enabled && <p>Jingga · peringatan</p>}
+            {(bmkg.enabled || earthquakes.enabled) && <p>Ukuran: magnitudo · km: merah &lt;60, cokelat 60–&lt;300, ungu ≥300</p>}
           </fieldset>
           </>
           )}

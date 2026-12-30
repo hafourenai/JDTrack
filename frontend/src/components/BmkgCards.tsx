@@ -15,7 +15,7 @@ export const BmkgCards = memo(function BmkgCards({ items }: { items: (Forecast |
           {'code' in item ? (
             <>
               <h3 className="font-headline text-sm font-bold text-on-surface">{item.village || item.code}</h3>
-              <p>{item.city}</p>
+              {item.city && <p>{item.city}</p>}
               <div className="flex gap-2 items-center justify-between my-2">
                 <strong className="text-2xl text-on-surface">{measured(item.temperature, ' °C')}</strong>
                 <span className="bg-secondary-container text-on-secondary-container rounded-md px-2 py-1">{item.condition || '—'}</span>

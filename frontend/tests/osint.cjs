@@ -262,7 +262,7 @@ test('both themes keep AA contrast for signal text, motion controls and readable
   }
 });
 
-test('commuter labels retain mode presets and Indonesian voice aliases', () => {
+test('voice aliases retain internal presets without drawer shortcuts', () => {
   const { modeLabels, preset } = load('hazards');
   const { parseVoice } = load('voice');
   for (const [key,label,alias] of [['Normal','Normal','mode normal'],['FLIR','Suhu','mode suhu'],
@@ -414,4 +414,22 @@ test('rail paint stays neutral across routes and reveals ties only at detail zoo
     assert.equal(opacity.evaluate({zoom:11}),0);
     assert.ok(opacity.evaluate({zoom:13.5}) > 0.6);
   }
+});
+
+test('one weather selector drives the HUD and wind without a preset', () => {
+  const { weatherView, metrics, forecastText } = load('hazards');
+  for (const metric of ['wind','combined']) {
+    assert.equal(weatherView(metric,true).flow,true);
+    assert.equal(weatherView(metric,true).heading,metrics[metric]);
+    assert.equal(weatherView(metric,false).heading,'');
+  }
+  assert.equal(weatherView('off',false).heading,'');
+  assert.equal(weatherView('condition',true).flow,false);
+  assert.equal(metrics.combined,'Kondisi + Angin');
+  assert.match(forecastText({code:'test', village:null, city:null}), /^test/);
+  const tools = source('components/MapTools.tsx');
+  assert.doesNotMatch(tools,/Mode situasi|Lapisan & Cuaca|Cuaca Jabodetabek/);
+  assert.equal(tools.match(/<select[^>]+value=\{metric\}/gs)?.length,1);
+  for (const label of ['aria-label="Lapisan"', 'Animasi cuaca', 'Matikan lapisan aktif', 'Peringatan & Bencana'])
+    assert.ok(tools.includes(label),label);
 });

@@ -2,7 +2,7 @@
 
 import { cameraIcon, registerCameras } from '@/lib/cameraIcon';
 
-import { freeFlow, railOpacity, trafficOpacity, trainLabel } from '@/lib/network';
+import { freeFlow, railPaint, trafficOpacity, trainLabel } from '@/lib/network';
 import { useEffect, useMemo, useRef } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -47,6 +47,7 @@ interface TransitMapProps {
   showTraffic: boolean;
   showEstimated: boolean;
   selectedRouteId: string | null;
+  selectedTrainRouteId: string | null;
   selectedVehicleId: string | null;
   selectedCameraId: string | null;
   followVehicleId: string | null;
@@ -75,6 +76,7 @@ export function TransitMap({
   showTraffic,
   showEstimated,
   selectedRouteId,
+  selectedTrainRouteId,
   selectedVehicleId,
   selectedCameraId,
   followVehicleId,
@@ -94,6 +96,9 @@ export function TransitMap({
   const patternsRef = useRef<PatternItem[]>(patterns);
   const camerasRef = useRef<CctvCamera[]>(cameras);
   const trafficCorridorsRef = useRef<TrafficCorridor[]>(trafficCorridors);
+  const highlightId = selectedRouteId ?? selectedTrainRouteId;
+  const highlightRef = useRef(highlightId);
+  highlightRef.current = highlightId;
   const selectedRouteIdRef = useRef<string | null>(selectedRouteId);
   const selectedVehicleIdRef = useRef<string | null>(selectedVehicleId);
   const selectedCameraIdRef = useRef<string | null>(selectedCameraId);
@@ -319,8 +324,8 @@ export function TransitMap({
     // 1. Routes (Road lines + rail corridors)
     if (!map.getSource('routes-src')) {
       map.addSource('routes-src', { type: 'geojson', promoteId: 'route_id', data: buildRouteGeoJson() });
-      if (selectedRouteIdRef.current) {
-        map.setFeatureState({ source: 'routes-src', id: selectedRouteIdRef.current }, { highlighted: true });
+      if (highlightRef.current) {
+        map.setFeatureState({ source: 'routes-src', id: highlightRef.current }, { highlighted: true });
       }
 
       // Road routes (non-rail)
@@ -348,23 +353,23 @@ export function TransitMap({
         },
       }, firstLabel);
 
-      const highlighted: maplibregl.ExpressionSpecification = ['boolean', ['feature-state', 'highlighted'], false];
-      for (const casing of [true, false]) {
-        const width = (base: number) : maplibregl.ExpressionSpecification =>
-          ['case', highlighted, base + (casing ? 3 : 1.6), base];
-        map.addLayer({
-          id: casing ? 'routes-rail-casing' : 'routes-rail',
-          type: 'line', source: 'routes-src',
-          filter: ['==', ['get', 'mode_category'], 'rail'],
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: {
-            'line-color': casing ? (isDark ? '#11192C' : '#FFFFFF') : ['get', 'color'],
-            'line-width': ['interpolate', ['linear'], ['zoom'],
-              10, width(casing ? 2.8 : 1.6), 13, width(casing ? 4 : 2.4), 16, width(casing ? 5.6 : 3.6)],
-            'line-opacity': railOpacity(selectedRouteIdRef.current),
-          },
-        }, firstLabel);
-      }
+      const { casing, core, ties } = railPaint(isDark);
+      const rail = {
+        type: 'line' as const, source: 'routes-src',
+        filter: ['==', ['get', 'mode_category'], 'rail'] as maplibregl.FilterSpecification,
+        layout: { 'line-cap': 'round', 'line-join': 'round' } as const,
+      };
+      // Only the outer edge carries route color. The neutral bed separates it from the core.
+      map.addLayer({ ...rail, id: 'routes-rail-edge', paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 13, 7.5, 16, 10],
+        'line-opacity': ['case', ['boolean', ['feature-state', 'highlighted'], false], 0.65, 0],
+      } }, firstLabel);
+      map.addLayer({ ...rail, id: 'routes-rail-casing', paint: casing }, firstLabel);
+      map.addLayer({ ...rail, id: 'routes-rail', paint: core }, firstLabel);
+      map.addLayer({ ...rail, id: 'routes-rail-ties', minzoom: 12,
+        layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: ties,
+      }, firstLabel);
     }
 
     // 2. Rail station circles & labels
@@ -376,9 +381,9 @@ export function TransitMap({
         type: 'circle',
         source: 'stops-rail-src',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 13, 2.5, 16, 4],
-          'circle-color': isDark ? '#11192C' : '#FFFFFF',
-          'circle-stroke-color': isDark ? '#CBD5E1' : '#475569',
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 13, 2, 16, 3],
+          'circle-color': isDark ? '#CBD5E1' : '#334155',
+          'circle-stroke-color': isDark ? '#0B1120' : '#FFFFFF',
           'circle-stroke-width': 1,
         },
       });
@@ -567,7 +572,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#11192C' : '#FFFFFF',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 4.6, 13, 6.4, 16, 9.2],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 5.6, 13, 7.8, 16, 11],
           'line-opacity': 0.95,
         },
       });
@@ -594,7 +599,7 @@ export function TransitMap({
           'text-allow-overlap': false, 'text-ignore-placement': false, 'text-padding': 4,
         },
         paint: {
-          'text-color': isDark ? '#FFFFFF' : '#11192C',
+          'text-color': ['get', 'color'],
           'text-halo-color': isDark ? '#11192C' : '#FFFFFF', 'text-halo-width': 1.5,
         },
       });
@@ -713,16 +718,13 @@ export function TransitMap({
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
-    for (const id of ['routes-rail-casing', 'routes-rail']) {
-      if (map.getLayer(id)) map.setPaintProperty(id, 'line-opacity', railOpacity(selectedRouteId));
-    }
-    if (!selectedRouteId) return;
-    const target = { source: 'routes-src', id: selectedRouteId };
+    if (!highlightId) return;
+    const target = { source: 'routes-src', id: highlightId };
     if (map.getSource(target.source)) map.setFeatureState(target, { highlighted: true });
     return () => {
       if (mapInstanceRef.current && map.getSource(target.source)) map.removeFeatureState(target, 'highlighted');
     };
-  }, [selectedRouteId, mapInstanceRef]);
+  }, [highlightId, mapInstanceRef]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;

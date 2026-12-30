@@ -679,6 +679,7 @@ export function TransitShell() {
           showTraffic={showTraffic}
           showEstimated={showEstimated}
           selectedRouteId={selectedRouteId}
+          selectedTrainRouteId={isSelectedRail ? selectedVehicle?.route_id ?? null : null}
           selectedVehicleId={selectedVehicle?.vehicle_id ?? null}
           selectedCameraId={selectedCamera?.camera_id ?? null}
           followVehicleId={followVehicleId}
@@ -719,7 +720,7 @@ export function TransitShell() {
                 <input type="checkbox" checked={checked} onChange={e => set(e.target.checked)} />{label}
               </label>)}
             <details>
-              <summary className="cursor-pointer py-2 font-semibold">Jalur kereta</summary>
+              <summary className="cursor-pointer py-2 font-semibold">Warna kereta per jalur</summary>
               {routes.filter(r => r.mode_category === 'rail').map(r => (
                 <div key={r.route_id} className="flex items-center gap-2 py-1">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: r.color }} />

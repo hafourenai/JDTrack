@@ -394,3 +394,24 @@ test('camera icons keep five distinct states and fail closed to degraded', () =>
   assert.equal(cameraIcon('offline','starting'),'camera-starting');
   assert.equal(cameraIcon('unknown','live'),'camera-degraded');
 });
+
+test('rail paint stays neutral across routes and reveals ties only at detail zoom', () => {
+  const { railPaint } = load('network');
+  for (const dark of [true,false]) {
+    const { casing, core, ties } = railPaint(dark);
+    assert.equal(core['line-color'], dark ? '#94A3B8' : '#334155');
+    assert.equal(ties['line-color'], casing['line-color']);
+    for (const paint of [casing,core,ties]) {
+      const { validateStyleMin } = require('@maplibre/maplibre-gl-style-spec');
+      const errors = validateStyleMin({
+        version: 8,
+        sources: { rail: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
+        layers: [{ id: 'track', type: 'line', source: 'rail', paint }],
+      });
+      assert.deepEqual(errors.map(e => e.message), []);
+    }
+    const opacity = createPropertyExpression(ties['line-opacity'], latest.paint_line['line-opacity']).value;
+    assert.equal(opacity.evaluate({zoom:11}),0);
+    assert.ok(opacity.evaluate({zoom:13.5}) > 0.6);
+  }
+});

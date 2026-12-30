@@ -1,6 +1,7 @@
 'use client';
 
 import { telemetry, visibleVehicle } from '@/lib/journey';
+import { warningHTML, warningLayers } from '@/lib/bmkgWarnings';
 import { cameraIcon, registerCameras } from '@/lib/cameraIcon';
 
 import { freeFlow, railPaint, trafficOpacity, trainLabel } from '@/lib/network';
@@ -33,6 +34,43 @@ const isOpenFreeMap = (theme: 'light' | 'dark') =>
   [POSITRON, DARK].includes(theme === 'dark' ? STYLE_DARK : STYLE_LIGHT);
 
 const TEXT_FONT = ['Noto Sans Regular'];
+
+// Warnings sit below traffic/rail/vehicles and above weather wash in either theme.
+export function useWarningLayers(ref: React.MutableRefObject<MapLibreMap | null>, enabled: boolean,
+  features: GeoJSON.Feature<GeoJSON.Polygon>[]) {
+  useEffect(() => {
+    const map = ref.current;
+    if (!map || !enabled) return;
+    const source = 'jd-bmkg-cap';
+    let popup: maplibregl.Popup | undefined;
+    const attach = () => {
+      if (!map.getLayer('traffic-corridors-line') || map.getSource(source)) return;
+      map.addSource(source,{type:'geojson',data:{type:'FeatureCollection',features}});
+      for (const layer of warningLayers(document.documentElement.classList.contains('dark')))
+        map.addLayer(layer,'traffic-corridors-line');
+    };
+    const click = (e: maplibregl.MapMouseEvent) => {
+      if (!map.getLayer('jd-bmkg-cap-fill')) return;
+      // Prefer transit, CCTV, station and weather interactions at overlapping pixels.
+      const foreground = ['buses-dot','trains-body','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
+        .filter(id=>map.getLayer(id));
+      if (foreground.length && map.queryRenderedFeatures(e.point,{layers:foreground}).length) return;
+      const hit = map.queryRenderedFeatures(e.point,{layers:['jd-bmkg-cap-fill']})[0];
+      if (!hit) return;
+      popup?.remove();
+      popup = new maplibregl.Popup({className:'hazard-popup',maxWidth:'min(340px, 88vw)'})
+        .setLngLat(e.lngLat).setHTML(warningHTML(hit.properties)).addTo(map);
+    };
+    const style = () => { popup?.remove();attach(); };
+    map.on('style.load',style);map.on('click',click);attach();
+    return () => {
+      popup?.remove();map.off('style.load',style);map.off('click',click);
+      if (!ref.current) return;
+      for (const id of ['jd-bmkg-cap-line','jd-bmkg-cap-fill']) if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(source)) map.removeSource(source);
+    };
+  },[ref,enabled,features]);
+}
 
 interface TransitMapProps {
   theme: 'light' | 'dark';

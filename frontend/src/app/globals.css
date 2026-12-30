@@ -287,3 +287,19 @@ body:has(.map-key .basis-full) { --clearance: calc(var(--nav) + 102px); }
   border-bottom: 4px solid;
   border-image: linear-gradient(to right, #427DAA, #6EB8AE, #E4C47C, #D98855, #AD4545) 1;
 }
+
+.journey-step { position: relative; padding-left: 16px; border-color: rgb(var(--outline-variant)); }
+.journey-step + .journey-step { margin-top: 10px; }
+.journey-step::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 3px;
+  width: 11px;
+  height: 11px;
+  background: rgb(var(--surface));
+  border: 2px solid;
+  border-color: inherit;
+  border-radius: 50%;
+}
+.journey-current::before { border-width: 5px; }

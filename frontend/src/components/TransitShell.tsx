@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Clock,
   Crosshair,
   Map as MapIcon,
   Minus,
@@ -26,6 +25,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { journey } from '@/lib/journey';
 import { useTimeTheme } from '@/hooks/useTimeTheme';
 import { useTransitFeed } from '@/hooks/useTransitFeed';
 import { haversineDistanceM } from '@/lib/polylineAnim';
@@ -108,13 +108,12 @@ const SHEET_TITLES: Record<Exclude<NavTab, 'peta'>, string> = {
 const hexColor = (c: string) => (c.startsWith('#') ? c : `#${c}`);
 
 function formatDelay(delaySec: number): { text: string; className: string } {
-  if (delaySec < -60) {
-    return { text: `${Math.round(delaySec / 60)} mnt`, className: 'text-crowd' };
-  }
-  if (delaySec <= 120) return { text: 'Tepat Waktu', className: 'text-primary' };
-  const mins = Math.round(delaySec / 60);
-  if (delaySec <= 300) return { text: `+${mins} mnt`, className: 'text-warning' };
-  return { text: `+${mins} mnt`, className: 'text-error' };
+  const amount = Math.abs(delaySec);
+  const duration = amount < 60 ? amount + ' dtk' : Math.round(amount / 60) + ' mnt';
+  return {
+    text: delaySec < 0 ? duration + ' lebih awal' : 'Terlambat ' + duration,
+    className: delaySec < 0 ? 'text-crowd' : delaySec > 300 ? 'text-error' : 'text-warning',
+  };
 }
 
 export function TransitShell() {
@@ -448,20 +447,8 @@ export function TransitShell() {
   const isSelectedRail =
     (selectedVehicle?.mode_category ?? activeRoute?.mode_category) === 'rail';
   const stopMap = useMemo(() => new Map(stops.map((s) => [s.stop_id, s])), [stops]);
-  const upcomingStops = useMemo(() => {
-    if (!selectedVehicle) return [];
-    const pat = patterns.find((p) => p.pattern_id === selectedVehicle.pattern_id);
-    if (!pat?.stops?.length) return [];
-    const currentDist = selectedVehicle.dist_m ?? -1;
-    return pat.stops
-      .filter((st) => st.stop_dist_m > currentDist + 5)
-      .slice(0, 4)
-      .map((st) => ({
-        stop_id: st.stop_id,
-        name: stopMap.get(st.stop_id)?.name ?? st.stop_id,
-        remainKm: Math.max(0, (st.stop_dist_m - Math.max(0, currentDist)) / 1000),
-      }));
-  }, [selectedVehicle, patterns, stopMap]);
+  const trip = selectedVehicle && journey(selectedVehicle,
+    patterns.find(p => p.pattern_id === selectedVehicle.pattern_id), stopMap, isSelectedRail);
 
   const [desktop, setDesktop] = useState(false);
   const [rowLimit, setRowLimit] = useState(50);
@@ -898,8 +885,8 @@ export function TransitShell() {
           <CctvPlayerCard camera={selectedCamera} onClose={() => setCameraId(null)} />
         )}
 
-        {selectedVehicle && sourceMeta && delayInfo && (
-          <article className="w-full sm:w-80 rounded-2xl bg-surface border border-outline shadow-sm p-4 flex flex-col gap-3">
+        {selectedVehicle && trip && sourceMeta && delayInfo && (
+          <article className="w-full [overflow-wrap:anywhere] rounded-2xl bg-surface border border-outline shadow-sm p-4 flex flex-col gap-3">
             <header className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
@@ -916,7 +903,6 @@ export function TransitShell() {
                       selectedVehicle,
                       activeRoute?.long_name ?? selectedVehicle.route_id
                     )}
-                    {selectedVehicle.headsign ? ` — Tujuan ${selectedVehicle.headsign}` : ''}
                   </h2>
                   <span className="font-mono text-xs text-on-surface-variant">
                     {(selectedVehicle.car_count ?? 1) > 1
@@ -935,40 +921,40 @@ export function TransitShell() {
               </button>
             </header>
 
-            <div className="rounded-xl bg-surface-container/80 border border-outline px-3 py-2.5 flex flex-col gap-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    selectedVehicle.status === 'STOPPED_AT' ? 'bg-warning' : 'bg-primary animate-pulse'
-                  }`}
-                />
-                <span className="truncate">
-                  {selectedVehicle.status === 'STOPPED_AT' && selectedVehicle.prev_stop_name
-                    ? `Berhenti di ${withStopNoun(selectedVehicle.prev_stop_name, isSelectedRail)}`
-                    : selectedVehicle.next_stop_name
-                    ? `Menuju ${withStopNoun(selectedVehicle.next_stop_name, isSelectedRail)}`
-                    : 'Dalam perjalanan'}
-                </span>
-              </div>
-              {selectedVehicle.next_arrival_sec != null && selectedVehicle.eta_next_stop_sec != null && (
-                <div className="text-xs text-on-surface-variant tabular-nums">
-                  Tiba ~{formatClockFromSec(selectedVehicle.next_arrival_sec + selectedVehicle.delay_sec)}{' '}
-                  (
-                  {selectedVehicle.eta_next_stop_sec < 30
-                    ? 'segera tiba'
-                    : `${Math.max(1, Math.round(selectedVehicle.eta_next_stop_sec / 60))} mnt lagi`}
-                  )
+            <section aria-label="Arah" className="text-xs">
+              {(trip.origin || trip.destination) && (
+                <div className="flex items-center gap-2 border-y border-outline py-2">
+                  {trip.origin && <div className="flex-1">Asal<strong className="block">{trip.origin}</strong></div>}
+                  {trip.origin && trip.destination && <span aria-hidden="true">→</span>}
+                  {trip.destination && <div className="flex-1">Tujuan akhir<strong className="block">{trip.destination}</strong></div>}
                 </div>
               )}
-            </div>
-
-            <div className={`rounded-xl px-3 py-2 flex flex-col gap-0.5 ${sourceMeta.tone}`}>
-              <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <Clock className="w-3.5 h-3.5 shrink-0" />
-                <span>{sourceMeta.label}</span>
-              </div>
-              <p className="text-xs opacity-90">{sourceMeta.desc}</p>
-            </div>
+              <ol className="ml-2 mt-3 border-l border-outline">
+                {trip.previous && <li className="journey-step text-on-surface-variant">
+                  {trip.noun} sebelumnya · {trip.previous}
+                </li>}
+                <li className="journey-step journey-current" style={{borderColor: activeRoute?.color ?? 'rgb(var(--primary))'}}>
+                  <strong>{selectedVehicle.train_number && selectedVehicle.train_number + ' · '}
+                    {trip.current ? withStopNoun(trip.current, isSelectedRail) :
+                      selectedVehicle.status === 'STOPPED_AT' ? 'Berhenti' : 'Posisi saat ini'}
+                  </strong>
+                  {selectedVehicle.delay_sec !== 0 && <span className={delayInfo.className}> · {delayInfo.text}</span>}
+                  <div className={`mt-1 rounded-lg px-2 py-1.5 ${sourceMeta.tone}`}>
+                    <b>{sourceMeta.label}</b>
+                    <p>{sourceMeta.desc}</p>
+                  </div>
+                </li>
+                {(trip.next || trip.eta != null || trip.arrival != null) && (
+                  <li className="journey-step">
+                    {trip.noun} berikutnya{trip.next && <strong> · {trip.next}</strong>}
+                    <div className="flex flex-wrap gap-x-3 text-on-surface-variant">
+                      {trip.eta != null && <span>ETA {trip.eta < 60 ? trip.eta + ' dtk' : Math.round(trip.eta / 60) + ' mnt'}</span>}
+                      {trip.arrival != null && <span>Jadwal tiba {formatClockFromSec(trip.arrival)} WIB</span>}
+                    </div>
+                  </li>
+                )}
+              </ol>
+            </section>
 
             <div className="flex flex-col gap-1.5">
               <button
@@ -1049,15 +1035,7 @@ export function TransitShell() {
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1">
-                <span className="text-[11px] text-on-surface-variant">Terlambat</span>
-                <span
-                  className={`font-mono text-xs font-semibold tabular-nums ${delayInfo.className}`}
-                >
-                  {delayInfo.text}
-                </span>
-              </div>
+            <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1">
                 <span className="text-[11px] text-on-surface-variant">Kecepatan</span>
                 <span className="font-mono text-xs font-semibold tabular-nums">
@@ -1078,33 +1056,6 @@ export function TransitShell() {
               </div>
             </div>
 
-            {upcomingStops.length > 0 && (
-              <div className="rounded-xl bg-surface-container/50 border border-outline p-2.5 flex flex-col gap-1.5">
-                <span className="text-[11px] font-medium text-on-surface-variant">
-                  {isSelectedRail ? 'Stasiun berikutnya' : 'Halte berikutnya'}
-                </span>
-                <ul className="flex flex-col gap-1">
-                  {upcomingStops.map((st, idx) => (
-                    <li
-                      key={st.stop_id}
-                      className="flex items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            idx === 0 ? 'bg-primary' : 'bg-outline-variant'
-                          }`}
-                        />
-                        <span className="truncate">{st.name}</span>
-                      </span>
-                      <span className="font-mono text-[11px] text-on-surface-variant tabular-nums shrink-0">
-                        {st.remainKm.toFixed(1)} km
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
 
             <footer className="pt-2 border-t border-outline flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
               <span>Arah {Math.round(selectedVehicle.bearing)}°</span>

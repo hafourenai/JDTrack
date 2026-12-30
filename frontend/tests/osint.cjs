@@ -365,3 +365,22 @@ test('header keeps a single compact theme control and narrow tools trigger', () 
   assert.doesNotMatch(bar, /cyclePreference|fleetBadges/);
   assert.match(component('MapTools'), /Kontrol/);
 });
+
+test('journey orders stops, distinguishes dwell from travel and handles missing data', () => {
+  const { journey } = load('journey');
+  const names = new Map(['A','B','C'].map(name => ['id'+name,{name}]));
+  const stops = ['A','B','C'].map((stop_id,i) => ({stop_id:"id"+stop_id,stop_seq:i,stop_dist_m:i*100})).reverse();
+  const at = (dist_m, extra={}) => journey({dist_m,...extra}, {stops}, names, true);
+  const mid = at(150);
+  assert.deepEqual([mid.origin,mid.destination,mid.previous,mid.current,mid.next,mid.noun],
+    ['A','C','B',undefined,'C','Stasiun']);
+  const dwell = at(100,{status:'STOPPED_AT',prev_stop_name:'B'});
+  assert.deepEqual([dwell.previous,dwell.current,dwell.next],['A','B','C']);
+  assert.equal(at(0).previous,undefined);
+  assert.equal(at(200).next,undefined);
+  assert.equal(at(undefined).next,undefined);
+  const bus = journey({headsign:'D',next_stop_name:'E',eta_next_stop_sec:null,next_arrival_sec:null},undefined,names,false);
+  assert.deepEqual([bus.noun,bus.origin,bus.destination,bus.next,bus.eta,bus.arrival],
+    ['Halte',undefined,'D','E',undefined,undefined]);
+  assert.equal(at(100,{eta_next_stop_sec:0}).eta,0);
+});

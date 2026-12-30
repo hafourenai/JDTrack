@@ -543,6 +543,25 @@ test('telemetry separates observations from unverified schedule payloads', () =>
 });
 
 
+test('official schedules unlock within their inclusive WIB date window', () => {
+  const { telemetry, isScheduleCurrentlyEffective } = load('journey');
+  const v = { source:'schedule_sim', train_number:'1204', schedule_provenance:'verified_official',
+    schedule_effective_from:'2025-12-13', schedule_source_label:'GAPEKA 2025' };
+  assert.equal(telemetry(v,'2025-12-12').trainNumber, undefined);
+  assert.equal(telemetry(v,'2025-12-13').trainNumber, '1204');
+  assert.match(telemetry(v,'2027-01-01').label, /Estimasi posisi dari jadwal resmi · GAPEKA 2025/);
+  for (const end of ['2025-12-30','2025-02-30','']) {
+    const expired = {...v, schedule_effective_until:end};
+    assert.equal(isScheduleCurrentlyEffective(expired,'2026-01-01'), false);
+    assert.equal(telemetry(expired,'2026-01-01').trainNumber, undefined);
+  }
+  for (const kind of ['synthetic_estimate','gtfs_unverified','headway_only','bogus']) {
+    assert.equal(telemetry({...v, schedule_provenance:kind}).trainNumber, undefined);
+  }
+  assert.match(telemetry({source:'schedule_sim',route_id:'TJ:1'}).notice,/PT Transportasi Jakarta \(CC BY 4\.0\)/);
+  assert.equal(telemetry({...v,source:'crowd'}).trainNumber, undefined);
+});
+
 test('simulation opt-in filters lists and clears hidden selections', () => {
   const { DEFAULT_SHOW_ESTIMATED, visibleVehicle, visibleSelection } = load('journey');
   assert.equal(DEFAULT_SHOW_ESTIMATED,false);

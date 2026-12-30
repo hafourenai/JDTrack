@@ -5,6 +5,8 @@ basemap and glyph requests are fixtures. No operator service is contacted.
 """
 import json
 import re
+import os
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -89,7 +91,22 @@ def requests(route):
     elif 'openfreemap' in url or (route.request.resource_type == 'fetch' and '/_next/' not in url):
         route.fulfill(json=STYLE)
     elif url.startswith(BASE):
-        route.continue_()
+        build = os.environ.get('JDTRACK_BROWSER_BUILD')
+        if build:
+            path = urlsplit(url).path
+            root = Path(build).resolve()
+            if path == '/':
+                asset = root / '.next/server/app/index.html'
+            elif path.startswith('/_next/static/'):
+                asset = root / '.next/static' / path.removeprefix('/_next/static/')
+            else:
+                asset = root / 'public' / path.lstrip('/')
+            if asset.resolve().is_relative_to(root) and asset.is_file():
+                route.fulfill(path=str(asset))
+            else:
+                route.fulfill(status=404)
+        else:
+            route.continue_()
     else:
         route.fulfill(body='', status=200)
 
@@ -117,7 +134,11 @@ if __name__ == '__main__':
                 page = context.new_page()
                 errors = []
                 page.on('pageerror', lambda e: errors.append(str(e)))
-                page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+                def console(message):
+                    if message.type == 'error' or (message.type == 'warning' and
+                            not message.text.startswith('Canvas2D:') and 'GPU stall due to ReadPixels' not in message.text):
+                        errors.append(message.text)
+                page.on('console', console)
                 page.route('**/*', requests)
                 page.add_init_script("""localStorage.setItem('jdtrack-theme-pref',THEME);
                   window.__s1vehicles=VEHICLES;window.__s1sockets=[];
@@ -157,11 +178,13 @@ if __name__ == '__main__':
                     assert 'Jadwal tiba' not in text and not re.search(r'ETA\s+\d', text), text
                     assert vehicles[i]['train_number'] not in text, text
                     assert ('GTFS belum terverifikasi' if i == 2 else 'jadwal belum resmi') in text, text
+                    if i == 2:
+                        assert 'PT Transportasi Jakarta (CC BY 4.0)' in text
                     page.get_by_role('button', name=re.compile(r'^(Lapisan|Kontrol)$')).filter(visible=True).click()
                     summary = page.get_by_text('Peta & Lalu Lintas', exact=True)
-                    if not page.get_by_role('checkbox', name='Simulasi armada (jadwal belum resmi)', exact=True).is_visible():
+                    if not page.get_by_role('checkbox', name='Simulasi armada', exact=True).is_visible():
                         summary.click()
-                    toggle = page.get_by_role('checkbox', name='Simulasi armada (jadwal belum resmi)', exact=True)
+                    toggle = page.get_by_role('checkbox', name='Simulasi armada', exact=True)
                     toggle.uncheck()
                     page.get_by_role('button', name='Tutup panel', exact=True).click()
                     assert card.count() == 0
@@ -178,6 +201,25 @@ if __name__ == '__main__':
                 select(page, 3)
                 text = page.locator('article').inner_text()
                 assert '1192' in text and 'ETA 2 mnt' in text and 'Jadwal tiba' in text, text
+                for source, end, expected, unlocked in [
+                    ('schedule_sim', None, 'Estimasi posisi dari jadwal resmi · GAPEKA 2025', True),
+                    ('schedule_sim', '2025-12-31', 'Jadwal resmi telah kedaluwarsa', False),
+                    ('crowd', None, 'Laporan pengguna', False),
+                ]:
+                    page.get_by_role('button', name='Tutup inspektor', exact=True).click()
+                    page.evaluate("""params=>{
+                      Object.assign(window.__s1vehicles[0], params);
+                      window.__s1sockets.forEach(s=>s.send());
+                    }""", dict(source=source, schedule_provenance='verified_official',
+                               schedule_source_label='GAPEKA 2025', schedule_effective_from='2025-12-13',
+                               schedule_effective_until=end, train_number='1204'))
+                    page.wait_for_timeout(350)
+                    select(page, 0)
+                    card = page.locator('article')
+                    card.get_by_text(expected, exact=False).first.wait_for()
+                    text = card.inner_text()
+                    assert ('Jadwal tiba' in text) == unlocked and ('1204' in text) == unlocked, text
+                    assert ('ETA 2 mnt' in text) == unlocked, text
                 assert page.evaluate("['routes-src','stops-rail-src','traffic-corridors-src','cctv-src'].every(id=>window.__s1map.getSource(id)?._data?.features.length > 0)")
                 names = page.evaluate("window.__s1map.getSource('stops-rail-src')._data.features.map(f=>f.properties.name)")
                 assert all(name in names for name in ['Pondok Rajeg', 'Cibinong', 'Nambo'])

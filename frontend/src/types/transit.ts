@@ -14,7 +14,29 @@ export interface MetaResponse {
   server_time: string; // ISO-8601
 }
 
+export type ScheduleProvenance = 'synthetic_estimate' | 'headway_only' | 'gtfs_unverified' | 'verified_official';
+
+export interface RouteSchedule {
+  schedule_provenance?: ScheduleProvenance;
+  source_label?: string | null;
+  source_url?: string | null;
+  source_retrieved_at?: string | null;
+  source_effective_from?: string | null;
+  source_effective_until?: string | null;
+  source_sha256?: string | null;
+  license?: string | null;
+  attribution?: string | null;
+}
+
 export interface VehicleState {
+  is_estimated?: boolean;
+  telemetry_status?: 'live_gps' | 'crowd_report' | 'schedule_estimated' | 'schedule_traffic_estimated' | 'unknown';
+  schedule_provenance?: ScheduleProvenance;
+  schedule_source_label?: string | null;
+  schedule_effective_from?: string | null;
+  schedule_effective_until?: string | null;
+  schedule_attribution?: string | null;
+  schedule_license?: string | null;
   vehicle_id: string;
   route_id: string;
   pattern_id: string;
@@ -41,7 +63,7 @@ export interface VehicleState {
   eta_next_stop_sec?: number | null;
 }
 
-export interface RouteItem {
+export interface RouteItem extends RouteSchedule {
   route_id: string;
   short_name: string;
   long_name: string;

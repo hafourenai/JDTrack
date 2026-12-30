@@ -74,8 +74,8 @@ function formatClockFromSec(sec: number): string {
 }
 
 function formatTrainTitle(v: VehicleState, fallbackTitle: string): string {
-  if (!telemetry(v).trainNumber) return fallbackTitle;
-  const no = telemetry(v).trainNumber!;
+  const no = telemetry(v).trainNumber;
+  if (!no) return fallbackTitle;
   const isRail = v.mode_category === 'rail';
   if (!isRail) return `${fallbackTitle} · ${no}`;
   return /^[0-9]+$/.test(no) ? `KA ${no}` : no;
@@ -444,7 +444,7 @@ export function TransitShell() {
     ? routes.find((r) => r.route_id === selectedVehicle.route_id)
     : null;
   const trust = selectedVehicle ? telemetry(selectedVehicle) : null;
-  const sourceMeta = selectedVehicle ? { ...SOURCE_META[selectedVehicle.source], label: telemetry(selectedVehicle).label, desc: telemetry(selectedVehicle).notice } : null;
+  const sourceMeta = selectedVehicle && trust ? { ...SOURCE_META[selectedVehicle.source], label: trust.label, desc: trust.notice } : null;
   const delayInfo = selectedVehicle ? formatDelay(selectedVehicle.delay_sec) : null;
   const accuracyPct = selectedVehicle
     ? Math.round(
@@ -723,7 +723,7 @@ export function TransitShell() {
           <details className="border-y border-outline py-1">
             <summary className="cursor-pointer font-semibold py-3">Peta & Lalu Lintas</summary>
             {([['Lalu lintas',showTraffic,setShowTraffic],['Kamera CCTV',showCctv,setShowCctv],
-              ['Simulasi armada (jadwal belum resmi)',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
+              ['Simulasi armada',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
               <label key={label} className="flex gap-2 items-center min-h-9">
                 <input type="checkbox" checked={checked} onChange={e => set(e.target.checked)} />{label}
               </label>)}
@@ -915,7 +915,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="font-mono text-xs text-on-surface-variant">
-                    {trust?.isSimulated ? 'Ilustrasi jalur' : (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>
@@ -932,7 +932,7 @@ export function TransitShell() {
             </header>
 
             <section aria-label="Arah" className="text-xs">
-              {trust?.isSimulated && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
+              {trust?.isSimulated && !trust.scheduleVerified && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
               {(trip.origin || trip.destination) && (
                 <div className="flex items-center gap-2 border-y border-outline py-2">
                   {trip.origin && <div className="flex-1">Asal<strong className="block">{trip.origin}</strong></div>}

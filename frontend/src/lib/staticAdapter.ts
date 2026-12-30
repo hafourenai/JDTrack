@@ -4,10 +4,13 @@ import type {
   PatternPoint,
   PatternStopRef,
   RouteItem,
+  RouteSchedule,
   StopItem,
 } from '@/types/transit';
 
-export interface RawRoute {
+import { normalizeProvenance } from './journey';
+
+export interface RawRoute extends RouteSchedule {
   route_id?: string;
   operator_code?: string;
   short_name?: string;
@@ -199,6 +202,8 @@ export function adaptCore(
     const mode = inferred === 'LRTJ' ? inferred : r.mode || inferred;
 
     routes.push({
+      ...r,
+      schedule_provenance: normalizeProvenance(r.schedule_provenance, r.route_id),
       route_id: r.route_id,
       short_name: shortName,
       long_name: longName,

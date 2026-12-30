@@ -408,9 +408,9 @@ PRESETS: dict[str, RailPreset] = {
 }
 
 EXTRA_STATION_ALIASES: dict[str, StationSpec] = {
-    "NMO": _st("NMO", "Nambo", 106.9125, -6.4622),
-    "CBN": _st("CBN", "Cibinong", 106.8548, -6.4638),
-    "PDRG": _st("PDRG", "Pondok Rajeg", 106.8295, -6.4408),
+    "NMO": _st("NMO", "Nambo", 106.906269, -6.466282),  # OSM node 1228345071
+    "CBN": _st("CBN", "Cibinong", 106.852520, -6.464248),  # OSM node 1228345128
+    "PDRG": _st("PDRG", "Pondok Rajeg", 106.824296, -6.460783),  # OSM node 1228345121
     "PSE": _st("PSE", "Pasar Senen", 106.8442, -6.1744),
 }
 

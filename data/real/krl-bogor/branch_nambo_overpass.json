@@ -1,0 +1,4753 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.5.0",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-30T02:33:32Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 318841469,
+  "lat": -6.4488237,
+  "lon": 106.8023619,
+  "tags": {
+    "addr:city": "Bogor",
+    "addr:country": "ID",
+    "addr:housenumber": "53",
+    "addr:postcode": "16320",
+    "addr:street": "Jalan Raya Citayam",
+    "alt_name": "Stasiun Citayam",
+    "ele": "120",
+    "name": "Citayam",
+    "name:th": "จีตายัม",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "CTA",
+    "train": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q12516251",
+    "wikipedia": "id:Stasiun Citayam"
+  }
+},
+{
+  "type": "node",
+  "id": 1228345071,
+  "lat": -6.4662820,
+  "lon": 106.9062690,
+  "tags": {
+    "alt_name": "Stasiun Nambo",
+    "ele": "114",
+    "name": "Nambo",
+    "name:th": "นัมโบ",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "NMO",
+    "train": "yes",
+    "wikidata": "Q19741139",
+    "wikipedia": "id:Stasiun Nambo"
+  }
+},
+{
+  "type": "node",
+  "id": 1228345121,
+  "lat": -6.4607829,
+  "lon": 106.8242960,
+  "tags": {
+    "alt_name": "Stasiun Pondok Rajeg",
+    "ele": "121",
+    "name": "Pondok Rajeg",
+    "name:th": "ปนดกราเจ็ก",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "PDRG",
+    "train": "yes",
+    "wikidata": "Q19741208",
+    "wikipedia": "id:Stasiun Pondok Rajeg"
+  }
+},
+{
+  "type": "node",
+  "id": 1228345128,
+  "lat": -6.4642482,
+  "lon": 106.8525201,
+  "tags": {
+    "alt_name": "Stasiun Cibinong",
+    "ele": "155",
+    "name": "Cibinong",
+    "name:th": "จีบีนง",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "CBN",
+    "train": "yes",
+    "wikidata": "Q12516235",
+    "wikipedia": "id:Stasiun Cibinong"
+  }
+},
+{
+  "type": "way",
+  "id": 44354872,
+  "nodes": [
+    1228345013,
+    1043726635,
+    5481558868,
+    1043726645,
+    11891806633,
+    11612184553,
+    1043726646,
+    1043726649,
+    1945783216,
+    1043726652,
+    1043726657,
+    5652767439,
+    11612184554,
+    1043726670,
+    203491007,
+    4948043339,
+    203491008,
+    5481627861,
+    203491009,
+    2649492596,
+    5487980811,
+    203491010,
+    203491011,
+    11140136565,
+    7135164246,
+    11612184556,
+    11612184557,
+    203491012,
+    11140136571,
+    1228345079,
+    2649492601,
+    104385394,
+    5542466380,
+    5542466382,
+    11140136572,
+    203491015,
+    5542466368,
+    5487646717,
+    5549302321,
+    203491018,
+    5487646715,
+    5487646734,
+    5070670133,
+    2703684418
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "70",
+    "name": "Jalur Kereta Api Citayam–Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500",
+    "wikidata": "Q25580789"
+  }
+},
+{
+  "type": "way",
+  "id": 96823713,
+  "nodes": [
+    1043726384,
+    1043726386
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "70",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 96823715,
+  "nodes": [
+    1043726386,
+    5395111905,
+    11140139937,
+    5610646191,
+    5610646189,
+    1043726414,
+    5209910085,
+    11140139939,
+    1043726415,
+    1043726418,
+    1043726421,
+    1043726427,
+    5397567463,
+    11140139940,
+    1043726433,
+    1228345125
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "70",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 106808145,
+  "nodes": [
+    1228345125,
+    1043726452
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "70",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 106808149,
+  "nodes": [
+    1228345034,
+    1228345013
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "70",
+    "name": "Jalur Kereta Api Citayam–Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500",
+    "wikidata": "Q25580789"
+  }
+},
+{
+  "type": "way",
+  "id": 106808151,
+  "nodes": [
+    1043726458,
+    11140139948,
+    11140139949
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "70",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 106808154,
+  "nodes": [
+    3549574264,
+    3426217475,
+    11611942207,
+    1043726577,
+    11611942206,
+    11611942203,
+    11611942205,
+    1043726584,
+    11611942204,
+    1043726592,
+    11611942208,
+    1043726597,
+    5541728016,
+    11611942209,
+    1043726601,
+    1043726606,
+    6062598884,
+    1228345007,
+    1043726611,
+    1043726617,
+    5541728014,
+    1228345028,
+    5542466385,
+    1043726623,
+    11612184551,
+    5541728015,
+    5542466384,
+    11612184552,
+    1228345034
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "70",
+    "name": "Jalur Kereta Api Citayam–Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "railway:preferred_direction": "both",
+    "usage": "branch",
+    "voltage": "1500",
+    "wikidata": "Q25580789"
+  }
+},
+{
+  "type": "way",
+  "id": 193282180,
+  "nodes": [
+    2037930060,
+    2037931006,
+    6595534665,
+    2037931125,
+    2037931128,
+    2037931127,
+    2037931123,
+    2037931130,
+    10119229157,
+    2037931131,
+    2037931129,
+    2037931126,
+    10119597581,
+    2037931122,
+    2037931422,
+    8076406396,
+    6968673414,
+    3549665307,
+    5641006813,
+    3549665308,
+    10119229159,
+    3549665309,
+    5497953448,
+    10119726536,
+    5498048344,
+    5587467842,
+    5587467843,
+    3549665312,
+    6777659607,
+    10119775730,
+    5647255565,
+    5544156291,
+    3549665314,
+    11178100492
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 193285632,
+  "nodes": [
+    2037968899,
+    12841465763,
+    2037968900,
+    2037968896,
+    12841465762,
+    2037971524
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285675,
+  "nodes": [
+    2037969149,
+    2037969151,
+    12841465794,
+    2037969148,
+    12841465755,
+    2037969152
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285687,
+  "nodes": [
+    2037969628,
+    2037969630,
+    12841465793,
+    2037969626,
+    12841465754,
+    2037969152
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285711,
+  "nodes": [
+    5578084188,
+    2037969975,
+    2037969972,
+    2037969971,
+    2037969634
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285739,
+  "nodes": [
+    12841465768,
+    2037970329,
+    2037970560,
+    2037970328,
+    2037971058
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285766,
+  "nodes": [
+    2037970559,
+    12841465769
+  ],
+  "tags": {
+    "covered": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285849,
+  "nodes": [
+    12841465781,
+    12841465771
+  ],
+  "tags": {
+    "covered": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285910,
+  "nodes": [
+    12841465783,
+    12841465772
+  ],
+  "tags": {
+    "covered": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 193285937,
+  "nodes": [
+    12841465784,
+    2037971527
+  ],
+  "tags": {
+    "covered": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 203456375,
+  "nodes": [
+    2649510203,
+    5380264012,
+    11140139934,
+    1228344983,
+    203491024,
+    1043726384
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "70",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 259522109,
+  "nodes": [
+    2649516993,
+    12969273321,
+    4218638012
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "usage": "industrial"
+  }
+},
+{
+  "type": "way",
+  "id": 259522110,
+  "nodes": [
+    11140139948,
+    2649516996,
+    2649516995
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "usage": "industrial"
+  }
+},
+{
+  "type": "way",
+  "id": 259522111,
+  "nodes": [
+    1043726458,
+    11612184559
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "siding",
+    "usage": "branch"
+  }
+},
+{
+  "type": "way",
+  "id": 264713229,
+  "nodes": [
+    2703684414,
+    2703684410
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 264713230,
+  "nodes": [
+    2703684410,
+    2649517000
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 264713231,
+  "nodes": [
+    2703684418,
+    2649510203
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "70",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 264713232,
+  "nodes": [
+    2649516995,
+    2703684411
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 264713234,
+  "nodes": [
+    2703684411,
+    2649517000
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "service": "yard",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 348942967,
+  "nodes": [
+    2649445582,
+    3549574264
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 348957148,
+  "nodes": [
+    3426217471,
+    3549665316,
+    7732532711
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "30",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "service": "crossover",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 422139231,
+  "nodes": [
+    4218638008,
+    4218638009,
+    4218638010,
+    4218638011,
+    11140139954,
+    4218638012,
+    2649516995
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "usage": "industrial"
+  }
+},
+{
+  "type": "way",
+  "id": 422139234,
+  "nodes": [
+    4218638013,
+    1228345082,
+    12969273357,
+    1043726491,
+    1228345076,
+    12969273358,
+    12969273359,
+    1043726496,
+    10044688630,
+    2649517015
+  ],
+  "tags": {
+    "electrified": "rail",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "30",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 495428972,
+  "nodes": [
+    4871760324,
+    2649445560
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 495428973,
+  "nodes": [
+    4871760326,
+    5593972482,
+    2649445575,
+    5593972480,
+    2649445574,
+    2649445573,
+    2649445572,
+    5593787675,
+    2649445571,
+    2649445570,
+    2649445569,
+    2649445568,
+    11611942220,
+    2649445567,
+    2649445566,
+    13551471327,
+    2649445565,
+    2649445564,
+    8272698081,
+    2649445563,
+    8549520424,
+    8495712018,
+    2649445562,
+    11611942222,
+    2649445561,
+    11611942223,
+    4871760324
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 495428974,
+  "nodes": [
+    4871760327,
+    4871760326
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 495428975,
+  "nodes": [
+    7732532710,
+    3549574263,
+    3549574262,
+    11611942210,
+    3549574261,
+    11611942212,
+    3549574260,
+    3549574259,
+    11611942215,
+    6062600101,
+    2649445581,
+    2649445580,
+    2649445579,
+    11611942217,
+    2649445578,
+    2649445577,
+    2649445576,
+    4871760327
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 495428976,
+  "nodes": [
+    4871760329,
+    4871760328
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 495428977,
+  "nodes": [
+    4871760328,
+    204525995,
+    11611942224,
+    204525996,
+    204525997,
+    8549520425,
+    8549520423,
+    8272698082,
+    204525998,
+    11611942221,
+    204525999,
+    204526000,
+    11611942219,
+    204526002,
+    204526003,
+    11611942218,
+    5593787676,
+    204526005,
+    204526007,
+    5593972479,
+    204526008,
+    12599792498,
+    4871760330
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 495428978,
+  "nodes": [
+    4871760330,
+    4871760331
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 495428979,
+  "nodes": [
+    204526025,
+    11178100489,
+    204526027,
+    5544156290,
+    204526029,
+    5647255566,
+    10119775731,
+    204526030,
+    6777659606,
+    3549665313,
+    204526033,
+    3549665311,
+    204526035,
+    5546829290,
+    3549665310,
+    204526037,
+    5498048345,
+    10119726537,
+    5594277963,
+    10119229160,
+    5641006812,
+    8076406395,
+    204526041,
+    10119597582,
+    204526042,
+    204526044,
+    10119229158,
+    1741633610,
+    1641249959,
+    6595534663,
+    1741633612,
+    204537451,
+    7132603154
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 561417806,
+  "nodes": [
+    4871760331,
+    11611942216,
+    1694094662,
+    6062600100,
+    204526012,
+    11611942214,
+    204526015,
+    11611942213,
+    204526016,
+    11611942211,
+    204526018,
+    2649445582
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 561417810,
+  "nodes": [
+    5413600927,
+    5413600925
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 561417815,
+  "nodes": [
+    3426217474,
+    5413600926
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 561417817,
+  "nodes": [
+    12617728841,
+    3426217473,
+    5544156286,
+    12617728840,
+    3426217471
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "50",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 578304793,
+  "nodes": [
+    12841465769,
+    12841465756,
+    2037971058
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 578304794,
+  "nodes": [
+    2037970326,
+    12841465768
+  ],
+  "tags": {
+    "covered": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 578304795,
+  "nodes": [
+    12841465770,
+    12841465757,
+    12841465760,
+    12841465752
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 578304796,
+  "nodes": [
+    12841465778,
+    12841465766,
+    12841465765,
+    12841465764,
+    12841465744,
+    12841465761,
+    2037971524
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 578304797,
+  "nodes": [
+    2037971527,
+    12841465767,
+    12841465774,
+    12841465776,
+    12841465742,
+    12841465739
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 578304798,
+  "nodes": [
+    12841465772,
+    12841465773,
+    12841465775,
+    12841465777,
+    12841465743,
+    12841465739
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 578304799,
+  "nodes": [
+    12841465770,
+    12841465782
+  ],
+  "tags": {
+    "covered": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 583457906,
+  "nodes": [
+    5578084187,
+    5578084188
+  ],
+  "tags": {
+    "covered": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 583457907,
+  "nodes": [
+    2037969973,
+    5578084187
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 596619923,
+  "nodes": [
+    11611942201,
+    204526020,
+    7732532710
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 596624914,
+  "nodes": [
+    11611942202,
+    13097731012
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 828291253,
+  "nodes": [
+    11178100492,
+    11178100491,
+    3549665315,
+    11611942199,
+    7801985487,
+    12617728842,
+    5544156287,
+    7732532711
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:track_ref": "2",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1201575189,
+  "nodes": [
+    11140139954,
+    11140139953,
+    6520245503,
+    11140139947,
+    11140139952,
+    11140139951
+  ],
+  "tags": {
+    "railway": "rail",
+    "service": "yard",
+    "usage": "industrial"
+  }
+},
+{
+  "type": "way",
+  "id": 1201575190,
+  "nodes": [
+    4218638011,
+    11140139955
+  ],
+  "tags": {
+    "railway": "rail",
+    "service": "yard",
+    "usage": "industrial"
+  }
+},
+{
+  "type": "way",
+  "id": 1201576888,
+  "nodes": [
+    11140136569,
+    11140136570,
+    11140136568,
+    11140136565
+  ],
+  "tags": {
+    "name": "Cibinong Train Track",
+    "railway": "rail",
+    "service": "siding"
+  }
+},
+{
+  "type": "way",
+  "id": 1201576889,
+  "nodes": [
+    203491012,
+    11140136570
+  ],
+  "tags": {
+    "railway": "rail",
+    "service": "crossover"
+  }
+},
+{
+  "type": "way",
+  "id": 1206305905,
+  "nodes": [
+    11178100492,
+    11178100490,
+    204526025
+  ],
+  "tags": {
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "service": "crossover"
+  }
+},
+{
+  "type": "way",
+  "id": 1249297324,
+  "nodes": [
+    11611942201,
+    11611942202
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "gauge": "1067",
+    "maxspeed": "30",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "service": "crossover"
+  }
+},
+{
+  "type": "way",
+  "id": 1249297325,
+  "nodes": [
+    3549574264,
+    11611942202
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1249297326,
+  "nodes": [
+    5413600925,
+    13097731013,
+    11611942201
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1249345929,
+  "nodes": [
+    1043726452,
+    11140139941,
+    1043726454,
+    1228345021,
+    2703684423,
+    1043726458
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "70",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "1",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1311751017,
+  "nodes": [
+    3426217471,
+    204526024,
+    204526025
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:track_ref": "1",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1311751018,
+  "nodes": [
+    7732532711,
+    11178100493,
+    12617728843,
+    5413600927
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1311751020,
+  "nodes": [
+    2649445560,
+    10075684050,
+    2649445559,
+    2649445558,
+    2649445557,
+    2649445556,
+    3379250215,
+    2649445554,
+    2649445553,
+    5593787672,
+    11611942225,
+    2649445552,
+    2649445551,
+    2649445534,
+    2649445533,
+    2649445532,
+    12141875867
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1311751021,
+  "nodes": [
+    12141875868,
+    204525984,
+    2649445536,
+    2649445535,
+    204525987,
+    11611942226,
+    204525988,
+    5593787671,
+    204525990,
+    3379250216,
+    204525991,
+    10075684049,
+    4871760329
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "note:source": "partial tracing from Bing imagery",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "source": "Bing",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167387,
+  "nodes": [
+    2649454114,
+    12841465736
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167388,
+  "nodes": [
+    2037970327,
+    12841465751,
+    12841465759,
+    12841465758,
+    12841465771
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167389,
+  "nodes": [
+    12841465735,
+    12841465738
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167390,
+  "nodes": [
+    12841465738,
+    12841465732,
+    12841465737,
+    12841465731,
+    12841465736
+  ],
+  "tags": {
+    "railway": "rail",
+    "service": "crossover"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167391,
+  "nodes": [
+    12841465735,
+    12841465730,
+    12841465737,
+    12841465733,
+    2649454114
+  ],
+  "tags": {
+    "railway": "rail",
+    "service": "crossover"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167392,
+  "nodes": [
+    12841465752,
+    2037970327
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167393,
+  "nodes": [
+    2037969632,
+    12841465750,
+    12841465749,
+    2037969150
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167394,
+  "nodes": [
+    2037969150,
+    2037970327
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167395,
+  "nodes": [
+    12841465739,
+    2037968898
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167396,
+  "nodes": [
+    2037968898,
+    2649454114
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167397,
+  "nodes": [
+    12841465738,
+    2037969150
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167398,
+  "nodes": [
+    2037969634,
+    12841465753,
+    2037969632
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167399,
+  "nodes": [
+    2037969152,
+    2037969634
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167400,
+  "nodes": [
+    2037971058,
+    2037969632
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1387167401,
+  "nodes": [
+    2037971524,
+    12841465740,
+    12841465741,
+    2037968898
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "yard",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1411427791,
+  "nodes": [
+    2649516996,
+    12969273321
+  ],
+  "tags": {
+    "railway": "rail",
+    "service": "yard"
+  }
+},
+{
+  "type": "way",
+  "id": 1411427792,
+  "nodes": [
+    11140139953,
+    12969273325,
+    12969273324,
+    12969273323,
+    12969273322
+  ],
+  "tags": {
+    "railway": "rail",
+    "service": "yard"
+  }
+},
+{
+  "type": "way",
+  "id": 1411427794,
+  "nodes": [
+    11140139949,
+    2703684414
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "gauge": "1067",
+    "railway": "rail",
+    "usage": "branch"
+  }
+},
+{
+  "type": "way",
+  "id": 1411427795,
+  "nodes": [
+    2649517000,
+    4218638013
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "name": "Jalur KA Citayam-Nambo",
+    "passenger_lines": "2",
+    "railway": "rail",
+    "usage": "branch",
+    "voltage": "1500"
+  }
+},
+{
+  "type": "way",
+  "id": 1424931977,
+  "nodes": [
+    13097731012,
+    3426217474
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1580325596,
+  "nodes": [
+    5413600926,
+    12617728841
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "90",
+    "name": "Jalur Kereta Api Jakarta Kota–Bogor",
+    "operator": "Kereta Api Indonesia;KAI Commuter",
+    "owner": "Direktorat Jenderal Perkeretaapian Kementerian Perhubungan Republik Indonesia",
+    "railway": "rail",
+    "railway:bidirectional": "signals",
+    "railway:preferred_direction": "forward",
+    "railway:traffic_mode": "mixed",
+    "sleeper:material": "concrete",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q12487121",
+    "wikipedia": "id:Jalur kereta api Jakarta–Bogor"
+  }
+},
+{
+  "type": "way",
+  "id": 1597538483,
+  "nodes": [
+    11612184559,
+    11140139950,
+    11140139949
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "gauge": "1067",
+    "railway": "rail",
+    "service": "siding",
+    "usage": "branch"
+  }
+},
+{
+  "type": "node",
+  "id": 12141875867,
+  "lat": -6.4916056,
+  "lon": 106.7950739
+},
+{
+  "type": "node",
+  "id": 204525984,
+  "lat": -6.4908748,
+  "lon": 106.7952022
+},
+{
+  "type": "node",
+  "id": 204525987,
+  "lat": -6.4886286,
+  "lon": 106.7957212
+},
+{
+  "type": "node",
+  "id": 204525988,
+  "lat": -6.4875682,
+  "lon": 106.7961192
+},
+{
+  "type": "node",
+  "id": 204525990,
+  "lat": -6.4867412,
+  "lon": 106.7965435
+},
+{
+  "type": "node",
+  "id": 204525991,
+  "lat": -6.4859021,
+  "lon": 106.7971052
+},
+{
+  "type": "node",
+  "id": 2649445532,
+  "lat": -6.4912103,
+  "lon": 106.7950928
+},
+{
+  "type": "node",
+  "id": 2649445533,
+  "lat": -6.4904542,
+  "lon": 106.7952099
+},
+{
+  "type": "node",
+  "id": 2649445534,
+  "lat": -6.4893827,
+  "lon": 106.7954626
+},
+{
+  "type": "node",
+  "id": 2649445535,
+  "lat": -6.4895390,
+  "lon": 106.7954787
+},
+{
+  "type": "node",
+  "id": 2649445536,
+  "lat": -6.4903410,
+  "lon": 106.7952969
+},
+{
+  "type": "node",
+  "id": 2649445551,
+  "lat": -6.4886172,
+  "lon": 106.7956677
+},
+{
+  "type": "node",
+  "id": 2649445552,
+  "lat": -6.4877923,
+  "lon": 106.7959829
+},
+{
+  "type": "node",
+  "id": 2649445553,
+  "lat": -6.4869915,
+  "lon": 106.7963436
+},
+{
+  "type": "node",
+  "id": 2649445554,
+  "lat": -6.4867228,
+  "lon": 106.7965084
+},
+{
+  "type": "node",
+  "id": 2649445556,
+  "lat": -6.4858694,
+  "lon": 106.7970721
+},
+{
+  "type": "node",
+  "id": 3379250215,
+  "lat": -6.4862470,
+  "lon": 106.7968240
+},
+{
+  "type": "node",
+  "id": 3379250216,
+  "lat": -6.4862590,
+  "lon": 106.7968636
+},
+{
+  "type": "node",
+  "id": 5593787671,
+  "lat": -6.4871167,
+  "lon": 106.7963357
+},
+{
+  "type": "node",
+  "id": 5593787672,
+  "lat": -6.4870996,
+  "lon": 106.7962949
+},
+{
+  "type": "node",
+  "id": 11611942225,
+  "lat": -6.4875480,
+  "lon": 106.7960860
+},
+{
+  "type": "node",
+  "id": 11611942226,
+  "lat": -6.4878335,
+  "lon": 106.7960059
+},
+{
+  "type": "node",
+  "id": 12141875868,
+  "lat": -6.4909476,
+  "lon": 106.7951946
+},
+{
+  "type": "node",
+  "id": 2649445557,
+  "lat": -6.4849608,
+  "lon": 106.7977947
+},
+{
+  "type": "node",
+  "id": 204525995,
+  "lat": -6.4816341,
+  "lon": 106.8006913
+},
+{
+  "type": "node",
+  "id": 204525996,
+  "lat": -6.4809006,
+  "lon": 106.8012389
+},
+{
+  "type": "node",
+  "id": 204525997,
+  "lat": -6.4804561,
+  "lon": 106.8015253
+},
+{
+  "type": "node",
+  "id": 204525998,
+  "lat": -6.4792490,
+  "lon": 106.8021108
+},
+{
+  "type": "node",
+  "id": 2649445558,
+  "lat": -6.4836815,
+  "lon": 106.7988944
+},
+{
+  "type": "node",
+  "id": 2649445559,
+  "lat": -6.4826608,
+  "lon": 106.7997473
+},
+{
+  "type": "node",
+  "id": 2649445560,
+  "lat": -6.4819079,
+  "lon": 106.8003921
+},
+{
+  "type": "node",
+  "id": 2649445561,
+  "lat": -6.4809817,
+  "lon": 106.8011293
+},
+{
+  "type": "node",
+  "id": 2649445562,
+  "lat": -6.4805068,
+  "lon": 106.8014423
+},
+{
+  "type": "node",
+  "id": 2649445563,
+  "lat": -6.4799576,
+  "lon": 106.8017439
+},
+{
+  "type": "node",
+  "id": 2649445564,
+  "lat": -6.4792469,
+  "lon": 106.8020594
+},
+{
+  "type": "node",
+  "id": 2649445565,
+  "lat": -6.4786819,
+  "lon": 106.8022740
+},
+{
+  "type": "node",
+  "id": 4871760324,
+  "lat": -6.4818336,
+  "lon": 106.8004557
+},
+{
+  "type": "node",
+  "id": 4871760328,
+  "lat": -6.4818555,
+  "lon": 106.8004995
+},
+{
+  "type": "node",
+  "id": 4871760329,
+  "lat": -6.4819318,
+  "lon": 106.8004294
+},
+{
+  "type": "node",
+  "id": 8272698081,
+  "lat": -6.4796085,
+  "lon": 106.8019011
+},
+{
+  "type": "node",
+  "id": 8272698082,
+  "lat": -6.4796294,
+  "lon": 106.8019408
+},
+{
+  "type": "node",
+  "id": 8495712018,
+  "lat": -6.4803021,
+  "lon": 106.8015638
+},
+{
+  "type": "node",
+  "id": 8549520423,
+  "lat": -6.4801453,
+  "lon": 106.8016925
+},
+{
+  "type": "node",
+  "id": 8549520424,
+  "lat": -6.4801441,
+  "lon": 106.8016500
+},
+{
+  "type": "node",
+  "id": 8549520425,
+  "lat": -6.4803172,
+  "lon": 106.8016081
+},
+{
+  "type": "node",
+  "id": 10075684049,
+  "lat": -6.4822311,
+  "lon": 106.8001739
+},
+{
+  "type": "node",
+  "id": 10075684050,
+  "lat": -6.4822082,
+  "lon": 106.8001437
+},
+{
+  "type": "node",
+  "id": 11611942221,
+  "lat": -6.4786729,
+  "lon": 106.8023318
+},
+{
+  "type": "node",
+  "id": 11611942222,
+  "lat": -6.4807434,
+  "lon": 106.8012919
+},
+{
+  "type": "node",
+  "id": 11611942223,
+  "lat": -6.4814189,
+  "lon": 106.8008065
+},
+{
+  "type": "node",
+  "id": 11611942224,
+  "lat": -6.4814171,
+  "lon": 106.8008559
+},
+{
+  "type": "node",
+  "id": 204525999,
+  "lat": -6.4781058,
+  "lon": 106.8025184
+},
+{
+  "type": "node",
+  "id": 204526000,
+  "lat": -6.4772469,
+  "lon": 106.8026853
+},
+{
+  "type": "node",
+  "id": 204526002,
+  "lat": -6.4760526,
+  "lon": 106.8028078
+},
+{
+  "type": "node",
+  "id": 204526003,
+  "lat": -6.4755477,
+  "lon": 106.8028077
+},
+{
+  "type": "node",
+  "id": 2649445566,
+  "lat": -6.4780929,
+  "lon": 106.8024778
+},
+{
+  "type": "node",
+  "id": 2649445567,
+  "lat": -6.4774986,
+  "lon": 106.8025932
+},
+{
+  "type": "node",
+  "id": 2649445568,
+  "lat": -6.4765231,
+  "lon": 106.8027353
+},
+{
+  "type": "node",
+  "id": 2649445569,
+  "lat": -6.4760653,
+  "lon": 106.8027690
+},
+{
+  "type": "node",
+  "id": 2649445570,
+  "lat": -6.4750623,
+  "lon": 106.8027523
+},
+{
+  "type": "node",
+  "id": 2649445571,
+  "lat": -6.4734556,
+  "lon": 106.8027568
+},
+{
+  "type": "node",
+  "id": 2649445572,
+  "lat": -6.4723443,
+  "lon": 106.8027425
+},
+{
+  "type": "node",
+  "id": 5593787675,
+  "lat": -6.4730946,
+  "lon": 106.8027507
+},
+{
+  "type": "node",
+  "id": 5593787676,
+  "lat": -6.4731010,
+  "lon": 106.8028136
+},
+{
+  "type": "node",
+  "id": 11611942218,
+  "lat": -6.4750517,
+  "lon": 106.8028029
+},
+{
+  "type": "node",
+  "id": 11611942219,
+  "lat": -6.4765213,
+  "lon": 106.8027774
+},
+{
+  "type": "node",
+  "id": 11611942220,
+  "lat": -6.4772765,
+  "lon": 106.8026408
+},
+{
+  "type": "node",
+  "id": 13551471327,
+  "lat": -6.4781442,
+  "lon": 106.8024600
+},
+{
+  "type": "node",
+  "id": 204526005,
+  "lat": -6.4708139,
+  "lon": 106.8027804
+},
+{
+  "type": "node",
+  "id": 204526007,
+  "lat": -6.4696796,
+  "lon": 106.8027375
+},
+{
+  "type": "node",
+  "id": 204526008,
+  "lat": -6.4685246,
+  "lon": 106.8025434
+},
+{
+  "type": "node",
+  "id": 2649445573,
+  "lat": -6.4709557,
+  "lon": 106.8027192
+},
+{
+  "type": "node",
+  "id": 2649445574,
+  "lat": -6.4697964,
+  "lon": 106.8026924
+},
+{
+  "type": "node",
+  "id": 2649445575,
+  "lat": -6.4690360,
+  "lon": 106.8025937
+},
+{
+  "type": "node",
+  "id": 2649445576,
+  "lat": -6.4679648,
+  "lon": 106.8024022
+},
+{
+  "type": "node",
+  "id": 2649445577,
+  "lat": -6.4667661,
+  "lon": 106.8021721
+},
+{
+  "type": "node",
+  "id": 2649445578,
+  "lat": -6.4665210,
+  "lon": 106.8021318
+},
+{
+  "type": "node",
+  "id": 2649445579,
+  "lat": -6.4653216,
+  "lon": 106.8018998
+},
+{
+  "type": "node",
+  "id": 4871760326,
+  "lat": -6.4682956,
+  "lon": 106.8024620
+},
+{
+  "type": "node",
+  "id": 4871760327,
+  "lat": -6.4681789,
+  "lon": 106.8024410
+},
+{
+  "type": "node",
+  "id": 4871760330,
+  "lat": -6.4683170,
+  "lon": 106.8025033
+},
+{
+  "type": "node",
+  "id": 4871760331,
+  "lat": -6.4681524,
+  "lon": 106.8024728
+},
+{
+  "type": "node",
+  "id": 5593972479,
+  "lat": -6.4694295,
+  "lon": 106.8027074
+},
+{
+  "type": "node",
+  "id": 5593972480,
+  "lat": -6.4694560,
+  "lon": 106.8026566
+},
+{
+  "type": "node",
+  "id": 5593972482,
+  "lat": -6.4684040,
+  "lon": 106.8024820
+},
+{
+  "type": "node",
+  "id": 11611942216,
+  "lat": -6.4660598,
+  "lon": 106.8020768
+},
+{
+  "type": "node",
+  "id": 11611942217,
+  "lat": -6.4660803,
+  "lon": 106.8020414
+},
+{
+  "type": "node",
+  "id": 12599792498,
+  "lat": -6.4683966,
+  "lon": 106.8025201
+},
+{
+  "type": "node",
+  "id": 204526012,
+  "lat": -6.4605179,
+  "lon": 106.8010484
+},
+{
+  "type": "node",
+  "id": 204526015,
+  "lat": -6.4588144,
+  "lon": 106.8007976
+},
+{
+  "type": "node",
+  "id": 1043726601,
+  "lat": -6.4591316,
+  "lon": 106.8024727
+},
+{
+  "type": "node",
+  "id": 1043726606,
+  "lat": -6.4599034,
+  "lon": 106.8033394
+},
+{
+  "type": "node",
+  "id": 1694094662,
+  "lat": -6.4617089,
+  "lon": 106.8012562
+},
+{
+  "type": "node",
+  "id": 2649445580,
+  "lat": -6.4645141,
+  "lon": 106.8017456
+},
+{
+  "type": "node",
+  "id": 2649445581,
+  "lat": -6.4626378,
+  "lon": 106.8013808
+},
+{
+  "type": "node",
+  "id": 3549574259,
+  "lat": -6.4598774,
+  "lon": 106.8008924
+},
+{
+  "type": "node",
+  "id": 3549574260,
+  "lat": -6.4588284,
+  "lon": 106.8007547
+},
+{
+  "type": "node",
+  "id": 6062598884,
+  "lat": -6.4604411,
+  "lon": 106.8040119
+},
+{
+  "type": "node",
+  "id": 6062600100,
+  "lat": -6.4607677,
+  "lon": 106.8010952
+},
+{
+  "type": "node",
+  "id": 6062600101,
+  "lat": -6.4607649,
+  "lon": 106.8010584
+},
+{
+  "type": "node",
+  "id": 11611942209,
+  "lat": -6.4586285,
+  "lon": 106.8019990
+},
+{
+  "type": "node",
+  "id": 11611942214,
+  "lat": -6.4598556,
+  "lon": 106.8009400
+},
+{
+  "type": "node",
+  "id": 11611942215,
+  "lat": -6.4605054,
+  "lon": 106.8010074
+},
+{
+  "type": "node",
+  "id": 1043726611,
+  "lat": -6.4609591,
+  "lon": 106.8047534
+},
+{
+  "type": "node",
+  "id": 1043726617,
+  "lat": -6.4616713,
+  "lon": 106.8062817
+},
+{
+  "type": "node",
+  "id": 1043726623,
+  "lat": -6.4620719,
+  "lon": 106.8081735
+},
+{
+  "type": "node",
+  "id": 1228345007,
+  "lat": -6.4604723,
+  "lon": 106.8040509
+},
+{
+  "type": "node",
+  "id": 1228345028,
+  "lat": -6.4619320,
+  "lon": 106.8072837
+},
+{
+  "type": "node",
+  "id": 5541728014,
+  "lat": -6.4617026,
+  "lon": 106.8063918
+},
+{
+  "type": "node",
+  "id": 5541728015,
+  "lat": -6.4620093,
+  "lon": 106.8104053
+},
+{
+  "type": "node",
+  "id": 5542466385,
+  "lat": -6.4619672,
+  "lon": 106.8074978
+},
+{
+  "type": "node",
+  "id": 11612184551,
+  "lat": -6.4620764,
+  "lon": 106.8090398
+},
+{
+  "type": "node",
+  "id": 1228345013,
+  "lat": -6.4615427,
+  "lon": 106.8165086
+},
+{
+  "type": "node",
+  "id": 1228345034,
+  "lat": -6.4617481,
+  "lon": 106.8146855
+},
+{
+  "type": "node",
+  "id": 5542466384,
+  "lat": -6.4618721,
+  "lon": 106.8123114
+},
+{
+  "type": "node",
+  "id": 11612184552,
+  "lat": -6.4617883,
+  "lon": 106.8140172
+},
+{
+  "type": "node",
+  "id": 1043726635,
+  "lat": -6.4614418,
+  "lon": 106.8172855
+},
+{
+  "type": "node",
+  "id": 1043726645,
+  "lat": -6.4607850,
+  "lon": 106.8233631
+},
+{
+  "type": "node",
+  "id": 5481558868,
+  "lat": -6.4610852,
+  "lon": 106.8206624
+},
+{
+  "type": "node",
+  "id": 1043726646,
+  "lat": -6.4606031,
+  "lon": 106.8251181
+},
+{
+  "type": "node",
+  "id": 1043726649,
+  "lat": -6.4605690,
+  "lon": 106.8256437
+},
+{
+  "type": "node",
+  "id": 1043726652,
+  "lat": -6.4605931,
+  "lon": 106.8264157
+},
+{
+  "type": "node",
+  "id": 1043726657,
+  "lat": -6.4606518,
+  "lon": 106.8270113
+},
+{
+  "type": "node",
+  "id": 1945783216,
+  "lat": -6.4605710,
+  "lon": 106.8257341
+},
+{
+  "type": "node",
+  "id": 5652767439,
+  "lat": -6.4607451,
+  "lon": 106.8275189
+},
+{
+  "type": "node",
+  "id": 11612184553,
+  "lat": -6.4606550,
+  "lon": 106.8246050
+},
+{
+  "type": "node",
+  "id": 11612184554,
+  "lat": -6.4611224,
+  "lon": 106.8292280
+},
+{
+  "type": "node",
+  "id": 11891806633,
+  "lat": -6.4606886,
+  "lon": 106.8242843
+},
+{
+  "type": "node",
+  "id": 203491007,
+  "lat": -6.4627818,
+  "lon": 106.8366202
+},
+{
+  "type": "node",
+  "id": 1043726670,
+  "lat": -6.4618863,
+  "lon": 106.8325828
+},
+{
+  "type": "node",
+  "id": 203491008,
+  "lat": -6.4640700,
+  "lon": 106.8423040
+},
+{
+  "type": "node",
+  "id": 4948043339,
+  "lat": -6.4628581,
+  "lon": 106.8369613
+},
+{
+  "type": "node",
+  "id": 5481627861,
+  "lat": -6.4641426,
+  "lon": 106.8426063
+},
+{
+  "type": "node",
+  "id": 203491009,
+  "lat": -6.4648709,
+  "lon": 106.8458961
+},
+{
+  "type": "node",
+  "id": 203491010,
+  "lat": -6.4649498,
+  "lon": 106.8470882
+},
+{
+  "type": "node",
+  "id": 203491011,
+  "lat": -6.4649117,
+  "lon": 106.8474779
+},
+{
+  "type": "node",
+  "id": 2649492596,
+  "lat": -6.4649399,
+  "lon": 106.8464363
+},
+{
+  "type": "node",
+  "id": 5487980811,
+  "lat": -6.4649481,
+  "lon": 106.8465961
+},
+{
+  "type": "node",
+  "id": 11140136565,
+  "lat": -6.4647543,
+  "lon": 106.8485788
+},
+{
+  "type": "node",
+  "id": 11140136568,
+  "lat": -6.4646050,
+  "lon": 106.8491978
+},
+{
+  "type": "node",
+  "id": 204526016,
+  "lat": -6.4577567,
+  "lon": 106.8007634
+},
+{
+  "type": "node",
+  "id": 204526018,
+  "lat": -6.4561658,
+  "lon": 106.8008375
+},
+{
+  "type": "node",
+  "id": 204526020,
+  "lat": -6.4544773,
+  "lon": 106.8010775
+},
+{
+  "type": "node",
+  "id": 1043726577,
+  "lat": -6.4559788,
+  "lon": 106.8009828
+},
+{
+  "type": "node",
+  "id": 1043726584,
+  "lat": -6.4568273,
+  "lon": 106.8010841
+},
+{
+  "type": "node",
+  "id": 1043726592,
+  "lat": -6.4575553,
+  "lon": 106.8013272
+},
+{
+  "type": "node",
+  "id": 1043726597,
+  "lat": -6.4583296,
+  "lon": 106.8017587
+},
+{
+  "type": "node",
+  "id": 2649445582,
+  "lat": -6.4551590,
+  "lon": 106.8009903
+},
+{
+  "type": "node",
+  "id": 3426217474,
+  "lat": -6.4524863,
+  "lon": 106.8015835
+},
+{
+  "type": "node",
+  "id": 3426217475,
+  "lat": -6.4551387,
+  "lon": 106.8010722
+},
+{
+  "type": "node",
+  "id": 3549574261,
+  "lat": -6.4577676,
+  "lon": 106.8007257
+},
+{
+  "type": "node",
+  "id": 3549574262,
+  "lat": -6.4561686,
+  "lon": 106.8007915
+},
+{
+  "type": "node",
+  "id": 3549574263,
+  "lat": -6.4554317,
+  "lon": 106.8008950
+},
+{
+  "type": "node",
+  "id": 3549574264,
+  "lat": -6.4540379,
+  "lon": 106.8012128
+},
+{
+  "type": "node",
+  "id": 5413600925,
+  "lat": -6.4524795,
+  "lon": 106.8015488
+},
+{
+  "type": "node",
+  "id": 5413600926,
+  "lat": -6.4523664,
+  "lon": 106.8016103
+},
+{
+  "type": "node",
+  "id": 5413600927,
+  "lat": -6.4523660,
+  "lon": 106.8015754
+},
+{
+  "type": "node",
+  "id": 5541728016,
+  "lat": -6.4584605,
+  "lon": 106.8018566
+},
+{
+  "type": "node",
+  "id": 7732532710,
+  "lat": -6.4548947,
+  "lon": 106.8009887
+},
+{
+  "type": "node",
+  "id": 11611942201,
+  "lat": -6.4532216,
+  "lon": 106.8013741
+},
+{
+  "type": "node",
+  "id": 11611942202,
+  "lat": -6.4536241,
+  "lon": 106.8013130
+},
+{
+  "type": "node",
+  "id": 11611942203,
+  "lat": -6.4563932,
+  "lon": 106.8010065
+},
+{
+  "type": "node",
+  "id": 11611942204,
+  "lat": -6.4571370,
+  "lon": 106.8011671
+},
+{
+  "type": "node",
+  "id": 11611942205,
+  "lat": -6.4566103,
+  "lon": 106.8010334
+},
+{
+  "type": "node",
+  "id": 11611942206,
+  "lat": -6.4562104,
+  "lon": 106.8009884
+},
+{
+  "type": "node",
+  "id": 11611942207,
+  "lat": -6.4555704,
+  "lon": 106.8010145
+},
+{
+  "type": "node",
+  "id": 11611942208,
+  "lat": -6.4579395,
+  "lon": 106.8015256
+},
+{
+  "type": "node",
+  "id": 11611942210,
+  "lat": -6.4568444,
+  "lon": 106.8007401
+},
+{
+  "type": "node",
+  "id": 11611942211,
+  "lat": -6.4568446,
+  "lon": 106.8007868
+},
+{
+  "type": "node",
+  "id": 11611942212,
+  "lat": -6.4583193,
+  "lon": 106.8007281
+},
+{
+  "type": "node",
+  "id": 11611942213,
+  "lat": -6.4583269,
+  "lon": 106.8007726
+},
+{
+  "type": "node",
+  "id": 13097731012,
+  "lat": -6.4528004,
+  "lon": 106.8015088
+},
+{
+  "type": "node",
+  "id": 13097731013,
+  "lat": -6.4527881,
+  "lon": 106.8014762
+},
+{
+  "type": "node",
+  "id": 204526024,
+  "lat": -6.4480084,
+  "lon": 106.8026147
+},
+{
+  "type": "node",
+  "id": 204526025,
+  "lat": -6.4476487,
+  "lon": 106.8027309
+},
+{
+  "type": "node",
+  "id": 204526027,
+  "lat": -6.4464173,
+  "lon": 106.8031837
+},
+{
+  "type": "node",
+  "id": 3426217471,
+  "lat": -6.4502213,
+  "lon": 106.8020703
+},
+{
+  "type": "node",
+  "id": 3426217473,
+  "lat": -6.4513740,
+  "lon": 106.8018351
+},
+{
+  "type": "node",
+  "id": 3549665314,
+  "lat": -6.4463936,
+  "lon": 106.8031445
+},
+{
+  "type": "node",
+  "id": 3549665315,
+  "lat": -6.4478169,
+  "lon": 106.8026049
+},
+{
+  "type": "node",
+  "id": 3549665316,
+  "lat": -6.4505355,
+  "lon": 106.8019750
+},
+{
+  "type": "node",
+  "id": 5544156286,
+  "lat": -6.4505210,
+  "lon": 106.8020084
+},
+{
+  "type": "node",
+  "id": 5544156287,
+  "lat": -6.4505475,
+  "lon": 106.8019534
+},
+{
+  "type": "node",
+  "id": 7732532711,
+  "lat": -6.4508258,
+  "lon": 106.8019033
+},
+{
+  "type": "node",
+  "id": 7801985487,
+  "lat": -6.4500288,
+  "lon": 106.8020558
+},
+{
+  "type": "node",
+  "id": 11178100489,
+  "lat": -6.4467309,
+  "lon": 106.8030524
+},
+{
+  "type": "node",
+  "id": 11178100490,
+  "lat": -6.4471853,
+  "lon": 106.8028513
+},
+{
+  "type": "node",
+  "id": 11178100491,
+  "lat": -6.4471959,
+  "lon": 106.8028191
+},
+{
+  "type": "node",
+  "id": 11178100492,
+  "lat": -6.4469163,
+  "lon": 106.8029265
+},
+{
+  "type": "node",
+  "id": 11178100493,
+  "lat": -6.4513750,
+  "lon": 106.8017972
+},
+{
+  "type": "node",
+  "id": 11611942199,
+  "lat": -6.4490406,
+  "lon": 106.8022907
+},
+{
+  "type": "node",
+  "id": 12617728840,
+  "lat": -6.4504242,
+  "lon": 106.8020273
+},
+{
+  "type": "node",
+  "id": 12617728841,
+  "lat": -6.4517452,
+  "lon": 106.8017506
+},
+{
+  "type": "node",
+  "id": 12617728842,
+  "lat": -6.4504143,
+  "lon": 106.8019797
+},
+{
+  "type": "node",
+  "id": 12617728843,
+  "lat": -6.4517383,
+  "lon": 106.8017159
+},
+{
+  "type": "node",
+  "id": 204526029,
+  "lat": -6.4419371,
+  "lon": 106.8053110
+},
+{
+  "type": "node",
+  "id": 204526030,
+  "lat": -6.4398408,
+  "lon": 106.8062933
+},
+{
+  "type": "node",
+  "id": 5544156290,
+  "lat": -6.4433307,
+  "lon": 106.8046483
+},
+{
+  "type": "node",
+  "id": 5544156291,
+  "lat": -6.4433167,
+  "lon": 106.8046108
+},
+{
+  "type": "node",
+  "id": 5647255565,
+  "lat": -6.4411644,
+  "lon": 106.8056202
+},
+{
+  "type": "node",
+  "id": 5647255566,
+  "lat": -6.4411855,
+  "lon": 106.8056657
+},
+{
+  "type": "node",
+  "id": 10119775730,
+  "lat": -6.4401586,
+  "lon": 106.8060903
+},
+{
+  "type": "node",
+  "id": 10119775731,
+  "lat": -6.4401778,
+  "lon": 106.8061310
+},
+{
+  "type": "node",
+  "id": 204526033,
+  "lat": -6.4366604,
+  "lon": 106.8078107
+},
+{
+  "type": "node",
+  "id": 204526035,
+  "lat": -6.4355356,
+  "lon": 106.8083095
+},
+{
+  "type": "node",
+  "id": 3549665311,
+  "lat": -6.4358101,
+  "lon": 106.8082023
+},
+{
+  "type": "node",
+  "id": 3549665312,
+  "lat": -6.4357735,
+  "lon": 106.8081647
+},
+{
+  "type": "node",
+  "id": 3549665313,
+  "lat": -6.4371854,
+  "lon": 106.8075706
+},
+{
+  "type": "node",
+  "id": 5546829290,
+  "lat": -6.4340301,
+  "lon": 106.8088433
+},
+{
+  "type": "node",
+  "id": 5587467843,
+  "lat": -6.4340155,
+  "lon": 106.8087970
+},
+{
+  "type": "node",
+  "id": 6777659606,
+  "lat": -6.4375863,
+  "lon": 106.8073798
+},
+{
+  "type": "node",
+  "id": 6777659607,
+  "lat": -6.4375730,
+  "lon": 106.8073381
+},
+{
+  "type": "node",
+  "id": 204526037,
+  "lat": -6.4309371,
+  "lon": 106.8099330
+},
+{
+  "type": "node",
+  "id": 3549665310,
+  "lat": -6.4317525,
+  "lon": 106.8096443
+},
+{
+  "type": "node",
+  "id": 5498048344,
+  "lat": -6.4293779,
+  "lon": 106.8103996
+},
+{
+  "type": "node",
+  "id": 5498048345,
+  "lat": -6.4293954,
+  "lon": 106.8104448
+},
+{
+  "type": "node",
+  "id": 5587467842,
+  "lat": -6.4315482,
+  "lon": 106.8096717
+},
+{
+  "type": "node",
+  "id": 2037968896,
+  "lat": -6.4213898,
+  "lon": 106.8105108
+},
+{
+  "type": "node",
+  "id": 2037968899,
+  "lat": -6.4235881,
+  "lon": 106.8096971
+},
+{
+  "type": "node",
+  "id": 2037968900,
+  "lat": -6.4215699,
+  "lon": 106.8104773
+},
+{
+  "type": "node",
+  "id": 2037969148,
+  "lat": -6.4214614,
+  "lon": 106.8096543
+},
+{
+  "type": "node",
+  "id": 2037969149,
+  "lat": -6.4232334,
+  "lon": 106.8089239
+},
+{
+  "type": "node",
+  "id": 2037969150,
+  "lat": -6.4202942,
+  "lon": 106.8105183
+},
+{
+  "type": "node",
+  "id": 2037969151,
+  "lat": -6.4220207,
+  "lon": 106.8093960
+},
+{
+  "type": "node",
+  "id": 2037969152,
+  "lat": -6.4211531,
+  "lon": 106.8099608
+},
+{
+  "type": "node",
+  "id": 2037969626,
+  "lat": -6.4214800,
+  "lon": 106.8096851
+},
+{
+  "type": "node",
+  "id": 2037969628,
+  "lat": -6.4232521,
+  "lon": 106.8089668
+},
+{
+  "type": "node",
+  "id": 2037969630,
+  "lat": -6.4220263,
+  "lon": 106.8094498
+},
+{
+  "type": "node",
+  "id": 2037969632,
+  "lat": -6.4206819,
+  "lon": 106.8103474
+},
+{
+  "type": "node",
+  "id": 2037969634,
+  "lat": -6.4210026,
+  "lon": 106.8101181
+},
+{
+  "type": "node",
+  "id": 2037969971,
+  "lat": -6.4211959,
+  "lon": 106.8099546
+},
+{
+  "type": "node",
+  "id": 2037969972,
+  "lat": -6.4213579,
+  "lon": 106.8098175
+},
+{
+  "type": "node",
+  "id": 2037969973,
+  "lat": -6.4234938,
+  "lon": 106.8089589
+},
+{
+  "type": "node",
+  "id": 2037969975,
+  "lat": -6.4215010,
+  "lon": 106.8097299
+},
+{
+  "type": "node",
+  "id": 2037970326,
+  "lat": -6.4234974,
+  "lon": 106.8090810
+},
+{
+  "type": "node",
+  "id": 2037970327,
+  "lat": -6.4205066,
+  "lon": 106.8104552
+},
+{
+  "type": "node",
+  "id": 2037970328,
+  "lat": -6.4210894,
+  "lon": 106.8101057
+},
+{
+  "type": "node",
+  "id": 2037970329,
+  "lat": -6.4215060,
+  "lon": 106.8098525
+},
+{
+  "type": "node",
+  "id": 2037970559,
+  "lat": -6.4235209,
+  "lon": 106.8091541
+},
+{
+  "type": "node",
+  "id": 2037970560,
+  "lat": -6.4212702,
+  "lon": 106.8099840
+},
+{
+  "type": "node",
+  "id": 2037971058,
+  "lat": -6.4208895,
+  "lon": 106.8102385
+},
+{
+  "type": "node",
+  "id": 2037971524,
+  "lat": -6.4209584,
+  "lon": 106.8105005
+},
+{
+  "type": "node",
+  "id": 2037971527,
+  "lat": -6.4219066,
+  "lon": 106.8101547
+},
+{
+  "type": "node",
+  "id": 5578084187,
+  "lat": -6.4226852,
+  "lon": 106.8092640
+},
+{
+  "type": "node",
+  "id": 5578084188,
+  "lat": -6.4222947,
+  "lon": 106.8094131
+},
+{
+  "type": "node",
+  "id": 12841465738,
+  "lat": -6.4202213,
+  "lon": 106.8105443
+},
+{
+  "type": "node",
+  "id": 12841465739,
+  "lat": -6.4207650,
+  "lon": 106.8104609
+},
+{
+  "type": "node",
+  "id": 12841465740,
+  "lat": -6.4206894,
+  "lon": 106.8105210
+},
+{
+  "type": "node",
+  "id": 12841465741,
+  "lat": -6.4204890,
+  "lon": 106.8105473
+},
+{
+  "type": "node",
+  "id": 12841465742,
+  "lat": -6.4211415,
+  "lon": 106.8104063
+},
+{
+  "type": "node",
+  "id": 12841465743,
+  "lat": -6.4211260,
+  "lon": 106.8103699
+},
+{
+  "type": "node",
+  "id": 12841465744,
+  "lat": -6.4213828,
+  "lon": 106.8104653
+},
+{
+  "type": "node",
+  "id": 12841465749,
+  "lat": -6.4204525,
+  "lon": 106.8104542
+},
+{
+  "type": "node",
+  "id": 12841465750,
+  "lat": -6.4205359,
+  "lon": 106.8104209
+},
+{
+  "type": "node",
+  "id": 12841465751,
+  "lat": -6.4208859,
+  "lon": 106.8103941
+},
+{
+  "type": "node",
+  "id": 12841465752,
+  "lat": -6.4208738,
+  "lon": 106.8103589
+},
+{
+  "type": "node",
+  "id": 12841465753,
+  "lat": -6.4208286,
+  "lon": 106.8102535
+},
+{
+  "type": "node",
+  "id": 12841465754,
+  "lat": -6.4213411,
+  "lon": 106.8097885
+},
+{
+  "type": "node",
+  "id": 12841465755,
+  "lat": -6.4213241,
+  "lon": 106.8097717
+},
+{
+  "type": "node",
+  "id": 12841465756,
+  "lat": -6.4212882,
+  "lon": 106.8100349
+},
+{
+  "type": "node",
+  "id": 12841465757,
+  "lat": -6.4213498,
+  "lon": 106.8101843
+},
+{
+  "type": "node",
+  "id": 12841465758,
+  "lat": -6.4213652,
+  "lon": 106.8102286
+},
+{
+  "type": "node",
+  "id": 12841465759,
+  "lat": -6.4211064,
+  "lon": 106.8103268
+},
+{
+  "type": "node",
+  "id": 12841465760,
+  "lat": -6.4210914,
+  "lon": 106.8102861
+},
+{
+  "type": "node",
+  "id": 12841465761,
+  "lat": -6.4212043,
+  "lon": 106.8104871
+},
+{
+  "type": "node",
+  "id": 12841465762,
+  "lat": -6.4212037,
+  "lon": 106.8105112
+},
+{
+  "type": "node",
+  "id": 12841465763,
+  "lat": -6.4217794,
+  "lon": 106.8104035
+},
+{
+  "type": "node",
+  "id": 12841465764,
+  "lat": -6.4215438,
+  "lon": 106.8104189
+},
+{
+  "type": "node",
+  "id": 12841465765,
+  "lat": -6.4217545,
+  "lon": 106.8103354
+},
+{
+  "type": "node",
+  "id": 12841465766,
+  "lat": -6.4220523,
+  "lon": 106.8102206
+},
+{
+  "type": "node",
+  "id": 12841465767,
+  "lat": -6.4216619,
+  "lon": 106.8102524
+},
+{
+  "type": "node",
+  "id": 12841465768,
+  "lat": -6.4217471,
+  "lon": 106.8097569
+},
+{
+  "type": "node",
+  "id": 12841465769,
+  "lat": -6.4217805,
+  "lon": 106.8098426
+},
+{
+  "type": "node",
+  "id": 12841465770,
+  "lat": -6.4218389,
+  "lon": 106.8099923
+},
+{
+  "type": "node",
+  "id": 12841465771,
+  "lat": -6.4218598,
+  "lon": 106.8100356
+},
+{
+  "type": "node",
+  "id": 12841465772,
+  "lat": -6.4218884,
+  "lon": 106.8101113
+},
+{
+  "type": "node",
+  "id": 12841465773,
+  "lat": -6.4216436,
+  "lon": 106.8102049
+},
+{
+  "type": "node",
+  "id": 12841465774,
+  "lat": -6.4214101,
+  "lon": 106.8103448
+},
+{
+  "type": "node",
+  "id": 12841465775,
+  "lat": -6.4213963,
+  "lon": 106.8102958
+},
+{
+  "type": "node",
+  "id": 12841465776,
+  "lat": -6.4212771,
+  "lon": 106.8103804
+},
+{
+  "type": "node",
+  "id": 12841465777,
+  "lat": -6.4212655,
+  "lon": 106.8103369
+},
+{
+  "type": "node",
+  "id": 12841465778,
+  "lat": -6.4235633,
+  "lon": 106.8096330
+},
+{
+  "type": "node",
+  "id": 12841465781,
+  "lat": -6.4234080,
+  "lon": 106.8094354
+},
+{
+  "type": "node",
+  "id": 12841465782,
+  "lat": -6.4233906,
+  "lon": 106.8093906
+},
+{
+  "type": "node",
+  "id": 12841465783,
+  "lat": -6.4234381,
+  "lon": 106.8095131
+},
+{
+  "type": "node",
+  "id": 12841465784,
+  "lat": -6.4234553,
+  "lon": 106.8095574
+},
+{
+  "type": "node",
+  "id": 12841465793,
+  "lat": -6.4216437,
+  "lon": 106.8095958
+},
+{
+  "type": "node",
+  "id": 12841465794,
+  "lat": -6.4216296,
+  "lon": 106.8095635
+},
+{
+  "type": "node",
+  "id": 3549665309,
+  "lat": -6.4262411,
+  "lon": 106.8114963
+},
+{
+  "type": "node",
+  "id": 5497953448,
+  "lat": -6.4269800,
+  "lon": 106.8112531
+},
+{
+  "type": "node",
+  "id": 5594277963,
+  "lat": -6.4269906,
+  "lon": 106.8112873
+},
+{
+  "type": "node",
+  "id": 10119229159,
+  "lat": -6.4261058,
+  "lon": 106.8115430
+},
+{
+  "type": "node",
+  "id": 10119229160,
+  "lat": -6.4261144,
+  "lon": 106.8115718
+},
+{
+  "type": "node",
+  "id": 10119726536,
+  "lat": -6.4276972,
+  "lon": 106.8110039
+},
+{
+  "type": "node",
+  "id": 10119726537,
+  "lat": -6.4277096,
+  "lon": 106.8110457
+},
+{
+  "type": "node",
+  "id": 204526041,
+  "lat": -6.4218082,
+  "lon": 106.8130563
+},
+{
+  "type": "node",
+  "id": 204526042,
+  "lat": -6.4201008,
+  "lon": 106.8136777
+},
+{
+  "type": "node",
+  "id": 2037931122,
+  "lat": -6.4206992,
+  "lon": 106.8134300
+},
+{
+  "type": "node",
+  "id": 2037931126,
+  "lat": -6.4198109,
+  "lon": 106.8137296
+},
+{
+  "type": "node",
+  "id": 2037931129,
+  "lat": -6.4195623,
+  "lon": 106.8138082
+},
+{
+  "type": "node",
+  "id": 2037931422,
+  "lat": -6.4218004,
+  "lon": 106.8130304
+},
+{
+  "type": "node",
+  "id": 2037968898,
+  "lat": -6.4203161,
+  "lon": 106.8105750
+},
+{
+  "type": "node",
+  "id": 2649454114,
+  "lat": -6.4202384,
+  "lon": 106.8105941
+},
+{
+  "type": "node",
+  "id": 3549665307,
+  "lat": -6.4242595,
+  "lon": 106.8121732
+},
+{
+  "type": "node",
+  "id": 3549665308,
+  "lat": -6.4254049,
+  "lon": 106.8117906
+},
+{
+  "type": "node",
+  "id": 5641006812,
+  "lat": -6.4244742,
+  "lon": 106.8121435
+},
+{
+  "type": "node",
+  "id": 5641006813,
+  "lat": -6.4244647,
+  "lon": 106.8121108
+},
+{
+  "type": "node",
+  "id": 6968673414,
+  "lat": -6.4238759,
+  "lon": 106.8123059
+},
+{
+  "type": "node",
+  "id": 8076406395,
+  "lat": -6.4227038,
+  "lon": 106.8127636
+},
+{
+  "type": "node",
+  "id": 8076406396,
+  "lat": -6.4226876,
+  "lon": 106.8127203
+},
+{
+  "type": "node",
+  "id": 10119597581,
+  "lat": -6.4202590,
+  "lon": 106.8135762
+},
+{
+  "type": "node",
+  "id": 10119597582,
+  "lat": -6.4202733,
+  "lon": 106.8136193
+},
+{
+  "type": "node",
+  "id": 12841465730,
+  "lat": -6.4199302,
+  "lon": 106.8106723
+},
+{
+  "type": "node",
+  "id": 12841465731,
+  "lat": -6.4199416,
+  "lon": 106.8106883
+},
+{
+  "type": "node",
+  "id": 12841465732,
+  "lat": -6.4200771,
+  "lon": 106.8106153
+},
+{
+  "type": "node",
+  "id": 12841465733,
+  "lat": -6.4200657,
+  "lon": 106.8106376
+},
+{
+  "type": "node",
+  "id": 12841465735,
+  "lat": -6.4197801,
+  "lon": 106.8107166
+},
+{
+  "type": "node",
+  "id": 12841465736,
+  "lat": -6.4197944,
+  "lon": 106.8107609
+},
+{
+  "type": "node",
+  "id": 12841465737,
+  "lat": -6.4200086,
+  "lon": 106.8106522
+},
+{
+  "type": "node",
+  "id": 204526044,
+  "lat": -6.4184119,
+  "lon": 106.8142404
+},
+{
+  "type": "node",
+  "id": 204537451,
+  "lat": -6.4135315,
+  "lon": 106.8153148
+},
+{
+  "type": "node",
+  "id": 1641249959,
+  "lat": -6.4163167,
+  "lon": 106.8147265
+},
+{
+  "type": "node",
+  "id": 1741633610,
+  "lat": -6.4178687,
+  "lon": 106.8143862
+},
+{
+  "type": "node",
+  "id": 1741633612,
+  "lat": -6.4143995,
+  "lon": 106.8151306
+},
+{
+  "type": "node",
+  "id": 2037931006,
+  "lat": -6.4143530,
+  "lon": 106.8150839
+},
+{
+  "type": "node",
+  "id": 2037931123,
+  "lat": -6.4176410,
+  "lon": 106.8143998
+},
+{
+  "type": "node",
+  "id": 2037931125,
+  "lat": -6.4153445,
+  "lon": 106.8148746
+},
+{
+  "type": "node",
+  "id": 2037931127,
+  "lat": -6.4168755,
+  "lon": 106.8145670
+},
+{
+  "type": "node",
+  "id": 2037931128,
+  "lat": -6.4164118,
+  "lon": 106.8146606
+},
+{
+  "type": "node",
+  "id": 2037931130,
+  "lat": -6.4178687,
+  "lon": 106.8143312
+},
+{
+  "type": "node",
+  "id": 2037931131,
+  "lat": -6.4184548,
+  "lon": 106.8141841
+},
+{
+  "type": "node",
+  "id": 6595534663,
+  "lat": -6.4151288,
+  "lon": 106.8149769
+},
+{
+  "type": "node",
+  "id": 6595534665,
+  "lat": -6.4151785,
+  "lon": 106.8149049
+},
+{
+  "type": "node",
+  "id": 10119229157,
+  "lat": -6.4183077,
+  "lon": 106.8142328
+},
+{
+  "type": "node",
+  "id": 10119229158,
+  "lat": -6.4183175,
+  "lon": 106.8142656
+},
+{
+  "type": "node",
+  "id": 2037930060,
+  "lat": -6.4126557,
+  "lon": 106.8154594
+},
+{
+  "type": "node",
+  "id": 7132603154,
+  "lat": -6.4126634,
+  "lon": 106.8154970
+},
+{
+  "type": "node",
+  "id": 104385394,
+  "lat": -6.4637532,
+  "lon": 106.8556481
+},
+{
+  "type": "node",
+  "id": 203491012,
+  "lat": -6.4638836,
+  "lon": 106.8539252
+},
+{
+  "type": "node",
+  "id": 1228345079,
+  "lat": -6.4637648,
+  "lon": 106.8547604
+},
+{
+  "type": "node",
+  "id": 2649492601,
+  "lat": -6.4637425,
+  "lon": 106.8552091
+},
+{
+  "type": "node",
+  "id": 7135164246,
+  "lat": -6.4644225,
+  "lon": 106.8505624
+},
+{
+  "type": "node",
+  "id": 11140136569,
+  "lat": -6.4637628,
+  "lon": 106.8543711
+},
+{
+  "type": "node",
+  "id": 11140136570,
+  "lat": -6.4639268,
+  "lon": 106.8533599
+},
+{
+  "type": "node",
+  "id": 11140136571,
+  "lat": -6.4638068,
+  "lon": 106.8544073
+},
+{
+  "type": "node",
+  "id": 11612184556,
+  "lat": -6.4641866,
+  "lon": 106.8520415
+},
+{
+  "type": "node",
+  "id": 11612184557,
+  "lat": -6.4639777,
+  "lon": 106.8533411
+},
+{
+  "type": "node",
+  "id": 203491015,
+  "lat": -6.4640744,
+  "lon": 106.8590726
+},
+{
+  "type": "node",
+  "id": 5542466368,
+  "lat": -6.4646783,
+  "lon": 106.8622582
+},
+{
+  "type": "node",
+  "id": 5542466380,
+  "lat": -6.4638187,
+  "lon": 106.8564535
+},
+{
+  "type": "node",
+  "id": 5542466382,
+  "lat": -6.4639261,
+  "lon": 106.8577588
+},
+{
+  "type": "node",
+  "id": 11140136572,
+  "lat": -6.4640040,
+  "lon": 106.8585715
+},
+{
+  "type": "node",
+  "id": 203491018,
+  "lat": -6.4653066,
+  "lon": 106.8657357
+},
+{
+  "type": "node",
+  "id": 5487646715,
+  "lat": -6.4657117,
+  "lon": 106.8678472
+},
+{
+  "type": "node",
+  "id": 5487646734,
+  "lat": -6.4658643,
+  "lon": 106.8688175
+},
+{
+  "type": "node",
+  "id": 2649510203,
+  "lat": -6.4669420,
+  "lon": 106.8753117
+},
+{
+  "type": "node",
+  "id": 2703684418,
+  "lat": -6.4666634,
+  "lon": 106.8733614
+},
+{
+  "type": "node",
+  "id": 5070670133,
+  "lat": -6.4665475,
+  "lon": 106.8725757
+},
+{
+  "type": "node",
+  "id": 5487646717,
+  "lat": -6.4649695,
+  "lon": 106.8639372
+},
+{
+  "type": "node",
+  "id": 5549302321,
+  "lat": -6.4651097,
+  "lon": 106.8646686
+},
+{
+  "type": "node",
+  "id": 1043726414,
+  "lat": -6.4734356,
+  "lon": 106.8916256
+},
+{
+  "type": "node",
+  "id": 1043726415,
+  "lat": -6.4740206,
+  "lon": 106.8941844
+},
+{
+  "type": "node",
+  "id": 1043726418,
+  "lat": -6.4739767,
+  "lon": 106.8947209
+},
+{
+  "type": "node",
+  "id": 1043726421,
+  "lat": -6.4738701,
+  "lon": 106.8952385
+},
+{
+  "type": "node",
+  "id": 1043726427,
+  "lat": -6.4737115,
+  "lon": 106.8957361
+},
+{
+  "type": "node",
+  "id": 5209910085,
+  "lat": -6.4738374,
+  "lon": 106.8924788
+},
+{
+  "type": "node",
+  "id": 11140139939,
+  "lat": -6.4740009,
+  "lon": 106.8934965
+},
+{
+  "type": "node",
+  "id": 1043726433,
+  "lat": -6.4727721,
+  "lon": 106.8972824
+},
+{
+  "type": "node",
+  "id": 1228345125,
+  "lat": -6.4722953,
+  "lon": 106.8977686
+},
+{
+  "type": "node",
+  "id": 5397567463,
+  "lat": -6.4734639,
+  "lon": 106.8962729
+},
+{
+  "type": "node",
+  "id": 11140139940,
+  "lat": -6.4732014,
+  "lon": 106.8967272
+},
+{
+  "type": "node",
+  "id": 203491024,
+  "lat": -6.4676549,
+  "lon": 106.8792384
+},
+{
+  "type": "node",
+  "id": 1043726384,
+  "lat": -6.4682726,
+  "lon": 106.8808009
+},
+{
+  "type": "node",
+  "id": 1043726386,
+  "lat": -6.4685813,
+  "lon": 106.8815812
+},
+{
+  "type": "node",
+  "id": 1228344983,
+  "lat": -6.4675145,
+  "lon": 106.8788129
+},
+{
+  "type": "node",
+  "id": 5380264012,
+  "lat": -6.4671398,
+  "lon": 106.8767575
+},
+{
+  "type": "node",
+  "id": 11140139934,
+  "lat": -6.4673381,
+  "lon": 106.8781234
+},
+{
+  "type": "node",
+  "id": 5395111905,
+  "lat": -6.4695270,
+  "lon": 106.8840299
+},
+{
+  "type": "node",
+  "id": 5610646189,
+  "lat": -6.4710267,
+  "lon": 106.8871169
+},
+{
+  "type": "node",
+  "id": 5610646191,
+  "lat": -6.4701005,
+  "lon": 106.8853694
+},
+{
+  "type": "node",
+  "id": 11140139937,
+  "lat": -6.4698420,
+  "lon": 106.8848115
+},
+{
+  "type": "node",
+  "id": 1043726452,
+  "lat": -6.4707032,
+  "lon": 106.8992543
+},
+{
+  "type": "node",
+  "id": 1043726454,
+  "lat": -6.4696220,
+  "lon": 106.9003429
+},
+{
+  "type": "node",
+  "id": 1228345021,
+  "lat": -6.4693508,
+  "lon": 106.9007090
+},
+{
+  "type": "node",
+  "id": 2703684423,
+  "lat": -6.4690712,
+  "lon": 106.9011683
+},
+{
+  "type": "node",
+  "id": 11140139941,
+  "lat": -6.4700426,
+  "lon": 106.8998715
+},
+{
+  "type": "node",
+  "id": 1043726458,
+  "lat": -6.4682774,
+  "lon": 106.9026815
+},
+{
+  "type": "node",
+  "id": 2649516993,
+  "lat": -6.4683672,
+  "lon": 106.9028136
+},
+{
+  "type": "node",
+  "id": 2649516995,
+  "lat": -6.4654036,
+  "lon": 106.9084286
+},
+{
+  "type": "node",
+  "id": 2649516996,
+  "lat": -6.4678308,
+  "lon": 106.9037465
+},
+{
+  "type": "node",
+  "id": 2703684410,
+  "lat": -6.4653198,
+  "lon": 106.9084936
+},
+{
+  "type": "node",
+  "id": 2703684411,
+  "lat": -6.4653010,
+  "lon": 106.9085981
+},
+{
+  "type": "node",
+  "id": 2703684414,
+  "lat": -6.4653961,
+  "lon": 106.9083524
+},
+{
+  "type": "node",
+  "id": 4218638008,
+  "lat": -6.4685507,
+  "lon": 106.9028569
+},
+{
+  "type": "node",
+  "id": 4218638009,
+  "lat": -6.4665179,
+  "lon": 106.9067414
+},
+{
+  "type": "node",
+  "id": 4218638010,
+  "lat": -6.4664534,
+  "lon": 106.9068419
+},
+{
+  "type": "node",
+  "id": 4218638011,
+  "lat": -6.4659662,
+  "lon": 106.9075783
+},
+{
+  "type": "node",
+  "id": 4218638012,
+  "lat": -6.4656052,
+  "lon": 106.9081456
+},
+{
+  "type": "node",
+  "id": 6520245503,
+  "lat": -6.4665952,
+  "lon": 106.9069095
+},
+{
+  "type": "node",
+  "id": 11140139947,
+  "lat": -6.4667012,
+  "lon": 106.9067587
+},
+{
+  "type": "node",
+  "id": 11140139948,
+  "lat": -6.4680744,
+  "lon": 106.9031672
+},
+{
+  "type": "node",
+  "id": 11140139949,
+  "lat": -6.4654483,
+  "lon": 106.9082475
+},
+{
+  "type": "node",
+  "id": 11140139950,
+  "lat": -6.4657244,
+  "lon": 106.9076130
+},
+{
+  "type": "node",
+  "id": 11140139951,
+  "lat": -6.4685135,
+  "lon": 106.9032638
+},
+{
+  "type": "node",
+  "id": 11140139952,
+  "lat": -6.4671373,
+  "lon": 106.9059385
+},
+{
+  "type": "node",
+  "id": 11140139953,
+  "lat": -6.4660722,
+  "lon": 106.9074963
+},
+{
+  "type": "node",
+  "id": 11140139954,
+  "lat": -6.4657824,
+  "lon": 106.9078692
+},
+{
+  "type": "node",
+  "id": 11140139955,
+  "lat": -6.4684309,
+  "lon": 106.9028266
+},
+{
+  "type": "node",
+  "id": 11612184559,
+  "lat": -6.4668163,
+  "lon": 106.9055193
+},
+{
+  "type": "node",
+  "id": 12969273321,
+  "lat": -6.4676190,
+  "lon": 106.9042580
+},
+{
+  "type": "node",
+  "id": 12969273322,
+  "lat": -6.4684215,
+  "lon": 106.9033811
+},
+{
+  "type": "node",
+  "id": 12969273323,
+  "lat": -6.4671098,
+  "lon": 106.9059173
+},
+{
+  "type": "node",
+  "id": 12969273324,
+  "lat": -6.4667225,
+  "lon": 106.9066373
+},
+{
+  "type": "node",
+  "id": 12969273325,
+  "lat": -6.4665449,
+  "lon": 106.9068897
+},
+{
+  "type": "node",
+  "id": 1043726491,
+  "lat": -6.4638812,
+  "lon": 106.9117235
+},
+{
+  "type": "node",
+  "id": 1043726496,
+  "lat": -6.4636753,
+  "lon": 106.9132308
+},
+{
+  "type": "node",
+  "id": 1228345076,
+  "lat": -6.4638141,
+  "lon": 106.9120262
+},
+{
+  "type": "node",
+  "id": 1228345082,
+  "lat": -6.4643703,
+  "lon": 106.9103516
+},
+{
+  "type": "node",
+  "id": 2649517000,
+  "lat": -6.4650911,
+  "lon": 106.9089466
+},
+{
+  "type": "node",
+  "id": 2649517015,
+  "lat": -6.4637005,
+  "lon": 106.9141134
+},
+{
+  "type": "node",
+  "id": 4218638013,
+  "lat": -6.4649186,
+  "lon": 106.9092763
+},
+{
+  "type": "node",
+  "id": 10044688630,
+  "lat": -6.4636965,
+  "lon": 106.9138855
+},
+{
+  "type": "node",
+  "id": 12969273357,
+  "lat": -6.4640947,
+  "lon": 106.9110033
+},
+{
+  "type": "node",
+  "id": 12969273358,
+  "lat": -6.4637535,
+  "lon": 106.9123833
+},
+{
+  "type": "node",
+  "id": 12969273359,
+  "lat": -6.4637095,
+  "lon": 106.9127038
+}
+
+  ]
+}

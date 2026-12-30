@@ -143,3 +143,28 @@ def test_parse_krl_station_matrix_nambo_and_deduplication(tmp_path: Path) -> Non
     assert ka1550[0]["stop_id"] == "NMO"
     assert ka1550[0]["direction_id"] == 0
     assert ka1550[-1]["stop_id"] == "JAKK"
+
+
+def test_nambo_geometry_and_shared_trunk() -> None:
+    from backend.geometry import build_cumulative_distances, haversine_m
+    from scripts.jabodetabek_catalog import EXTRA_STATION_ALIASES
+
+    root = Path("data/real/krl-bogor")
+    with (root / "stops.csv").open() as f:
+        stops = list(csv.DictReader(f))
+    assert len(stops) == 27
+    assert [s["stop_id"] for s in stops[-3:]] == ["PDRG", "CBN", "NMO"]
+    for direction in (0, 1):
+        main = json.loads((root / f"track_dir{direction}.geojson").read_bytes())["geometry"]["coordinates"]
+        branch = json.loads((root / f"track_nambo_dir{direction}.geojson").read_bytes())["geometry"]["coordinates"]
+        assert len(main) == 786
+        if direction:
+            main.reverse()
+            branch.reverse()
+        fork = branch.index(main[252])
+        assert branch[fork:] == main[252:]
+        assert 13000 < build_cumulative_distances(branch[:fork+1])[-1] < 14000
+        assert max(haversine_m(a,b) for a,b in zip(branch, branch[1:fork+1])) < 500
+        for code in ("PDRG", "CBN", "NMO"):
+            station = EXTRA_STATION_ALIASES[code]
+            assert min(haversine_m((station.lon, station.lat), c) for c in branch) < 30

@@ -141,7 +141,7 @@ export function TransitShell() {
     sendViewport,
   } = useTransitFeed(showAllCameras);
 
-  const { themeReady, preference, resolvedTheme, clockLabel, cyclePreference, chooseTheme } = useTimeTheme(
+  const { themeReady, preference, resolvedTheme, clockLabel, chooseTheme } = useTimeTheme(
     meta?.server_time
   );
 
@@ -712,29 +712,16 @@ export function TransitShell() {
 
       <header className="app-bar">
         <div className="flex items-center gap-2">
-          <img src="/brand/jdt-mark.png" width="36" height="36" alt="" />
-          <span className="font-headline text-lg font-bold tracking-tight">JDTrack</span>
+          <img src="/brand/jdt-mark.png" width="28" height="28" alt="" />
+          <span className="font-headline text-base font-bold tracking-tight">JDTrack</span>
         </div>
-        <div role="status" className="flex items-center gap-2 text-xs" title={streamLabel}>
-          <span className={`size-2 rounded-full ${isStreamActive ? 'bg-primary' : 'bg-warning'}`} />
-          <span className="max-sm:sr-only">{streamLabel}</span>
-          <b className="hidden md:inline">{meta?.active_vehicles ?? animatedMapRef.current.size} armada</b>
+        <div role="status" className="connection" title={streamLabel}>
+          <span className={isStreamActive ? 'bg-primary' : 'bg-warning'} />
+          <span className="sr-only">Koneksi data: </span>
+          {isStreamActive ? 'Live' : !API_BASE || meta?.static_version === 'offline' ? 'Offline' : 'Reconnect'}
+          <b className="hidden sm:inline">{meta?.active_vehicles ?? animatedMapRef.current.size}<span className="sr-only"> armada</span></b>
         </div>
-        <div className="hidden xl:block">{fleetBadges}</div>
-        <time className="ml-auto hidden lg:block text-xs text-on-surface-variant">{clockLabel}</time>
-        <div role="group" aria-label="Tema peta" className="theme-picker">
-          {(['auto','light','dark'] as const).map((value,i) => {
-            const Icon = [SunMoon,Sun,Moon][i];
-            return <button key={value} type="button" aria-pressed={preference === value}
-              onClick={() => chooseTheme(value)} aria-label={['Otomatis','Terang','Gelap'][i]}>
-              <Icon size={16} /><span className="hidden 2xl:inline">{['Auto','Terang','Gelap'][i]}</span>
-            </button>;
-          })}
-        </div>
-        <button type="button" className="sm:hidden ml-auto grid place-items-center"
-          aria-label={`Ganti tema, saat ini ${preference}`} onClick={cyclePreference}>
-          {preference === 'auto' ? <SunMoon size={18}/> : preference === 'light' ? <Sun size={18}/> : <Moon size={18}/>}
-        </button>
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
         {themeReady && <MapTools panel={tool} selectPanel={selectPanel} counts={meta?.counts_by_source}
           mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow}>
           <details className="border-y border-outline py-1">
@@ -781,6 +768,17 @@ export function TransitShell() {
             </div>
           </details>
         </MapTools>}
+        <div role="group" aria-label="Tema peta" className="theme-picker">
+          {(['auto','light','dark'] as const).map((value,i) => {
+            const Icon = [SunMoon,Sun,Moon][i];
+            return <button key={value} type="button" aria-pressed={preference === value}
+              onClick={() => chooseTheme(value)} aria-label={['Otomatis','Terang','Gelap'][i]}>
+              <Icon size={16} />
+            </button>;
+          })}
+        </div>
+        <time className="hidden lg:block font-mono text-xs text-on-surface-variant">{clockLabel}</time>
+        </div>
       </header>
       {!tool && !drawerOpen && !selectedCamera && !selectedVehicle && (
         <div className="map-notices">
@@ -829,7 +827,7 @@ export function TransitShell() {
                 {activeResultCount} item
               </span>
             </div>
-            {activeTab === 'rute' && <div className="xl:hidden">{fleetBadges}</div>}
+            {activeTab === 'rute' && fleetBadges}
             {desktop && drawerContent}
           </section>
         )}

@@ -358,3 +358,10 @@ test('wind interpolates downwind vectors with exact matches and calm air', () =>
   assert.deepEqual(interpolateWind(sites,0,0),west);
   assert.ok(Math.abs(interpolateWind(sites,1,0).x-6)<1e-8);
 });
+
+test('header keeps a single compact theme control and narrow tools trigger', () => {
+  const component = name => readFileSync(__dirname + '/../src/components/' + name + '.tsx', 'utf8');
+  const bar = component('TransitShell').split('<header className="app-bar">')[1].split('</header>')[0];
+  assert.doesNotMatch(bar, /cyclePreference|fleetBadges/);
+  assert.match(component('MapTools'), /Kontrol/);
+});

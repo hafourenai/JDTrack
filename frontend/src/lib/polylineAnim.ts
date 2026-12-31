@@ -204,9 +204,11 @@ export function trainFormation(
   const met = formation.car_length_m;
   const carriageMeters = typeof met === 'number' && Number.isFinite(met) && met > 0 ? met : 20;
   // Unknown formations use a readable, stylized silhouette, not an inferred length in meters.
-  const neutralPixels = Math.max(28, Math.min(56, 28 + (zoom - 11) * 5.6));
+  const neutralPixels = Math.max(28, Math.min(56, 28 + (zoom - 11) * 5.6))
+    + Math.max(0, Math.min(124, (zoom - 16) * 42));
+  const detailScale = Math.max(1, Math.min(2.2, 1 + (zoom - 16) * 0.4));
   const bounds: readonly [number, number] = count === null
-    ? [neutralPixels, neutralPixels] : detailed ? [6.8 * count, 11 * count] : [2.5 * count, 4 * count];
+    ? [neutralPixels, neutralPixels] : detailed ? [6.8 * count * detailScale, 11 * count * detailScale] : [2.5 * count, 4 * count];
   const meters = count === null ? neutralPixels * scale : count * carriageMeters;
   const {rear, front} = trainExtent(head, pts, meters, zoom, bounds);
   const coordinates = slicePatternSegment(pts, rear, front);
@@ -236,28 +238,34 @@ export function trainRoofDetails(
   const length = front - rear;
   const units = cars.length || 1;
   const unit = length / units;
-  const details: { kind: 'windscreen' | 'vent'; coordinates: [number, number][] }[] = [];
-  const add = (kind: 'windscreen' | 'vent', start: number, end: number) => {
+  const details: { kind: 'windscreen' | 'vent' | 'headlight'; coordinates: [number, number][] }[] = [];
+  const add = (kind: 'windscreen' | 'vent' | 'headlight', start: number, end: number) => {
     const coordinates = slicePatternSegment(pts, start, end);
     if (coordinates.length >= 2) details.push({ kind, coordinates });
   };
   if (zoom < 11.5 || length < 12 * scale) return details;
+  const detailScale = Math.max(1, Math.min(2.2, 1 + (zoom - 16) * 0.4));
   const noseGap = cars.length ? unit * 0.1 : 0;
-  const nose = front - noseGap - Math.min(1.5 * scale, unit * 0.15);
-  const glass = Math.min(3.5 * scale, unit * 0.37);
+  const nose = front - noseGap - Math.min(2.3 * detailScale * scale, unit * 0.15);
+  const glass = Math.min(4.5 * detailScale * scale, unit * 0.37);
   add('windscreen', nose - glass, nose);
+  if (zoom >= 17) {
+    const lampStart = nose + Math.min(detailScale * scale, unit * 0.03);
+    const lampEnd = Math.min(front - noseGap, lampStart + detailScale * scale);
+    add('headlight', lampStart, lampEnd);
+  }
   if (zoom < 13.2) return details;
   if (!cars.length) {
     // Roof equipment on the symbolic silhouette does not encode carriage count.
     for (const fraction of [0.30, 0.60]) {
       const center = rear + length * fraction;
-      const half = Math.min(2.4 * scale, length * 0.07);
+      const half = Math.min(3.2 * detailScale * scale, length * 0.07);
       add('vent', center - half, center + half);
     }
   } else if (unit >= 7 * scale) {
     for (let i = 0; i < units; i++) {
       const center = rear + unit * (i + (i === units - 1 ? 0.25 : 0.43));
-      const half = Math.min(1.7 * scale, unit * (i === units - 1 ? 0.10 : 0.13));
+      const half = Math.min(1.7 * detailScale * scale, unit * (i === units - 1 ? 0.10 : 0.13));
       add('vent', center - half, center + half);
     }
   }

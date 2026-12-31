@@ -57,7 +57,8 @@ test('unverified train silhouettes get longer and stay unsegmented as map zoom i
   };
   assert.ok(visualAt(11) >= 28 - 1e-6);
   assert.ok(visualAt(15) >= 50);
-  assert.ok(visualAt(18) <= 56 + 1e-6);
+  assert.ok(visualAt(18) >= 130);
+  assert.ok(visualAt(19) <= 180 + 1e-6);
 });
 
 
@@ -80,4 +81,12 @@ test('verified coach roof has one windscreen with vents contained along the form
     assert.equal(details.filter(d=>d.kind==='vent').length, n);
     for (const d of details) assert.ok(d.coordinates.length>=2);
   }
+});
+
+test('close map zoom reveals cab light without implying a carriage count', () => {
+  const visual = lib.trainFormation(1300, pts, {}, 18);
+  const details = lib.trainRoofDetails(pts, visual, 18);
+  assert.equal(visual.cars.length, 0);
+  assert.equal(details.filter(d=>d.kind==='headlight').length,1);
+  assert.equal(details.filter(d=>d.kind==='windscreen').length,1);
 });

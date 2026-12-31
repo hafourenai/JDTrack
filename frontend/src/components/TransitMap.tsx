@@ -598,7 +598,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': 0.18,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 13, 13, 17, 16, 24],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 13, 13, 17, 16, 24, 19, 48],
         },
       });
 
@@ -610,7 +610,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#101827' : '#FFFFFF',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 7.8, 13, 10.8, 16, 14.8],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 7.8, 13, 10.8, 16, 14.8, 19, 30],
           'line-opacity': 0.95,
         },
       });
@@ -624,7 +624,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 5.6, 13, 8.4, 16, 12],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 5.6, 13, 8.4, 16, 12, 19, 26],
         },
       });
       map.addLayer({
@@ -636,7 +636,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 9, 16, 12],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 9, 16, 12, 19, 26],
         },
       });
       // The silver roof overlays the route-colored side band; the dark front
@@ -647,7 +647,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#DCE2E8',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.8, 13, 5.5, 16, 8.2],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.8, 13, 5.5, 16, 8.2, 19, 18],
         },
       });
       map.addLayer({
@@ -656,7 +656,7 @@ export function TransitMap({
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': '#DCE2E8',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 6, 16, 8.2],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 6, 16, 8.2, 19, 18],
         },
       });
       map.addLayer({
@@ -665,7 +665,7 @@ export function TransitMap({
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': '#8796A5',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.2, 2.7, 16, 4.7],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.2, 2.7, 16, 4.7, 19, 11],
         },
       });
       map.addLayer({
@@ -674,8 +674,14 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#263449',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, 3.1, 13, 4.1, 16, 6.5],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, 3.1, 13, 4.1, 16, 6.5, 19, 16],
         },
+      });
+      map.addLayer({
+        id: 'trains-headlight', type: 'line', source: 'trains-src', minzoom: 17,
+        filter: ['==', ['get', 'roof_detail'], 'headlight'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#FFF1B8', 'line-width': ['interpolate', ['linear'], ['zoom'], 17, 2.4, 19, 4.5] },
       });
       map.addLayer({
         id: 'trains-label', type: 'symbol', source: 'trains-src', minzoom: 11.2,
@@ -683,7 +689,7 @@ export function TransitMap({
         layout: {
           'symbol-placement': 'line-center', 'text-rotation-alignment': 'viewport',
           'text-field': ['get', 'train_label'], 'text-font': TEXT_FONT,
-          'text-size': 10.5, 'text-anchor': 'bottom', 'text-offset': [0, -0.6],
+          'text-size': 10.5, 'text-anchor': 'bottom-left', 'text-offset': [1.6, -1.3],
           'text-allow-overlap': false, 'text-ignore-placement': false, 'text-padding': 4,
         },
         paint: {

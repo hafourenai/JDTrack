@@ -658,3 +658,18 @@ test('dated KCI snapshot reveals only the captured train number, never verified 
   assert.equal(telemetry({...v,vehicle_id:'2027-01-07:kci:2026-12-31:123'}).trainNumber,undefined);
   assert.equal(telemetry({...v,schedule_effective_until:'2027-01-07'}).trainNumber,undefined);
 });
+
+test('dated LRT snapshot shows operator trip detail without invented train ID or verified ETA', () => {
+  const { telemetry, journey } = load('journey');
+  const v = {source:'schedule_sim',route_id:'LRT:JAKARTA',vehicle_id:'2026-12-31:lrtj:a',
+    schedule_provenance:'lrtj_snapshot_unverified',schedule_effective_from:'2026-12-31',
+    schedule_effective_until:'2026-12-31',train_number:'not-a-real-id',eta_next_stop_sec:60};
+  const state = telemetry(v);
+  assert.equal(state.lrtjSnapshot,true);
+  assert.equal(state.kciSnapshot,false);
+  assert.equal(state.scheduleVerified,false);
+  assert.equal(state.trainNumber,undefined);
+  assert.equal(journey(v,undefined,new Map(),true).eta,undefined);
+  assert.equal(telemetry({...v,vehicle_id:'2027-01-01:lrtj:a'}).lrtjSnapshot,false);
+  assert.equal(telemetry({...v,schedule_effective_until:'2027-01-01'}).lrtjSnapshot,false);
+});

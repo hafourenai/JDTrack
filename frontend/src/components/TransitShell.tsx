@@ -924,7 +924,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="text-xs text-on-surface-variant">
-                    {trust?.kciSnapshot || trust?.scheduleVerified ? 'Perkiraan posisi · bukan GPS' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.scheduleVerified ? 'Perkiraan posisi · bukan GPS' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>
@@ -940,8 +940,8 @@ export function TransitShell() {
               </button>
             </header>
 
-            {(!trust?.kciSnapshot || kciPreview) && <section aria-label="Arah" className="text-xs">
-              {trust?.isSimulated && !trust.scheduleVerified && !trust.kciSnapshot && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
+            {(!(trust?.kciSnapshot || trust?.lrtjSnapshot) || kciPreview) && <section aria-label="Arah" className="text-xs">
+              {trust?.isSimulated && !trust.scheduleVerified && !trust.kciSnapshot && !trust.lrtjSnapshot && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
               {(trip.origin || trip.destination) && (
                 <div className="flex items-center gap-2 border-y border-outline py-2">
                   {trip.origin && <div className="flex-1">Asal<strong className="block">{trip.origin}</strong></div>}
@@ -976,7 +976,8 @@ export function TransitShell() {
               </ol>
             </section>}
 
-            {trust?.kciSnapshot && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id}
+            {(trust?.kciSnapshot || trust?.lrtjSnapshot) && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id}
+              operator={trust.lrtjSnapshot ? 'lrtj' : 'kci'}
               vehicleId={selectedVehicle.vehicle_id} routeColor={activeRoute?.color ? hexColor(activeRoute.color) : undefined}
               position={{stops: selectedPattern?.stops ?? [], distanceM: selectedVehicle.dist_m, status: selectedVehicle.status}} />}
 

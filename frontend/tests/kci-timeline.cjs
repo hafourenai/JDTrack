@@ -29,7 +29,8 @@ test('timeline source times remain unbroken, and reduced motion is honored', () 
   const source = readFileSync(__dirname + '/../src/components/KciTripSchedule.tsx','utf8');
   assert.match(source,/tabular-nums whitespace-nowrap/);
   assert.match(source,/motion-reduce:transition-none/);
-  assert.match(source,/KAI Commuter · \{data\.capture_date\}/);
+  assert.match(source,/'KAI Commuter' : 'LRT Jakarta'/);
+  assert.match(source,/data\.capture_date/);
   assert.match(source,/Jam tebal: jadwal resmi\. ~: perkiraan tiba\./);
   assert.match(source,/hari layanan belum dipastikan/);
   assert.doesNotMatch(source,/Posisi model berdasarkan jadwal|Snapshot KCI|TERLEWATI \(EST\.\)/);
@@ -47,4 +48,28 @@ test('every rail segment connects the center of consecutive station dots', () =>
   assert.ok(lines.find(line => line.includes('data-timeline-rail') && line.includes('left-[15px] top-[21px] bottom-[-21px]')));
   assert.ok(lines.find(line => line.includes('data-timeline-stop') && line.includes('left-[15px] top-[21px]')));
   assert.ok(source.includes('i < data.stops.length - 1'));
+});
+
+test('operator schedule parser keeps LRT source arrival and departure separate', () => {
+  const { outputText } = ts.transpileModule(readFileSync(__dirname + '/../src/lib/railSchedule.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  });
+  const parser = {};
+  new Function('exports',outputText)(parser);
+  const raw={vehicle_id:'2026-12-31:lrtj:a',capture_date:'2026-12-31',source:'lrtj_snapshot',origin:'A',destination:'C',
+    stops:[
+      {stop_id:'A',name:'A',source_arrival_seconds:null,source_departure_seconds:7200},
+      {stop_id:'B',name:'B',source_arrival_seconds:7300,source_departure_seconds:7320},
+      {stop_id:'C',name:'C',source_arrival_seconds:7400,source_departure_seconds:null},
+    ]};
+  const parsed=parser.parseRailItinerary(raw,'lrtj');
+  assert.deepEqual(parsed.stops.map(s=>[s.primary_seconds,s.arrival_seconds,s.arrival_kind]),[
+    [7200,null,'official'],[7320,7300,'official'],[7400,null,'official']]);
+  assert.equal(parser.parseRailItinerary(raw,'kci'),null);
+  assert.equal(parser.parseRailItinerary({...raw,stops:[raw.stops[0],{...raw.stops[2],source_arrival_seconds:null}]},'lrtj'),null);
+  const kci={...raw,train_number:'123',stops:[
+    {stop_id:'A',name:'A',source_seconds:7200,estimated_arrival_seconds:null},
+    {stop_id:'C',name:'C',source_seconds:7400,estimated_arrival_seconds:7380},
+  ]};
+  assert.equal(parser.parseRailItinerary(kci,'kci').stops[1].arrival_kind,'estimated');
 });

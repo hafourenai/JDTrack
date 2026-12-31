@@ -4,44 +4,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tripProgress, type TripPosition } from '@/lib/kciTimeline';
 import { API_BASE } from '@/lib/env';
 
-type ItineraryStop = {
-  stop_id: string;
-  name: string;
-  source_seconds: number;
-  estimated_arrival_seconds: number | null;
-};
-type Itinerary = {
-  vehicle_id: string;
-  train_number: string;
-  capture_date: string;
-  origin: string;
-  destination: string;
-  stops: ItineraryStop[];
-};
-type Loading = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; data: Itinerary };
+import { parseRailItinerary, type RailItinerary, type RailOperator } from '@/lib/railSchedule';
 
-function validSeconds(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
-}
-
-function isStop(value: unknown): value is ItineraryStop {
-  if (!value || typeof value !== 'object') return false;
-  return 'stop_id' in value && typeof value.stop_id === 'string' &&
-    'name' in value && typeof value.name === 'string' &&
-    'source_seconds' in value && validSeconds(value.source_seconds) &&
-    'estimated_arrival_seconds' in value &&
-    (value.estimated_arrival_seconds === null || validSeconds(value.estimated_arrival_seconds));
-}
-
-function isItinerary(value: unknown): value is Itinerary {
-  if (!value || typeof value !== 'object') return false;
-  return 'vehicle_id' in value && typeof value.vehicle_id === 'string' &&
-    'train_number' in value && typeof value.train_number === 'string' &&
-    'capture_date' in value && typeof value.capture_date === 'string' &&
-    'origin' in value && typeof value.origin === 'string' &&
-    'destination' in value && typeof value.destination === 'string' &&
-    'stops' in value && Array.isArray(value.stops) && value.stops.length >= 2 && value.stops.every(isStop);
-}
+type Loading = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; data: RailItinerary };
 
 export function serviceTime(seconds: number) {
   const day = Math.floor(seconds / 86400);
@@ -57,8 +22,8 @@ function Clock({ seconds }: { seconds: number }) {
   </span>;
 }
 
-export function KciTripSchedule({ vehicleId, position, routeColor }: {
-  vehicleId: string; position?: TripPosition; routeColor?: string;
+export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'kci' }: {
+  vehicleId: string; position?: TripPosition; routeColor?: string; operator?: RailOperator;
 }) {
   const [state, setState] = useState<Loading>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -67,16 +32,16 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
   useEffect(() => {
     const controller = new AbortController();
     setState({ kind: 'loading' });
-    fetch(`${API_BASE}/api/kci/trip?vehicle_id=${encodeURIComponent(vehicleId)}`, { signal: controller.signal })
+    fetch(`${API_BASE}/api/${operator}/trip?vehicle_id=${encodeURIComponent(vehicleId)}`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Itinerary unavailable');
-        const data: unknown = await response.json();
-        if (!isItinerary(data) || data.vehicle_id !== vehicleId) throw new Error('Wrong itinerary');
+        const data = parseRailItinerary(await response.json(), operator);
+        if (!data || data.vehicle_id !== vehicleId) throw new Error('Wrong itinerary');
         if (!controller.signal.aborted) setState({ kind: 'ready', data });
       })
       .catch(() => { if (!controller.signal.aborted) setState({ kind: 'failed' }); });
     return () => controller.abort();
-  }, [vehicleId, attempt]);
+  }, [vehicleId, attempt, operator]);
 
   const data = state.kind === 'ready' ? state.data : null;
   const progress = tripProgress(data?.stops ?? [], position);
@@ -97,7 +62,7 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
   }, [focusIndex, vehicleId]);
 
   const routeStyle = { '--trip-route': routeColor || 'rgb(var(--primary))' } as CSSProperties;
-  return <section aria-label="Rincian jadwal KCI" style={routeStyle} className="min-w-0 text-xs space-y-3">
+  return <section aria-label={operator === 'kci' ? "Rincian jadwal KCI" : "Rincian jadwal LRT Jakarta"} style={routeStyle} className="min-w-0 text-xs space-y-3">
     {state.kind === 'loading' && <p role="status" className="rounded-xl p-3 bg-surface-container">Memuat jadwal kereta...</p>}
     {state.kind === 'failed' && <p role="status" className="rounded-xl p-3 bg-surface-container">Jadwal belum tersedia. <button type="button" className="underline text-primary" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></p>}
     {data && <>
@@ -107,9 +72,9 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
           <span className="whitespace-nowrap">WIB</span>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-center gap-2">
-          <div className="min-w-0"><span className="text-[10px] text-on-surface-variant">Asal</span><strong className="block text-sm leading-tight break-words">{data.origin}</strong><span className="block mt-1"><Clock seconds={data.stops[0].source_seconds} /></span></div>
+          <div className="min-w-0"><span className="text-[10px] text-on-surface-variant">Asal</span><strong className="block text-sm leading-tight break-words">{data.origin}</strong><span className="block mt-1"><Clock seconds={data.stops[0].primary_seconds} /></span></div>
           <div aria-hidden="true" className="flex items-center gap-1"><span className="h-2 w-2 rounded-full shrink-0 border-2" style={{borderColor:'var(--trip-route)'}}/><span className="h-px flex-1 bg-outline"/><span className="h-2 w-2 rounded-full shrink-0" style={{background:'var(--trip-route)'}}/></div>
-          <div className="text-right min-w-0"><span className="text-[10px] text-on-surface-variant">Tujuan</span><strong className="block text-sm leading-tight break-words">{data.destination}</strong><span className="block mt-1"><Clock seconds={data.stops[data.stops.length - 1].source_seconds} /></span></div>
+          <div className="text-right min-w-0"><span className="text-[10px] text-on-surface-variant">Tujuan</span><strong className="block text-sm leading-tight break-words">{data.destination}</strong><span className="block mt-1"><Clock seconds={data.stops[data.stops.length - 1].primary_seconds} /></span></div>
         </div>
         {progress.kind !== 'unknown' && progressIndex !== null && <div className="border-t border-outline/70 pt-3 mt-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -152,15 +117,15 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
               </div>}
             </div>
             <div className="text-right min-w-[76px]">
-              <div className="text-[12px] font-semibold"><Clock seconds={stop.source_seconds}/></div>
-              {stop.estimated_arrival_seconds != null && <div className="text-[10px] text-on-surface-variant mt-0.5 whitespace-nowrap">~<Clock seconds={stop.estimated_arrival_seconds}/></div>}
+              <div className="text-[12px] font-semibold"><Clock seconds={stop.primary_seconds}/></div>
+              {stop.arrival_seconds != null && <div className="text-[10px] text-on-surface-variant mt-0.5 whitespace-nowrap">{stop.arrival_kind === 'estimated' ? '~' : 'Tiba '}<Clock seconds={stop.arrival_seconds}/></div>}
             </div>
           </li>;
         })}
       </ol>
       <div className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
-        <strong className="block text-on-surface mb-0.5">KAI Commuter · {data.capture_date}</strong>
-        Jam tebal: jadwal resmi. ~: perkiraan tiba. Jadwal parsial; hari layanan belum dipastikan.
+        <strong className="block text-on-surface mb-0.5">{operator === 'kci' ? 'KAI Commuter' : 'LRT Jakarta'} · {data.capture_date}</strong>
+        {operator === 'kci' ? 'Jam tebal: jadwal resmi. ~: perkiraan tiba.' : 'Jam tebal: berangkat (tiba di tujuan). Jam kecil: tiba.'} Jadwal parsial; hari layanan belum dipastikan.
       </div>
     </>}
   </section>;

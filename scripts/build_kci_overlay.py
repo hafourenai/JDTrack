@@ -14,7 +14,7 @@ from pathlib import Path
 from backend.schedule import route_metadata
 from backend.workers.transit_simulator import load_snapshots, ScheduleIndex
 from scripts.build_static_transit import write_snapshots
-from scripts.kci_snapshot_pilot import ROOT, build_pilot, service_seconds, station_code
+from scripts.kci_snapshot_pilot import ROOT, build_pilot, reviewed_next_day_ids, service_seconds, station_code
 
 SOURCE_LABEL = "Snapshot jadwal KCI (parsial; tanggal layanan belum terverifikasi)"
 
@@ -25,8 +25,9 @@ def hms(seconds: int) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
-def build_overlay(base: dict, source: dict, capture_day: date, digest: str) -> tuple[dict, dict]:
-    pilot, report = build_pilot(source, base, capture_day)
+def build_overlay(base: dict, source: dict, capture_day: date, digest: str, *,
+                  next_day_ids: frozenset[str] = frozenset()) -> tuple[dict, dict]:
+    pilot, report = build_pilot(source, base, capture_day, next_day_ids=next_day_ids)
     if report["rejected"]:
         raise ValueError("Unmapped or infeasible KCI trips must be reviewed before building an overlay")
     replaced = {t["route_id"] for t in pilot["trips"]}
@@ -62,7 +63,7 @@ def build_overlay(base: dict, source: dict, capture_day: date, digest: str) -> t
     boards: dict = {rid.split(":")[1].lower(): {} for rid in replaced}
     for trip in pilot["trips"]:
         rows = itinerary[trip["trip_id"]]["rows"]
-        seconds = service_seconds(rows)
+        seconds = service_seconds(rows, next_day=trip['trip_id'] in next_day_ids)
         line = trip["route_id"].split(":")[1].lower()
         for row in rows:
             station = station_code(row["station_id"]).split(":")[1]
@@ -92,6 +93,7 @@ def build_overlay(base: dict, source: dict, capture_day: date, digest: str) -> t
     report["replaced_routes"] = sorted(replaced)
     report["untouched_trip_count"] = len(trips) - len(new_trips)
     report["capture_date"] = captured
+    report["next_day_train_ids"] = sorted(next_day_ids & {t['trip_id'] for t in pilot['trips']})
     return overlay, report
 
 
@@ -111,8 +113,10 @@ def main():
     # A new, distinct output directory is required; never overwrite the normal feed.
     if target.exists() or target == args.base.resolve() or args.base.resolve() in target.parents:
         parser.error("Choose a new output directory outside the baseline")
-    artifact, report = build_overlay(load_snapshots(str(args.base)), json.loads(raw),
-                                     args.date, hashlib.sha256(raw).hexdigest())
+    source = json.loads(raw)
+    ids = reviewed_next_day_ids(args.snapshot, args.date, source, raw)
+    artifact, report = build_overlay(load_snapshots(str(args.base)), source,
+                                     args.date, hashlib.sha256(raw).hexdigest(), next_day_ids=ids)
     schedule = ScheduleIndex(artifact)
     if len(schedule.templates) != len(artifact["trips"]):
         raise RuntimeError("ScheduleIndex omitted trips; overlay not written")

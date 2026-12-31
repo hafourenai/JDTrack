@@ -18,7 +18,7 @@ import uvicorn
 from backend.api.live import TickHub, feed_summary, serve_live
 from backend.store import MemoryStore
 from backend.workers.transit_simulator import ScheduleIndex, WIB, load_snapshots, step_trip
-from scripts.kci_snapshot_pilot import build_pilot, ROOT
+from scripts.kci_snapshot_pilot import build_pilot, reviewed_next_day_ids, ROOT
 
 
 class PreviewSimulation:
@@ -139,8 +139,10 @@ def main():
     parser.add_argument("--port", type=int, default=8011)
     parser.add_argument("--frontend-port", type=int, default=3011)
     args = parser.parse_args()
-    source = json.loads(args.snapshot.read_text(encoding="utf-8"))
-    data, report = build_pilot(source, load_snapshots(str(ROOT / "data" / "static")), args.date)
+    raw = args.snapshot.read_bytes()
+    source = json.loads(raw)
+    ids = reviewed_next_day_ids(args.snapshot, args.date, source, raw)
+    data, report = build_pilot(source, load_snapshots(str(ROOT / "data" / "static")), args.date, next_day_ids=ids)
     if not data["trips"]:
         parser.error("No valid pilot trips")
     print("Preview:", report["line_counts"], "rejected:", len(report["rejected"]), flush=True)

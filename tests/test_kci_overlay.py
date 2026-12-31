@@ -111,3 +111,48 @@ def test_normal_api_and_websocket_match_same_overlay(tmp_path):
             kci = next(v for v in msg["vehicles"] if v["schedule_provenance"] == "kci_snapshot_unverified")
             assert kci["train_number"] == "123"
             assert kci["pattern_id"] in ids and kci["is_estimated"]
+
+
+
+def test_reviewed_next_day_start_is_not_moved_to_capture_date():
+    base, source = fixture()
+    rows = source["records_by_capture_date"][DAY.isoformat()]["itineraries"]["123"]["rows"]
+    rows[0]["time_est"], rows[1]["time_est"] = "00:17:00", "00:27:00"
+    normal, _ = build_overlay(base, source, DAY, "e"*64)
+    ordinary = next(t for t in normal["trips"] if t.get("train_number") == "123")
+    assert ordinary["start_sec"] == 1020
+
+    overlay, report = build_overlay(base, source, DAY, "e"*64, next_day_ids=frozenset({"123"}))
+    trip = next(t for t in overlay["trips"] if t.get("train_number") == "123")
+    assert (trip["start_sec"], trip["end_sec"]) == (87420, 88020)
+    assert overlay["kci_departures"]["lines"]["bogor"]["A"][0]["service_seconds"] == 87420
+    assert report["next_day_train_ids"] == ["123"]
+    idx = ScheduleIndex(overlay)
+    assert idx.due(datetime(2026,12,31,0,18,tzinfo=WIB)) == []
+    active = idx.due(datetime(2027,1,1,0,18,tzinfo=WIB))
+    assert len(active) == 1 and active[0].service_day == DAY
+    assert step_trip(active[0], datetime(2027,1,1,0,28,tzinfo=WIB), {}) is None
+    assert idx.due(datetime(2027,1,8,0,18,tzinfo=WIB)) == []
+
+
+def test_review_sidecar_requires_exact_snapshot_hash_and_known_early_train(tmp_path):
+    import hashlib
+    import json
+    from scripts.kci_snapshot_pilot import reviewed_next_day_ids
+    _, source = fixture()
+    rows = source["records_by_capture_date"][DAY.isoformat()]["itineraries"]["123"]["rows"]
+    rows[0]["time_est"], rows[1]["time_est"] = "00:17:00", "00:27:00"
+    raw = json.dumps(source).encode()
+    path = tmp_path / "snap.json"
+    path.write_bytes(raw)
+    assert reviewed_next_day_ids(path, DAY, source, raw) == frozenset()
+    review = {"capture_date": DAY.isoformat(), "snapshot_sha256": hashlib.sha256(raw).hexdigest(),
+              "sources": ["https://example.org/service-extension"], "next_day_train_ids": ["123"]}
+    path.with_suffix(".service-days.json").write_text(json.dumps(review))
+    assert reviewed_next_day_ids(path, DAY, source, raw) == frozenset({"123"})
+    with pytest.raises(ValueError, match="mismatched"):
+        reviewed_next_day_ids(path, DAY, source, raw + b" ")
+    review["next_day_train_ids"] = ["not-captured"]
+    path.with_suffix(".service-days.json").write_text(json.dumps(review))
+    with pytest.raises(ValueError, match="Unknown"):
+        reviewed_next_day_ids(path, DAY, source, raw)

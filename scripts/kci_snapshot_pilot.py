@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from datetime import date, datetime, timedelta
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -30,11 +31,35 @@ def station_code(code: str) -> str:
     return "KRL:" + ALIASES.get(code, code)
 
 
-def service_seconds(rows: list[dict]) -> list[int]:
+def reviewed_next_day_ids(snapshot: Path, capture_day: date, source: dict, raw: bytes) -> frozenset[str]:
+    """Read optional local date evidence bound to this exact capture, never infer by clock alone."""
+    sidecar = snapshot.with_suffix('.service-days.json')
+    if not sidecar.is_file():
+        return frozenset()
+    review = json.loads(sidecar.read_text(encoding='utf-8'))
+    ids = review.get('next_day_train_ids')
+    sources = review.get('sources')
+    if (review.get('capture_date') != capture_day.isoformat()
+            or review.get('snapshot_sha256') != hashlib.sha256(raw).hexdigest()
+            or not isinstance(ids, list) or not all(isinstance(x, str) for x in ids)
+            or len(set(ids)) != len(ids)
+            or not isinstance(sources, list) or not sources
+            or not all(isinstance(x, str) and x.startswith('https://') for x in sources)):
+        raise ValueError('Invalid or mismatched service-day evidence')
+    known = source['records_by_capture_date'][capture_day.isoformat()]['itineraries']
+    for tid in ids:
+        if tid not in known or known[tid]['rows'][0]['time_est'] >= '06:00:00':
+            raise ValueError('Unknown or non-early next-day itinerary in evidence')
+    return frozenset(ids)
+
+
+def service_seconds(rows: list[dict], *, next_day: bool = False) -> list[int]:
     stamps: list[int] = []
     for row in rows:
         h, m, s = map(int, row["time_est"].split(":"))
         value = h * 3600 + m * 60 + s
+        if not stamps and next_day:
+            value += 86400
         if stamps:
             previous = stamps[-1]
             day_offset = previous // 86400
@@ -65,7 +90,8 @@ def estimate_arrivals(anchors: list[int], distances: list[float]) -> list[int]:
     return arrivals
 
 
-def build_pilot(source: dict, base: dict, capture_day: date) -> tuple[dict, dict]:
+def build_pilot(source: dict, base: dict, capture_day: date, *,
+                next_day_ids: frozenset[str] = frozenset()) -> tuple[dict, dict]:
     day = source["records_by_capture_date"][capture_day.isoformat()]
     routes = {r["route_id"]: r for r in base["routes"] if r["route_id"] in ROUTES}
     by_route = {rid: [p for p in base["patterns"] if p["route_id"] == rid] for rid in routes}
@@ -94,7 +120,7 @@ def build_pilot(source: dict, base: dict, capture_day: date) -> tuple[dict, dict
         stops = p["stops"][offset:offset + len(seq)]
         distances = [s["stop_dist_m"] for s in stops]
         try:
-            anchors = service_seconds(rows)
+            anchors = service_seconds(rows, next_day=tid in next_day_ids)
             arrivals = estimate_arrivals(anchors, distances)
         except ValueError as exc:
             rejected[tid] = str(exc)
@@ -165,8 +191,10 @@ def main() -> None:
     parser.add_argument("--date", required=True, type=date.fromisoformat)
     parser.add_argument("--at", default="10:30", help="Time in WIB on the capture date")
     args = parser.parse_args()
-    source = json.loads(args.snapshot.read_text(encoding="utf-8"))
-    data, report = build_pilot(source, load_snapshots(str(ROOT / "data" / "static")), args.date)
+    raw = args.snapshot.read_bytes()
+    source = json.loads(raw)
+    ids = reviewed_next_day_ids(args.snapshot, args.date, source, raw)
+    data, report = build_pilot(source, load_snapshots(str(ROOT / "data" / "static")), args.date, next_day_ids=ids)
     index = ScheduleIndex(data)
     if len(index.templates) != len(data["trips"]):
         raise RuntimeError("Simulator omitted a trip")

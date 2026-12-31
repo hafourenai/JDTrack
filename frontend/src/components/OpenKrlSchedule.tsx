@@ -54,7 +54,7 @@ function Departures({ line, station }: { line: string; station: string }) {
         <div className="max-h-48 overflow-auto"><table className="w-full text-left tabular-nums">
           <caption className="sr-only">Waktu dari snapshot KCI (WIB)</caption>
           <thead><tr><th>Waktu snapshot (WIB)</th><th>KA</th><th>Tujuan</th></tr></thead>
-          <tbody>{rows.map(row => <tr key={[row.train_id, row.service_seconds, row.dest].join('/')}><td>{row.time}</td><td>{row.train_id}</td><td>{row.dest}</td></tr>)}</tbody>
+          <tbody>{rows.map(row => <tr key={[row.train_id, row.service_seconds, row.dest].join('/')}><td>{row.time}{row.service_seconds >= 86400 ? ' (+1 hari)' : ''}</td><td>{row.train_id}</td><td>{row.dest}</td></tr>)}</tbody>
         </table></div> : <p role="status">Tidak ada keberangkatan tercatat dalam snapshot parsial ini.</p>}
     </div>;
   }

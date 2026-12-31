@@ -96,7 +96,7 @@ def test_normal_api_and_websocket_match_same_overlay(tmp_path):
                      cctv_registry=CctvRegistry(providers={}, cameras={}))
     with TestClient(app) as client:
         meta = client.get("/api/meta").json()
-        assert meta["static_version"] == version and meta["active_vehicles"] == 2
+        assert meta["static_version"] == version and meta["active_vehicles"] == 1
         patterns = client.get(f"/api/static/patterns-{version}.json").json()["patterns"]
         ids = {p["pattern_id"] for p in patterns}
         board = client.get("/api/openkrl/bogor/A").json()
@@ -156,3 +156,18 @@ def test_review_sidecar_requires_exact_snapshot_hash_and_known_early_train(tmp_p
     path.with_suffix(".service-days.json").write_text(json.dumps(review))
     with pytest.raises(ValueError, match="Unknown"):
         reviewed_next_day_ids(path, DAY, source, raw)
+
+
+def test_bounded_provenance_and_fixed_date_required():
+    base, source=fixture()
+    overlay,_=build_overlay(base,source,DAY,"a"*64)
+    from backend.schedule import audited_schedule_data
+    clean=audited_schedule_data(overlay)
+    assert len(clean["trips"])==1 and len(clean["routes"])==len(overlay["routes"])
+    assert len(clean["patterns"])==len(overlay["patterns"])
+    assert len(clean["stop_times"])==2
+    idx=ScheduleIndex(overlay,trusted_only=True)
+    now=datetime(2026,12,31,10,31,tzinfo=WIB)
+    assert len(idx.due(now))==1
+    assert idx.due(now+timedelta(days=7))==[]
+    assert len(overlay["trips"])==2

@@ -9,7 +9,7 @@ import time
 from zoneinfo import ZoneInfo
 
 from backend.config import Settings
-from backend.schedule import iso_date, vehicle_schedule
+from backend.schedule import audited_schedule_data, iso_date, trusted_schedule_window, vehicle_schedule
 from backend.geometry import Coord, interpolate_on_pattern
 from backend.models import SOURCE_RANK, ModeCategory, VehicleState, VehicleStatus
 from backend.store import RedisError, RedisStore, Store, grid_key
@@ -307,8 +307,12 @@ def step_trip(trip: ActiveTrip, now: datetime, traffic: dict[str, dict]) -> Vehi
 class ScheduleIndex:
     """Compile once; rebuild the small service-day event queue at midnight."""
 
-    def __init__(self, data: dict):
+    def __init__(self, data: dict, *, trusted_only: bool = False):
+        if trusted_only:
+            data = audited_schedule_data(data)
         route_meta: dict[str, dict] = {r["route_id"]: r for r in data["routes"]}
+        self.trusted_only = trusted_only
+        self.windows = {rid: trusted_schedule_window(route) for rid, route in route_meta.items()} if trusted_only else {}
         self.schedule_by_route = {rid: vehicle_schedule(route) for rid, route in route_meta.items()}
         stop_names_by_id: dict[str, str] = {
             s["stop_id"]: s["name"] for s in data.get("stops", [])
@@ -374,6 +378,10 @@ class ScheduleIndex:
                 day = now.date() - timedelta(days=offset)
                 midnight = datetime.combine(day, datetime.min.time(), WIB)
                 for t, p, weight, mode_cat, arrivals, departures in self.templates:
+                    if self.trusted_only:
+                        window = self.windows.get(t["route_id"])
+                        if not window or not window[0] <= day <= window[1]:
+                            continue
                     fixed = self.fixed_service_dates.get(t["trip_id"])
                     if fixed is not None and fixed != day:
                         continue
@@ -478,7 +486,7 @@ def main() -> None:
 
         data = load_data(settings.database_url)
     store = RedisStore(settings.redis_url)
-    schedule = ScheduleIndex(data)
+    schedule = ScheduleIndex(data, trusted_only=settings.require_trusted_schedules)
     del data  # The compiled index owns everything needed for simulation.
     active: list[ActiveTrip] = []
     if clock.is_overridden:

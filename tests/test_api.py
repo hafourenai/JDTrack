@@ -21,7 +21,7 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
     version = write_snapshots(seed_jabodetabek(), tmp_path)
     store = MemoryStore()
     store.flush([vehicle()])
-    app = create_app(store, Settings(static_dir=tmp_path))
+    app = create_app(store, Settings(static_dir=tmp_path, require_trusted_schedules=False))
     with TestClient(app) as client:
         meta = client.get("/api/meta").json()
         assert meta["static_version"] == version
@@ -70,7 +70,7 @@ def test_meta_reuses_only_counts_until_expiry(tmp_path, monkeypatch):
         return original()
 
     monkeypatch.setattr(store, "all_states", counted_states)
-    with TestClient(create_app(store, Settings(static_dir=tmp_path, cctv_mock_mode=True))) as client:
+    with TestClient(create_app(store, Settings(static_dir=tmp_path, cctv_mock_mode=True, require_trusted_schedules=False))) as client:
         assert client.get("/api/meta").json()["stream_active"]
         store.set_feed_connected(True)
         monkeypatch.setattr(store, "stream_active", lambda: False)

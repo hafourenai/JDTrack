@@ -165,7 +165,7 @@ def create_app(
             with counts_lock:
                 now = monotonic()
                 if cached_counts is None or now >= counts_expire_at:
-                    cached_counts = fleet_counts(store)
+                    cached_counts = fleet_counts(store, trusted_only=settings.require_trusted_schedules)
                     counts_expire_at = now + 3.0
                 counts = cached_counts
             feed = feed_summary(store, counts)
@@ -180,6 +180,13 @@ def create_app(
         if not STATIC_NAME.fullmatch(filename):
             raise HTTPException(404)
         root = settings.static_dir.resolve()
+        if filename.startswith('rest-') and settings.require_trusted_schedules:
+            try:
+                manifest = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                raise HTTPException(404)
+            if manifest.get('schedule_audit') != 'trusted_only' or manifest.get('files', {}).get('rest') != filename:
+                raise HTTPException(404)
         original = (root / filename).resolve()
         if original.parent != root or not original.is_file():
             raise HTTPException(404)
@@ -250,12 +257,12 @@ def create_app(
 
     @app.websocket("/api/live")
     async def live(ws: WebSocket) -> None:
-        await serve_live(ws, store, hub, app.state.static_version)
+        await serve_live(ws, store, hub, app.state.static_version, trusted_only=settings.require_trusted_schedules)
 
     app.state.cctv_registry = registry
     app.include_router(create_osint_router())
     app.include_router(create_bmkg_router())
-    app.include_router(create_openkrl_router(settings.static_dir))
+    app.include_router(create_openkrl_router(settings.static_dir, allow_archived=not settings.require_trusted_schedules))
     app.include_router(
         create_cctv_router(
             store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher, settings=settings

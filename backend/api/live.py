@@ -9,6 +9,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from backend.models import VehicleState, ViewMessage
+from backend.schedule import trusted_vehicle_state
 from backend.store import GRID, RedisError, Store
 
 log = logging.getLogger(__name__)
@@ -79,8 +80,10 @@ class TickHub:
             await client.aclose()
 
 
-def fleet_counts(store: Store) -> dict:
+def fleet_counts(store: Store, *, trusted_only: bool = False) -> dict:
     states = store.all_states()
+    if trusted_only:
+        states = [s for s in states if trusted_vehicle_state(s)]
     counts: dict[str, int] = {}
     by_route: dict[str, dict[str, int]] = {}
     for state in states:
@@ -101,9 +104,9 @@ def fleet_counts(store: Store) -> dict:
     }
 
 
-def feed_summary(store: Store, counts: dict | None = None) -> dict:
+def feed_summary(store: Store, counts: dict | None = None, *, trusted_only: bool = False) -> dict:
     if counts is None:
-        counts = fleet_counts(store)
+        counts = fleet_counts(store, trusted_only=trusted_only)
     return {
         **counts,
         "connected": store.feed_connected(),
@@ -130,7 +133,7 @@ def limit_vehicle_states(states: list[VehicleState]) -> list[VehicleState]:
     return sorted(states, key=priority)[:MAX_VEHICLES]
 
 
-async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) -> None:
+async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str, *, trusted_only: bool = False) -> None:
     queue = hub.register()
     if queue is None:
         await ws.close(code=1013)
@@ -147,7 +150,7 @@ async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) ->
     try:
         await ws.accept()
         await send({"type": "hello", "protocol_version": 1, "static_version": version})
-        await send({"type": "feed", **await asyncio.to_thread(feed_summary, store)})
+        await send({"type": "feed", **await asyncio.to_thread(feed_summary, store, trusted_only=trusted_only)})
         receive = asyncio.create_task(ws.receive_json())
         tick = asyncio.create_task(queue.get())
         while True:
@@ -164,6 +167,8 @@ async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) ->
                         last_view_at = time.monotonic()
                         bbox = new_bbox
                         states = await hub.snapshot(store, bbox)
+                        if trusted_only:
+                            states = [s for s in states if trusted_vehicle_state(s)]
                         limited = limit_vehicle_states(states)
                         previous = {s.vehicle_id: signature(s) for s in limited}
                         await send({"type": "snap", "bbox": bbox, "vehicles": [
@@ -178,6 +183,8 @@ async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) ->
                     await send({"type": "tick"})
                 if bbox is not None:
                     states = await hub.snapshot(store, bbox)
+                    if trusted_only:
+                        states = [s for s in states if trusted_vehicle_state(s)]
                     limited = limit_vehicle_states(states)
                     current = {s.vehicle_id: signature(s) for s in limited}
                     changed = [s.model_dump(mode="json") for s in limited

@@ -39,7 +39,7 @@ def load_kci_snapshot_board(static_dir: Path | None):
     return board
 
 
-def create_openkrl_router(static_dir: Path | None = None):
+def create_openkrl_router(static_dir: Path | None = None, *, allow_archived: bool = True):
     router = APIRouter()
     snapshot = load_kci_snapshot_board(static_dir)
 
@@ -73,6 +73,10 @@ def create_openkrl_router(static_dir: Path | None = None):
         if item is None:
             raise HTTPException(404, "Unknown KRL station")
         captures = bundle["metadata"]["captures"]
+        if not allow_archived:
+            return {"metadata": {"source": "unavailable", "captures": captures}, "line": line, "station": station,
+                    "openkrl_station_id": None, "available_day_types": [],
+                    "departures": {day: [] for day in ("weekday", "saturday", "sunday")}}
         return {"metadata": bundle["metadata"], "line": line, "station": station,
                 "openkrl_station_id": item["openkrl_station_id"],
                 "available_day_types": [day for day in ("weekday", "saturday", "sunday") if captures[day]],

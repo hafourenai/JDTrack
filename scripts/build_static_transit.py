@@ -810,7 +810,10 @@ def write_snapshots(data: Data, out: Path, *, compress_brotli: bool = True) -> s
             else:
                 (out / (filename + ".br")).write_bytes(brotli.compress(payload))
         files[name] = filename
-    (out / "manifest.json").write_text(json.dumps({"version": version, "files": files}), encoding="utf-8")
+    manifest = {"version": version, "files": files}
+    if data.get("schedule_audit") == "trusted_only":
+        manifest["schedule_audit"] = "trusted_only"
+    (out / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return version
 
 

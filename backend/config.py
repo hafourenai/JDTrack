@@ -15,6 +15,8 @@ class Settings:
     daily_quota: int = int(os.getenv("TOMTOM_DAILY_CAP", os.getenv("TRAFFIC_DAILY_QUOTA", "2200")))
     tomtom_daily_cap: int = int(os.getenv("TOMTOM_DAILY_CAP", os.getenv("TRAFFIC_DAILY_QUOTA", "2200")))
     max_connections: int = int(os.getenv("WS_MAX_CONNECTIONS", "100"))
+    # Normal services never show generated/unreviewed schedules; local tests may opt out.
+    require_trusted_schedules: bool = True
     tomtom_key: str = os.getenv("TOMTOM_API_KEY", "")
     cors_origins: str = field(
         default_factory=lambda: os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")

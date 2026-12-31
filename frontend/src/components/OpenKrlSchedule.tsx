@@ -13,7 +13,7 @@ type Row = { time: string; service_seconds: number; train_id: string; dest: stri
 type Schedule = {
   openkrl_station_id: string | null;
   available_day_types: Day[];
-  metadata: { captures: Record<Day, string | null>; source?: 'kci_snapshot'; capture_date?: string; partial?: boolean; station_observed?: boolean };
+  metadata: { captures: Record<Day, string | null>; source?: 'kci_snapshot' | 'unavailable'; capture_date?: string; partial?: boolean; station_observed?: boolean };
   departures: Record<Day, Row[]>;
 };
 const dayLabels: Record<Day, string> = { weekday: 'Hari Kerja', saturday: 'Sabtu', sunday: 'Minggu' };
@@ -46,6 +46,7 @@ function Departures({ line, station }: { line: string; station: string }) {
   if (failed) return <p role="status">Jadwal Open-KRL belum dapat dimuat. <button type="button"
     className="text-primary underline" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></p>;
   if (!data) return <p role="status">Memuat jadwal…</p>;
+  if (data.metadata.source === 'unavailable') return <p role="status">Jadwal lintas ini belum terverifikasi dan tidak ditampilkan. Rute tetap tersedia di peta.</p>;
   if (data.metadata.source === 'kci_snapshot') {
     const rows = data.available_day_types.flatMap(day => data.departures[day] ?? []);
     return <div className="space-y-2">

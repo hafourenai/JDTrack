@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from backend.schedule import route_metadata
+from backend.schedule import audited_schedule_data, route_metadata
 from backend.workers.transit_simulator import load_snapshots, ScheduleIndex
 from scripts.build_static_transit import write_snapshots
 from scripts.kci_snapshot_pilot import ROOT, build_pilot, reviewed_next_day_ids, service_seconds, station_code
@@ -117,7 +117,12 @@ def main():
     ids = reviewed_next_day_ids(args.snapshot, args.date, source, raw)
     artifact, report = build_overlay(load_snapshots(str(args.base)), source,
                                      args.date, hashlib.sha256(raw).hexdigest(), next_day_ids=ids)
-    schedule = ScheduleIndex(artifact)
+    previous_count = len(artifact['trips'])
+    artifact = audited_schedule_data(artifact)
+    artifact['schedule_audit'] = 'trusted_only'
+    report['quarantined_untrusted_trips'] = previous_count - len(artifact['trips'])
+    report['active_template_count'] = len(artifact['trips'])
+    schedule = ScheduleIndex(artifact, trusted_only=True)
     if len(schedule.templates) != len(artifact["trips"]):
         raise RuntimeError("ScheduleIndex omitted trips; overlay not written")
     del schedule

@@ -81,3 +81,53 @@ def vehicle_schedule(route):
         "schedule_attribution": meta["attribution"],
         "schedule_license": meta["license"],
     }
+
+
+def trusted_schedule_window(route) -> tuple[date, date] | None:
+    """Public tracking requires a bounded, reviewed timetable or dated KCI capture."""
+    try:
+        meta = route_metadata(route)
+        if meta["schedule_provenance"] not in ("verified_official", "kci_snapshot_unverified"):
+            return None
+        start = iso_date(meta["source_effective_from"])
+        end = iso_date(meta["source_effective_until"])
+        return start, end
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+def trusted_trip(route, trip) -> bool:
+    window = trusted_schedule_window(route)
+    if window is None:
+        return False
+    if route.get("schedule_provenance") == "kci_snapshot_unverified":
+        day = window[0].isoformat()
+        return trip.get("service_date") == day and str(trip.get("trip_id", "")).startswith(f"kci:{day}:")
+    return True
+
+
+def audited_schedule_data(data: dict) -> dict:
+    """Exclude unaudited schedule entries, preserving all geometry and route metadata."""
+    routes = {r["route_id"]: r for r in data["routes"]}
+    trips = [t for t in data["trips"] if trusted_trip(routes.get(t["route_id"], {}), t)]
+    kept = {t["trip_id"] for t in trips}
+    return {**data, "trips": trips, "stop_times": [t for t in data["stop_times"] if t["trip_id"] in kept]}
+
+
+def trusted_vehicle_state(state) -> bool:
+    """Guard public API against stale/ineligible scheduler output; never hide GPS/crowd."""
+    if state.source in ("live_gps", "crowd"):
+        return True
+    if state.schedule_provenance not in ("verified_official", "kci_snapshot_unverified"):
+        return False
+    try:
+        day = iso_date(state.vehicle_id.split(":", 1)[0])
+        start = iso_date(state.schedule_effective_from)
+        end = iso_date(state.schedule_effective_until)
+        if not (start <= day <= end and state.schedule_source_label):
+            return False
+        if state.schedule_provenance == "kci_snapshot_unverified":
+            return start == end == day and state.vehicle_id.startswith(f"{day}:kci:{day}:")
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False

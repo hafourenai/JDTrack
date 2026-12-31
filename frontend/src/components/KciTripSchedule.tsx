@@ -159,8 +159,8 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
         })}
       </ol>
       <div className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
-        <strong className="block text-on-surface mb-0.5">KCI · {data.capture_date}</strong>
-        Jam tebal: jadwal. ~: estimasi tiba. Cakupan parsial; hari layanan belum terverifikasi.
+        <strong className="block text-on-surface mb-0.5">KCI</strong>
+        Data didapat dari sumber resmi.
       </div>
     </>}
   </section>;

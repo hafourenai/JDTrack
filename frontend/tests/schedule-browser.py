@@ -43,6 +43,17 @@ for i, (rid, name, source, number) in enumerate([
                          dist_m=650, status='STOPPED_AT', prev_stop_name=names[1],
                          next_stop_name=names[2], eta_next_stop_sec=90, next_arrival_sec=40000))
 
+for rid, entries in [('KRL:CIKARANG', [('KRL:CKR', 'Cikarang'), ('KRL:KAT', 'Karet')]),
+                     ('KRL:RANGKASBITUNG', [('KRL:RK', 'Rangkasbitung')]),
+                     ('KRL:TANGERANG', [('KRL:TNG', 'Tangerang')])]:
+    refs = []
+    for index, (sid, name) in enumerate(entries):
+        stops.append(dict(stop_id=sid, name=name, lon=106.82 + index * .001, lat=-6.20, routes=[rid]))
+        refs.append(dict(stop_id=sid, stop_seq=index, stop_dist_m=index * 650))
+    patterns.append(dict(pattern_id=rid, route_id=rid, direction_id=0,
+                         coords=[[106.82, -6.20], [106.83, -6.20]], cum_dist_m=[0, 650],
+                         total_length_m=650, stops=refs))
+
 META = dict(connected=True, stream_active=True, active_vehicles=4,
             counts_by_source=dict(live_gps=1, crowd=0, schedule_sim=2, schedule_traffic_sim=1),
             counts_by_route={v['route_id']: dict(live=int(v['source'] == 'live_gps'),
@@ -52,7 +63,8 @@ STYLE = dict(version=8, glyphs='https://s1-fixture.invalid/{fontstack}/{range}.p
              sources={'base': dict(type='geojson', data=dict(type='FeatureCollection', features=[]),
                                    attribution='© OpenStreetMap contributors')},
              layers=[dict(id='background', type='background', paint={'background-color': '#11192C'})])
-COMULINE_FAILURES = 0
+OPENKRL_FAILURES = 0
+EXPECTED_503 = 0
 
 # Locate the existing map ref through React for GeoJSON assertions. Product code
 # has no test globals. Inspector selection below uses actual rendered map clicks.
@@ -75,15 +87,21 @@ def requests(route):
             body = dict(routes=routes, stops=stops)
         elif 'patterns-' in url:
             body = dict(patterns=patterns)
-        elif '/api/comuline/bogor/' in url:
-            global COMULINE_FAILURES
-            if COMULINE_FAILURES:
-                COMULINE_FAILURES -= 1
-                route.fulfill(status=503, json={'detail': 'Jadwal Comuline belum tersedia'})
+        elif '/api/openkrl/' in url:
+            global OPENKRL_FAILURES, EXPECTED_503
+            if OPENKRL_FAILURES:
+                OPENKRL_FAILURES -= 1
+                EXPECTED_503 += 1
+                route.fulfill(status=503, json={'detail': 'Jadwal Open-KRL belum tersedia'})
                 return
-            body = dict(station=url.rsplit('/', 1)[1], stale=True, fetched_at='2025-03-30T00:00:00Z', days={
-                '2024-11-13': [dict(time='06:50:00', train='1401C', destination='JAKK', arrives_at='02:40:00Z')],
-                '2025-03-30': [dict(time='07:15:00', train='1501C', destination='JAKK', arrives_at='02:40:00Z')]})
+            station = url.rsplit('/', 1)[1]
+            body = dict(station=station, openkrl_station_id=None if station == 'KAT' else station,
+                        available_day_types=['sunday'] if station == 'CBN' else ['weekday', 'sunday'],
+                        metadata=dict(captures=dict(weekday='2026-10-12', saturday=None, sunday='2026-10-11')),
+                        departures=dict(weekday=[dict(time='07:15:00', service_seconds=26100,
+                            train_id='1501C', dest='JAKARTAKOTA', route='NAMBO-JAKARTAKOTA', dest_time='02:40:00')],
+                            saturday=[], sunday=[dict(time='06:50:00', service_seconds=24600,
+                            train_id='1401C', dest='JAKARTAKOTA', route='NAMBO-JAKARTAKOTA')] ))
         elif '/cctv/cameras' in url:
             body = dict(cameras=[dict(camera_id='s1cam', name='Camera fixture', corridor='Fixture',
                          operator='Fixture', lat=-6.18, lon=106.834, status='online', featured=True,
@@ -143,8 +161,13 @@ if __name__ == '__main__':
                 context = browser.new_context(viewport=dict(width=width, height=height), reduced_motion='reduce')
                 page = context.new_page()
                 errors = []
+                EXPECTED_503 = 0
                 page.on('pageerror', lambda e: errors.append(str(e)))
                 def console(message):
+                    global EXPECTED_503
+                    if message.type == 'error' and '503 (Service Unavailable)' in message.text and EXPECTED_503:
+                        EXPECTED_503 -= 1
+                        return
                     if message.type == 'error' or (message.type == 'warning' and
                             not message.text.startswith('Canvas2D:') and 'GPU stall due to ReadPixels' not in message.text):
                         errors.append(message.text)
@@ -170,26 +193,33 @@ if __name__ == '__main__':
                 page.wait_for_timeout(500)
                 assert [f['vehicle_id'] for f in features(page)] == ['v3'], features(page)
                 page.get_by_role('button', name='Halte', exact=True).filter(visible=True).click()
-                page.get_by_role('button', name='Jadwal via Comuline · Lin Bogor').click()
-                assert page.get_by_text('Sumber komunitas pihak ketiga (Comuline); tidak berafiliasi dengan KAI Commuter.').is_visible()
-                assert page.get_by_text('Bukan posisi langsung dan tidak mencakup status keterlambatan atau pembatalan hari libur nasional.').is_visible()
+                page.get_by_role('button', name='Jadwal via Open-KRL').click()
+                assert page.get_by_text('Open-KRL · data jadwal CC-BY 4.0; koordinat OSM ODbL. Tidak berafiliasi dengan KAI Commuter.').is_visible()
+                assert page.get_by_text('Jadwal statis, bukan GPS langsung atau status keterlambatan.', exact=False).is_visible()
                 page.get_by_label('Stasiun keberangkatan').select_option('KRL:NMO')
-                page.get_by_text('Jadwal hari ini belum tersedia di Comuline. Menampilkan arsip terbaru', exact=False).wait_for()
-                assert page.get_by_label('Tanggal layanan (WIB)').input_value() == '2025-03-30'
-                assert page.get_by_text('Pembaruan Comuline gagal; menampilkan snapshot tersimpan', exact=False).is_visible()
+                page.get_by_label('Tipe hari layanan').select_option('weekday')
                 page.get_by_text('1501C', exact=True).wait_for()
                 assert page.get_by_text('07:15:00', exact=True).is_visible()
                 assert not page.get_by_text('02:40:00', exact=True).count()
-                page.get_by_label('Tanggal layanan (WIB)').select_option('2024-11-13')
+                assert page.get_by_label('Tipe hari layanan').locator('option[value="saturday"]').is_disabled()
+                page.get_by_label('Tipe hari layanan').select_option('sunday')
                 assert page.get_by_text('1401C', exact=True).is_visible()
-                today = page.evaluate("new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)")
-                page.get_by_label('Tanggal layanan (WIB)').select_option(today)
-                page.get_by_text('Comuline belum menyediakan keberangkatan untuk tanggal ini.').wait_for()
-                COMULINE_FAILURES = 1
+                page.get_by_label('Lin KRL').select_option('cikarang')
+                page.get_by_label('Stasiun keberangkatan').select_option('KRL:KAT')
+                page.get_by_text('Stasiun ini belum tersedia dalam tangkapan Open-KRL.').wait_for()
+                page.get_by_label('Lin KRL').select_option('rangkasbitung')
+                page.get_by_label('Stasiun keberangkatan').select_option('KRL:RK')
+                page.get_by_text('1501C', exact=True).wait_for()
+                page.get_by_label('Lin KRL').select_option('tangerang')
+                page.get_by_label('Stasiun keberangkatan').select_option('KRL:TNG')
+                page.get_by_text('1501C', exact=True).wait_for()
+                page.get_by_label('Lin KRL').select_option('bogor')
+                page.get_by_text('1501C', exact=True).wait_for()
+                OPENKRL_FAILURES = 1
                 page.get_by_label('Stasiun keberangkatan').select_option('KRL:CBN')
-                page.get_by_text('Jadwal Comuline belum dapat dimuat.', exact=False).wait_for()
+                page.get_by_text('Jadwal Open-KRL belum dapat dimuat.', exact=False).wait_for()
                 page.get_by_role('button', name='Coba lagi').click()
-                page.get_by_text('Jadwal hari ini belum tersedia di Comuline. Menampilkan arsip terbaru', exact=False).wait_for()
+                page.get_by_text('Tangkapan Hari Kerja belum tersedia.', exact=False).wait_for()
                 page.get_by_role('button', name='Halte', exact=True).filter(visible=True).click()
                 nav = page.get_by_role('button', name='Armada', exact=True).filter(visible=True)
                 nav.click()

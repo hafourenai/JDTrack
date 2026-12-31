@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from backend.api.bmkg import create_bmkg_router
 from backend.api.cctv import UpstreamFetcher, create_cctv_router
 from backend.api.crowd import create_crowd_router
-from backend.api.comuline import create_comuline_router
+from backend.api.openkrl import create_openkrl_router
 from backend.api.osint import create_osint_router
 from backend.api.live import TickHub, feed_summary, fleet_counts, serve_live
 from backend.cctv_depok import run_depok_keepalive_loop
@@ -255,7 +255,7 @@ def create_app(
     app.state.cctv_registry = registry
     app.include_router(create_osint_router())
     app.include_router(create_bmkg_router())
-    app.include_router(create_comuline_router())
+    app.include_router(create_openkrl_router())
     app.include_router(
         create_cctv_router(
             store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher, settings=settings

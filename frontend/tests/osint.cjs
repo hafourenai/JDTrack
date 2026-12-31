@@ -629,3 +629,12 @@ test('warning overlays stay above weather wash and below traffic with safe popup
   assert.match(map,/traffic-corridors-line/);
   assert.match(forecast,/jd-bmkg-cap-fill/);
 });
+
+test('Open-KRL panel keeps source and service limitations visible', () => {
+  const panel=readFileSync(__dirname+'/../src/components/OpenKrlSchedule.tsx','utf8');
+  assert.match(panel,/CC-BY 4\.0/);
+  assert.match(panel,/ODbL/);
+  assert.match(panel,/tidak berafiliasi dengan KAI Commuter/i);
+  assert.match(panel,/Tangkapan.*belum tersedia/);
+  assert.doesNotMatch(panel,/dangerouslySetInnerHTML|backdrop-filter/);
+});

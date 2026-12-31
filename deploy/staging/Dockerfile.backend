@@ -9,6 +9,7 @@ COPY requirements.server.txt /app/requirements.server.txt
 RUN pip install --no-cache-dir --no-compile -r /app/requirements.server.txt
 COPY backend /app/backend
 COPY scripts /app/scripts
+COPY data/openkrl /app/data/openkrl
 COPY data/cctv_registry.json /app/data/cctv_registry.json
 
 RUN useradd --uid 1000 --create-home appuser && chown -R appuser:appuser /app

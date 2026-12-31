@@ -16,6 +16,25 @@ From the project root in PowerShell:
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
+### Extend the same-day snapshot without overwriting entries
+
+For a later sanitized capture, pass the existing snapshot first. Identical records are skipped.
+Conflicting schedules preserve the first record and list the conflicting date/endpoint/ID
+for review. New trains/boards are added and new dates stay separate. The original JSON file
+is not modified; the merged snapshot has a new content hash. Re-review any service-day sidecar
+for the new hash before building a dated overlay.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.capture_krl_har --base-snapshot data/openkrl/manual_snapshots/kci-2026-12-31-8cb818ce90007fb8.json "C:\path\to\additional.har"
+```
+
+Start with Tanah Abang/Serpong/Parung Panjang (Rangkasbitung), Duri/Batu Ceper (Tangerang),
+Jakarta Kota/Kampung Bandan (Priok and northern Cikarang branch), then Jatinegara/Bekasi/Cikarang
+and Depok/Bogor/Cibinong or Nambo. Pick the full timetable period and both directions.
+The station list is a practical coverage guide, not a guarantee of every short turn.
+The importer reports per-line itinerary counts and missing itineraries referenced by captured
+station boards. A details-only export cannot prove full network coverage.
+
 The pilot currently matches Bogor (including the Nambo branch) and Cikarang itinerary stop sequences to contiguous existing rail patterns. It treats the one source timestamp at each intermediate stop as a departure anchor for this preview and estimates arrival/dwell from available travel time (0â€“20 seconds). Terminal timestamps are unchanged. An opt-in 120 km/h visual QA envelope adapts the interpolation ramp, not the timetable. This envelope is not a certified KCI operational speed limit. A segment whose average speed already exceeds the envelope is rejected, not silently retimed.
 
 The timestamp of a successful capture does not prove the timetable applies on that service date. The preview remains synthetic/estimated and is not actual GPS or confirmed train operations. Do not publish scraped data until applicable source permissions and service-date coverage, including weekends and holidays, are verified.

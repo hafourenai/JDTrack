@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -107,9 +108,54 @@ def extract(entry):
     return key, stamp.astimezone(WIB), rows
 
 
-def collect(documents):
+def snapshot_records(snapshot):
+    """Revalidate a previously sanitized local snapshot, retaining only allowed data."""
+    if snapshot.get("schema_version") != 1 or snapshot.get("timezone") != "Asia/Jakarta":
+        raise ValueError("unsupported base snapshot")
+    for day, data in snapshot["records_by_capture_date"].items():
+        def record(key, entry):
+            stamp = datetime.fromisoformat(entry["captured_at"])
+            if stamp.tzinfo is None or stamp.astimezone(WIB).date().isoformat() != day:
+                raise ValueError("base capture date mismatch")
+            endpoint = key[0]
+            rows = [{name: field(row, name) for name in FIELDS[endpoint]} for row in entry["rows"]]
+            if endpoint == "train-schedule" and (len(rows) < 2 or any(row["train_id"].upper() != key[1] for row in rows)):
+                raise ValueError("incomplete or mismatched base itinerary")
+            return (day, *key), (stamp, rows)
+        if data["stations"] is not None:
+            yield record(("stations",), data["stations"])
+        for board in data["boards"]:
+            station = board["station_id"].upper()
+            start, end = clock(board["time_from"]), clock(board["time_to"])
+            if not ID.fullmatch(station) or end < start:
+                raise ValueError("invalid base station board")
+            yield record(("schedules", station, start, end), board)
+        for train, itinerary in data["itineraries"].items():
+            if not ID.fullmatch(train) or train != train.upper():
+                raise ValueError("invalid base train identifier")
+            yield record(("train-schedule", train), itinerary)
+
+
+def collect(documents, base_snapshots=()):
     records = {}
+    conflicts = set()
     counts = {"ignored": 0, "rejected": 0, "duplicates": 0, "conflicts": 0}
+
+    def add(key, value):
+        prior = records.get(key)
+        if prior is not None:
+            same = canonical(prior[1]) == canonical(value[1])
+            counts["duplicates" if same else "conflicts"] += 1
+            if not same:
+                conflicts.add(key)
+            return
+        records[key] = value
+
+    # Base records are considered first, in the user's supplied order.
+    # Identical keys never replace the existing capture; disagreements are reported.
+    for snapshot in base_snapshots:
+        for key, value in snapshot_records(snapshot):
+            add(key, value)
     for doc in documents:
         for entry in doc["log"]["entries"]:
             try:
@@ -122,12 +168,7 @@ def collect(documents):
                 continue
             key, stamp, rows = item
             day_key = (stamp.date().isoformat(), *key)
-            prior = records.get(day_key)
-            if prior:
-                same = canonical(prior[1]) == canonical(rows)
-                counts["duplicates" if same else "conflicts"] += 1
-            if prior is None or stamp >= prior[0]:
-                records[day_key] = (stamp, rows)
+            add(day_key, (stamp, rows))
     if not records:
         raise ValueError("No valid public KCI timetable responses found.")
     days = {}
@@ -155,9 +196,13 @@ def collect(documents):
             "full_day_station_ids": sorted(full),
             "missing_full_day_jabodetabek_stations": sorted(expected - full) if expected is not None else None,
             "train_ids_observed": len(trains),
+            "itineraries_captured": len(day["itineraries"]),
+            "itineraries_by_line": dict(sorted(Counter(
+                v["rows"][0]["ka_name"] for v in day["itineraries"].values()
+            ).items())),
             "missing_train_itineraries": sorted(trains - day["itineraries"].keys()),
         }
-    return {"schema_version": 1, "source": "KCI public timetable (manual HAR export)", "source_url": "https://www.kci.id/", "timezone": "Asia/Jakarta", "records_by_capture_date": days, "import_stats": counts, "notice": "Capture date is not an operator-certified service date. Review coverage, holidays, conflicts and source rights before publishing."}
+    return {"schema_version": 1, "source": "KCI public timetable (manual HAR export)", "source_url": "https://www.kci.id/", "timezone": "Asia/Jakarta", "records_by_capture_date": days, "import_stats": counts, "conflict_keys": [list(k) for k in sorted(conflicts)], "notice": "Capture date is not an operator-certified service date. Review coverage, holidays, conflicts and source rights before publishing."}
 
 
 def selftest():
@@ -182,6 +227,8 @@ def selftest():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("har", nargs="*", type=Path)
+    parser.add_argument("--base-snapshot", action="append", default=[], type=Path,
+                        help="Preserve existing sanitized snapshot records; can be repeated")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "data" / "openkrl" / "manual_snapshots")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -192,12 +239,16 @@ def main():
     if not args.har:
         parser.error("Provide one or more sanitized HAR exports.")
     try:
-        result = collect(json.loads(p.read_text(encoding="utf-8-sig")) for p in args.har)
+        result = collect((json.loads(p.read_text(encoding="utf-8-sig")) for p in args.har),
+                         (json.loads(p.read_text(encoding="utf-8-sig")) for p in args.base_snapshot))
     except (ValueError, KeyError, TypeError, OSError) as exc:
         sys.exit(f"Import failed: {type(exc).__name__}. Verify that the HAR contains successful KCI timetable response bodies.")
     for date, day in result["records_by_capture_date"].items():
         print(date, json.dumps(day["coverage"], ensure_ascii=False))
     print("Import stats:", result["import_stats"])
+    if result["conflict_keys"]:
+        print("Conflicting captures kept unchanged; review before publishing:",
+              json.dumps(result["conflict_keys"], ensure_ascii=False))
     if args.dry_run:
         return
     payload = (canonical(result) + "\n").encode("utf-8")

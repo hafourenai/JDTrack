@@ -39,8 +39,33 @@ def test_capture_days_are_not_merged_as_one_service_day():
     assert set(snapshot["records_by_capture_date"]) == {"2026-12-31", "2027-01-01"}
 
 
-def test_conflicting_data_uses_latest_capture_and_reports_conflict():
+def test_conflicting_data_keeps_first_capture_and_reports_conflict():
     snapshot = collect([har(entry(), entry(stamp="2026-12-31T03:00:00Z", extra={"time_est": "08:02:00"}))])
     day = snapshot["records_by_capture_date"]["2026-12-31"]
-    assert day["boards"][0]["rows"][0]["time_est"] == "08:02:00"
+    assert day["boards"][0]["rows"][0]["time_est"] == "08:00:00"
     assert snapshot["import_stats"]["conflicts"] == 1
+
+def train_entry(train_id, stamp="2026-12-31T02:00:00Z", time="08:00:00"):
+    rows = [
+        dict(train_id=train_id, ka_name="COMMUTER LINE BOGOR", station_id="A",
+             station_name="A", time_est=time, transit_station=False, color="#123456", transit=[]),
+        dict(train_id=train_id, ka_name="COMMUTER LINE BOGOR", station_id="B",
+             station_name="B", time_est="08:10:00", transit_station=False, color="#123456", transit=[]),
+    ]
+    return {"startedDateTime": stamp,
+            "request": {"url": f"https://www.kci.id/api/krl/train-schedule?trainid={train_id}", "method": "GET"},
+            "response": {"status": 200, "content": {"text": json.dumps({"status": 200, "data": rows})}}}
+
+
+def test_base_merge_keeps_existing_train_adds_new_train_and_reports_conflict():
+    base = collect([har(train_entry("101"))])
+    new = collect([har(train_entry("101"), train_entry("101", time="08:05:00"), train_entry("102"),
+                       train_entry("101", stamp="2026-12-31T19:00:00Z"))], [base])
+    days = new["records_by_capture_date"]
+    assert set(days["2026-12-31"]["itineraries"]) == {"101", "102"}
+    assert days["2026-12-31"]["itineraries"]["101"] == base["records_by_capture_date"]["2026-12-31"]["itineraries"]["101"]
+    assert days["2026-12-31"]["coverage"]["itineraries_captured"] == 2
+    assert days["2026-12-31"]["coverage"]["itineraries_by_line"] == {"COMMUTER LINE BOGOR": 2}
+    assert set(days["2027-01-01"]["itineraries"]) == {"101"}
+    assert new["import_stats"]["duplicates"] == new["import_stats"]["conflicts"] == 1
+    assert new["conflict_keys"] == [["2026-12-31", "train-schedule", "101"]]

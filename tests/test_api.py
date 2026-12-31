@@ -45,6 +45,10 @@ def test_meta_static_and_socket(tmp_path: Path) -> None:
             ws.send_json({"type": "view", "bbox": [106.8, -6.25, 106.85, -6.15], "zoom": 12})
             snap = ws.receive_json()
             assert snap["type"] == "snap" and snap["vehicles"][0]["vehicle_id"] == "v"
+            state = snap["vehicles"][0]
+            assert state["is_estimated"] and state["telemetry_status"] == "schedule_estimated"
+            assert state["schedule_provenance"] == "synthetic_estimate"
+            assert feed["counts_by_telemetry"]["schedule_estimated"] == 1
             store.flush([vehicle(106.82)])
             delta = ws.receive_json()
             assert delta["type"] == "delta" and delta["vehicles"][0]["lon"] == 106.82
@@ -93,6 +97,8 @@ def test_route_counts_include_vehicles_outside_viewport() -> None:
     store.flush([vehicle(107).model_copy(update={"route_id": "KRL:BOGOR"})])
     summary = feed_summary(store)
     assert summary["active_vehicles"] == 5
+    assert summary["counts_by_telemetry"] == {"live_gps": 1, "crowd_report": 1,
+                                               "schedule_estimated": 2, "schedule_traffic_estimated": 1}
     assert summary["counts_by_route"] == {"TJ:2B": {"live": 2, "est": 2}, "KRL:BOGOR": {"live": 0, "est": 1}}
     assert len(store.snapshot((106.8, -6.25, 106.85, -6.15))) == 4
 

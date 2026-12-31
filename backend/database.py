@@ -6,6 +6,8 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from backend.schedule import SOURCE_FIELDS, route_metadata
+
 
 def line(coords: list) -> str:
     return "LINESTRING(" + ",".join(f"{x} {y}" for x, y in coords) + ")"
@@ -18,9 +20,14 @@ def point(lon: float, lat: float) -> str:
 def import_data(url: str, data: dict[str, Any]) -> None:
     """Insert a fixture/feed in one transaction. IDs must be unique across imports."""
     with psycopg.connect(url) as conn, conn.cursor() as cur:
-        cur.executemany("""INSERT INTO transit_routes VALUES (%s,%s,%s,%s,%s,%s,%s)
-            ON CONFLICT DO NOTHING""", [(r["route_id"], r["operator_code"], r["short_name"],
-            r["long_name"], r["mode_category"], r["traffic_weight"], r["color_hex"]) for r in data["routes"]])
+        columns = ("route_id", "operator_code", "short_name", "long_name", "mode_category",
+                   "traffic_weight", "color_hex", "schedule_provenance", *SOURCE_FIELDS)
+        routes = [{**r, **route_metadata(r)} for r in data["routes"]]
+        cur.executemany(
+            f"INSERT INTO transit_routes ({', '.join(columns)}) VALUES "
+            f"({', '.join(['%s'] * len(columns))}) ON CONFLICT DO NOTHING",
+            [tuple(r[k] for k in columns) for r in routes],
+        )
         cur.executemany("""INSERT INTO transit_stops VALUES
             (%s,%s,ST_GeomFromText(%s,4326),%s) ON CONFLICT DO NOTHING""",
             [(s["stop_id"], s["name"], point(s["lon"], s["lat"]), s["default_dwell_s"]) for s in data["stops"]])
@@ -66,6 +73,10 @@ def load_data(url: str, weekday: int | None = None) -> dict[str, Any]:
         def query(sql: str, params: tuple = ()) -> list[dict]:
             return list(conn.execute(sql, params).fetchall())
         routes = query("SELECT * FROM transit_routes")
+        for route in routes:
+            for key in ("source_effective_from", "source_effective_until", "source_retrieved_at"):
+                if route.get(key) is not None:
+                    route[key] = route[key].isoformat()
         patterns = query("SELECT pattern_id, route_id, direction_id, coords_json AS coords, cum_dist_m, total_length_m FROM transit_patterns")
         stops = query("SELECT * FROM transit_pattern_stops ORDER BY pattern_id, stop_seq")
         by_id: dict[str, list] = {}

@@ -1,5 +1,7 @@
 {
   "preset": "mrt-ns",
+  "schedule_provenance": "synthetic_estimate",
+  "source_note": "Generated timetable. Official sources audited on 2026-12-30 publish operating hours and headways only.",
   "namespace": "MRT",
   "route_id": "NS",
   "short_name": "M",

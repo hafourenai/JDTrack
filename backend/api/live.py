@@ -91,6 +91,12 @@ def fleet_counts(store: Store) -> dict:
     return {
         "active_vehicles": len(states),
         "counts_by_source": counts,
+        "counts_by_telemetry": {
+            "live_gps": counts.get("live_gps", 0),
+            "crowd_report": counts.get("crowd", 0),
+            "schedule_estimated": counts.get("schedule_sim", 0),
+            "schedule_traffic_estimated": counts.get("schedule_traffic_sim", 0),
+        },
         "counts_by_route": by_route,
     }
 

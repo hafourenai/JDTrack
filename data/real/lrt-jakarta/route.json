@@ -1,5 +1,7 @@
 {
   "preset": "lrt-jakarta",
+  "schedule_provenance": "synthetic_estimate",
+  "source_note": "Generated timetable. Official sources audited on 2026-12-30 publish operating hours and headways only.",
   "namespace": "LRTJ",
   "route_id": "S",
   "short_name": "S",

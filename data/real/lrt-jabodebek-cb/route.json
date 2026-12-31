@@ -1,5 +1,7 @@
 {
   "preset": "lrt-jabodebek-cb",
+  "schedule_provenance": "synthetic_estimate",
+  "source_note": "Generated timetable. Official sources audited on 2026-12-30 publish operating hours and headways only.",
   "namespace": "LRT",
   "route_id": "CB",
   "short_name": "CB",

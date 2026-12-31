@@ -1,0 +1,10 @@
+{
+  "schedule_provenance": "gtfs_unverified",
+  "source_label": "GTFS TransJakarta",
+  "source_url": "https://ppid.transjakarta.co.id/informasi/berkala",
+  "feed_url": "https://gtfs.transjakarta.co.id/files/file_gtfs.zip",
+  "source_sha256": "6f0c4f9161f3e930efe72d0cefc205dcbcb5fd74d9b8f013a3343d23131fc297",
+  "license": "CC BY 4.0",
+  "attribution": "PT Transportasi Jakarta",
+  "source_note": "Missing feed_info.txt and calendar_dates.txt. Expired HJ and X services and frequency-based trips require review."
+}

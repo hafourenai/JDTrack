@@ -54,3 +54,4 @@ data/real/transjakarta/gtfs.zip
 *.swo
 .DS_Store
 Thumbs.db
+data/openkrl/manual_snapshots/

@@ -1,5 +1,7 @@
 {
   "preset": "krl-bogor",
+  "schedule_provenance": "synthetic_estimate",
+  "source_note": "Generated timetable. GAPEKA 2025 PDF awaits offline import in S2b or later.",
   "namespace": "KRL",
   "route_id": "BOGOR",
   "short_name": "B",

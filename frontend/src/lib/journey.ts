@@ -1,22 +1,68 @@
-import type { PatternItem, StopItem, VehicleState } from '@/types/transit';
+import type { PatternItem, ScheduleProvenance, StopItem, VehicleState } from '@/types/transit';
 
-export function telemetry(vehicle: Pick<VehicleState, 'source' | 'train_number'>) {
+export function normalizeProvenance(value?: unknown, routeId?: string): ScheduleProvenance {
+  if (value === 'verified_official' || value === 'headway_only' || value === 'gtfs_unverified') return value;
+  return value == null && routeId?.startsWith('TJ:') ? 'gtfs_unverified' : 'synthetic_estimate';
+}
+
+type Observation = Partial<VehicleState> & Pick<VehicleState, 'source'>;
+
+function validDate(day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const parsed = new Date(day + 'T00:00:00Z');
+  return Number.isFinite(+parsed) && parsed.toISOString().slice(0,10) === day;
+}
+
+export function isScheduleCurrentlyEffective(v: Observation, day: string) {
+  const start = v.schedule_effective_from, end = v.schedule_effective_until;
+  return v.schedule_provenance === 'verified_official' && validDate(day) &&
+    (start == null || (validDate(start) && start <= day)) &&
+    (end == null || (validDate(end) && day <= end));
+}
+
+export function telemetry(vehicle: Observation, referenceDate?: string) {
   const realtime = vehicle.source === 'live_gps';
-  const traffic = vehicle.source === 'schedule_traffic_sim';
-  const isSimulated = traffic || vehicle.source === 'schedule_sim';
-  return {
-    realtime, isSimulated, scheduleVerified: false,
-    trainNumber: realtime ? vehicle.train_number?.trim() || undefined : undefined,
-    label: isSimulated ? (traffic ? 'Simulasi · GTFS belum terverifikasi' : 'Simulasi · jadwal belum resmi') :
-      realtime ? 'Telemetri GPS langsung' : 'Laporan pengguna',
-    notice: isSimulated ? (traffic ? 'Data GTFS belum terverifikasi. Jam tiba dan ETA disembunyikan.' :
-      'Jadwal operator resmi belum tersedia. Jam tiba dan ETA disembunyikan.') :
-      realtime ? 'Posisi dari telemetri GPS langsung.' : 'Lokasi dilaporkan pengguna; bukan jadwal resmi operator.',
-  };
+  const isSimulated = vehicle.source === 'schedule_sim' || vehicle.source === 'schedule_traffic_sim';
+  const kind = normalizeProvenance(vehicle.schedule_provenance, vehicle.route_id);
+  let scheduleVerified = false;
+  let label = 'Simulasi · jadwal belum resmi';
+  let notice = 'Jadwal operator resmi belum tersedia.';
+  if (realtime) {
+    label = 'Telemetri GPS langsung';
+    notice = 'Posisi dari telemetri GPS langsung.';
+  } else if (vehicle.source === 'crowd') {
+    label = 'Laporan pengguna';
+    notice = 'Lokasi dilaporkan pengguna.';
+  } else if (kind === 'verified_official') {
+    const today = referenceDate ?? new Date(Date.now() + 7 * 3600000).toISOString().slice(0,10);
+    scheduleVerified = isSimulated && isScheduleCurrentlyEffective(vehicle, today);
+    if (scheduleVerified) {
+      label = ['Estimasi posisi dari jadwal resmi', vehicle.schedule_source_label].filter(Boolean).join(' · ');
+      notice = vehicle.schedule_effective_from ? 'Berlaku mulai ' + vehicle.schedule_effective_from : 'Jadwal resmi operator.';
+      if (vehicle.schedule_effective_until) notice += ' hingga ' + vehicle.schedule_effective_until;
+    } else {
+      notice = vehicle.schedule_effective_until && vehicle.schedule_effective_until < today ?
+        'Jadwal resmi telah kedaluwarsa.' : 'Jadwal resmi belum berlaku.';
+    }
+  } else if (kind === 'gtfs_unverified') {
+    label = 'Simulasi · GTFS belum terverifikasi';
+    notice = 'Data GTFS belum terverifikasi.';
+  } else if (kind === 'headway_only') {
+    notice = 'Operator hanya menerbitkan interval layanan.';
+  }
+  if (isSimulated && !scheduleVerified) notice += ' Jam tiba dan ETA disembunyikan.';
+  const tj = kind === 'gtfs_unverified' && vehicle.route_id?.startsWith('TJ:');
+  const credit = vehicle.schedule_attribution || (tj ? 'PT Transportasi Jakarta' : '');
+  const license = vehicle.schedule_license || (tj ? 'CC BY 4.0' : '');
+  if (credit) notice += ' ' + credit + (license ? ' (' + license + ')' : '');
+  return {realtime, isSimulated, scheduleVerified, label, notice,
+    trainNumber: realtime || scheduleVerified ? vehicle.train_number?.trim() || undefined : undefined};
 }
 
 export function journey(vehicle: VehicleState, pattern: PatternItem | undefined,
   stops: ReadonlyMap<string, StopItem>, rail: boolean) {
+  const trust = telemetry(vehicle);
+  const canShowTimes = trust.realtime || trust.scheduleVerified;
   const refs = [...(pattern?.stops ?? [])].sort((a,b) => a.stop_seq - b.stop_seq);
   const names = refs.map(ref => {
     const name = stops.get(ref.stop_id)?.name.trim();
@@ -37,8 +83,8 @@ export function journey(vehicle: VehicleState, pattern: PatternItem | undefined,
     previous: stopped || (here && index === 0) ? previous : reported || previous,
     current: (stopped && reported) || (here ? names[index] : undefined),
     next: vehicle.next_stop_name?.trim() || names[here ? index+1 : index],
-    eta: telemetry(vehicle).realtime ? vehicle.eta_next_stop_sec ?? undefined : undefined,
-    arrival: telemetry(vehicle).realtime ? vehicle.next_arrival_sec ?? undefined : undefined,
+    eta: canShowTimes ? vehicle.eta_next_stop_sec ?? undefined : undefined,
+    arrival: canShowTimes ? vehicle.next_arrival_sec ?? undefined : undefined,
   };
 }
 

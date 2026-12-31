@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
 
+from backend.schedule import route_metadata
+
 from backend.geometry import (Coord, build_cumulative_distances, haversine_m,
                               interpolate_on_pattern, locate_stop,
                               locate_stops_along_pattern, offset_polyline_m,
@@ -600,6 +602,14 @@ def read_gtfs(
         routes: list[Data] = []
         route_spec: dict[str, tuple[str, int, float]] = {}
         allowed_raw_route_ids: set[str] = set()
+        meta_path = path.parent / "route.json"
+        source = route_metadata(json.loads(meta_path.read_bytes()) if meta_path.is_file() else {})
+        if source["schedule_provenance"] == "verified_official":
+            from scripts.fetch_transjakarta_gtfs import inspect_gtfs_zip
+
+            evidence = inspect_gtfs_zip(path, reference_date or dt_date.today(), source)
+            if evidence["schedule_provenance"] != "verified_official":
+                raise ValueError("GTFS archive or service validity requires review")
         ns_code = prefix.rstrip(":")
         for r in rows("routes.txt"):
             if not _gtfs_route_included(r, tier):
@@ -614,6 +624,7 @@ def read_gtfs(
             operator_code = ns_code if (raw_agency.lower() in ("", "tije") and ns_code) else (raw_agency or ns_code or "GTFS")
             routes.append(
                 dict(
+                    **source,
                     route_id=rid,
                     operator_code=operator_code,
                     short_name=r.get("route_short_name") or raw_rid,

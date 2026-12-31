@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+
+from backend.schedule import ScheduleProvenance, provenance
 
 Source = Literal["schedule_traffic_sim", "schedule_sim", "live_gps", "crowd"]
 ModeCategory = Literal["rail", "brt", "mixed"]
@@ -23,6 +25,34 @@ SOURCE_TTL_SEC: dict[Source, int] = {
 
 class VehicleState(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    schedule_provenance: ScheduleProvenance = "synthetic_estimate"
+    schedule_source_label: str | None = None
+    schedule_effective_from: str | None = None
+    schedule_effective_until: str | None = None
+    schedule_attribution: str | None = None
+    schedule_license: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_telemetry(cls, raw):
+        if isinstance(raw, dict):
+            raw = raw.copy()
+            raw.pop("telemetry_status", None)
+            raw.pop("is_estimated", None)
+            raw["schedule_provenance"] = provenance(raw.get("schedule_provenance"), raw.get("route_id", ""))
+        return raw
+
+    @computed_field
+    @property
+    def telemetry_status(self) -> str:
+        return {"schedule_sim": "schedule_estimated", "schedule_traffic_sim": "schedule_traffic_estimated",
+                "crowd": "crowd_report", "live_gps": "live_gps"}[self.source]
+
+    @computed_field
+    @property
+    def is_estimated(self) -> bool:
+        return self.source in ("schedule_sim", "schedule_traffic_sim")
+
     vehicle_id: str
     route_id: str
     pattern_id: str

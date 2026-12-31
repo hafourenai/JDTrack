@@ -1,0 +1,2741 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.5.0",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-31T12:03:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 4961436159,
+  "lat": -6.1447372,
+  "lon": 106.8007792,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:full": "Jalan Angke",
+    "alt_name": "Stasiun Angke",
+    "name": "Angke",
+    "name:th": "อังเก",
+    "name:zh": "紅溪",
+    "name:zh-Hans": "红溪",
+    "name:zh-Hant": "紅溪",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "AK",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q2111725",
+    "wikipedia": "id:Stasiun Angke"
+  }
+},
+{
+  "type": "node",
+  "id": 4963127710,
+  "lat": -6.1450868,
+  "lon": 106.8368127,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:full": "Jalan Industri 1, RT.5/RW.2, Gunung Sahari Utara, Sawah Besar",
+    "addr:postcode": "10720",
+    "alt_name": "Stasiun Rajawali",
+    "ele": "5",
+    "name": "Rajawali",
+    "name:en": "Rajawali",
+    "name:id": "Rajawali",
+    "name:th": "ราจาวาลี",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "RJW",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q1967015",
+    "wikipedia": "id:Stasiun Rajawali"
+  }
+},
+{
+  "type": "node",
+  "id": 4963295116,
+  "lat": -6.1552764,
+  "lon": 106.8012968,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:postcode": "11260",
+    "addr:street": "Jalan Kali Anyer",
+    "name": "Duri",
+    "name:th": "ดูรี",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "DU",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q12516253",
+    "wikipedia": "id:Stasiun Duri"
+  }
+},
+{
+  "type": "node",
+  "id": 4976561246,
+  "lat": -6.1497974,
+  "lon": 106.8269940,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:full": "Jalan Karang Anyar RT 013/RW 01",
+    "addr:postcode": "10740",
+    "alt_name": "Stasiun Mangga Besar",
+    "ele": "14",
+    "name": "Mangga Besar",
+    "name:ja": "マンガブサール駅",
+    "name:th": "มังกาเบอซาร์",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "MGB",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wheelchair": "limited",
+    "wikidata": "Q1444945",
+    "wikipedia": "id:Stasiun Mangga Besar"
+  }
+},
+{
+  "type": "node",
+  "id": 4981870932,
+  "lat": -6.1413393,
+  "lon": 106.8230844,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "alt_name": "Stasiun Jayakarta",
+    "ele": "13",
+    "name": "Jayakarta",
+    "name:ja": "ジャヤカルタ",
+    "name:th": "จายาการ์ตา",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "JAY",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q1659026",
+    "wikipedia": "id:Stasiun Jayakarta"
+  }
+},
+{
+  "type": "node",
+  "id": 5023480157,
+  "lat": -6.1106914,
+  "lon": 106.8814984,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:full": "Jalan Enggano",
+    "alt_name": "Stasiun Tanjung Priuk",
+    "ele": "4",
+    "name": "Tanjung Priuk",
+    "name:th": "ตันจุงปรียก",
+    "name:zh": "丹戎不碌",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "TPK",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q2216143",
+    "wikipedia": "id:Stasiun Tanjung Priuk"
+  }
+},
+{
+  "type": "node",
+  "id": 5036305391,
+  "lat": -6.1375828,
+  "lon": 106.8146203,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:full": "Jalan Lada",
+    "alt_name": "Stasiun Jakarta Kota",
+    "ele": "4",
+    "name": "Jakarta Kota",
+    "name:ja": "ジャヤカルタ・コタ",
+    "name:th": "จาการ์ตาโกตา",
+    "network": "KAI",
+    "network:wikidata": "Q2745027",
+    "operator": "KAI",
+    "operator:website": "https://www.kai.id",
+    "operator:wikidata": "Q2745027",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "JAKK",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q1975437",
+    "wikipedia": "id:Stasiun Jakarta Kota"
+  }
+},
+{
+  "type": "node",
+  "id": 5124126895,
+  "lat": -6.1281150,
+  "lon": 106.8451374,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:street": "Laksamana RE Martadinata",
+    "alt_name": "Stasiun Ancol",
+    "alt_name:zh": "安卒",
+    "name": "Ancol",
+    "name:th": "อันจล",
+    "name:zh": "安恤",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "AC",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q2319542",
+    "wikipedia": "id:Stasiun Ancol"
+  }
+},
+{
+  "type": "node",
+  "id": 5136968956,
+  "lat": -6.1334028,
+  "lon": 106.8192160,
+  "tags": {
+    "addr:city": "Jakarta Utara",
+    "addr:district": "Pademangan",
+    "addr:province": "DKI Jakarta",
+    "addr:street": "Jalan Kampung Bandan",
+    "addr:subdistrict": "Ancol",
+    "alt_name": "Stasiun Jakarta Gudang",
+    "ele": "4",
+    "name": "Jakarta Gudang",
+    "network": "KAI",
+    "network:wikidata": "Q2745027",
+    "note": "Terminal Angkutan Barang - Departemen Perhubungan",
+    "operator": "KAI",
+    "operator:website": "https://www.kai.id",
+    "operator:wikidata": "Q2745027",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "JAKG",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q19752855",
+    "wikipedia": "id:Stasiun Jakarta Gudang"
+  }
+},
+{
+  "type": "node",
+  "id": 5579655834,
+  "lat": -6.1327023,
+  "lon": 106.8284875,
+  "tags": {
+    "addr:city": "DKI Jakarta",
+    "addr:postcode": "14440",
+    "addr:street": "Laksamana RE Martadinata",
+    "ele": "3;5",
+    "name": "Kampung Bandan",
+    "name:th": "กัมปุงบันดัน",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "KPB",
+    "source": "HOT_InAWARESurvey_2017",
+    "train": "yes",
+    "wikidata": "Q2719478",
+    "wikipedia": "id:Stasiun Kampung Bandan"
+  }
+},
+{
+  "type": "node",
+  "id": 5726702622,
+  "lat": -6.1228211,
+  "lon": 106.8613596,
+  "tags": {
+    "abbr_name": "JIS",
+    "name": "Jakarta International Stadium",
+    "name:th": "สนามกีฬานานาชาติจาการ์ตา",
+    "network": "KAI Commuter",
+    "network:wikidata": "Q12501611",
+    "old_name": "Sungai Tirem",
+    "operator": "KAI Commuter",
+    "operator:website": "https://www.kci.id",
+    "operator:wikidata": "Q12501611",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "JIS",
+    "train": "yes",
+    "wikidata": "Q135684142",
+    "wikipedia": "id:Stasiun Jakarta International Stadium"
+  }
+},
+{
+  "type": "node",
+  "id": 5984702926,
+  "lat": -6.1594082,
+  "lon": 106.9060240,
+  "tags": {
+    "light_rail": "yes",
+    "name": "Boulevard Utara Summarecon Mall",
+    "network": "LRT Jakarta",
+    "operator": "PT LRT Jakarta",
+    "public_transport": "station",
+    "railway": "station",
+    "railway:ref": "BVU",
+    "station": "light_rail",
+    "wikidata": "Q65760424",
+    "wikipedia": "id:Stasiun LRT Boulevard Utara Summarecon Mall"
+  }
+},
+{
+  "type": "way",
+  "id": 12719163,
+  "nodes": [
+    116211888,
+    14349336110,
+    11455798865,
+    4919367976,
+    14349532533,
+    1236689520
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "7",
+    "source": "yahoo photography",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 34328183,
+  "nodes": [
+    318549173,
+    316734425
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 34328185,
+  "nodes": [
+    1235329679,
+    14358249102,
+    318549173
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 107492937,
+  "nodes": [
+    316734425,
+    5110824910,
+    5110824911,
+    316734427,
+    7044553924,
+    6324640637,
+    7045107707,
+    316734428,
+    12313828549,
+    12313828548,
+    393323311,
+    7118155324,
+    12313828551,
+    12313828559,
+    12313828558,
+    12313828557,
+    12313828556,
+    1674167295,
+    1692890305,
+    1674167280
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 107492960,
+  "nodes": [
+    1235329624,
+    1235329679
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 107492973,
+  "nodes": [
+    11612191154,
+    2202232480,
+    2202232945,
+    316734424,
+    11191956211,
+    316734420,
+    4919361691,
+    14358249104,
+    11191956214,
+    4919361692,
+    14358249106,
+    4919361693,
+    14358249108,
+    1235329697,
+    11191956179,
+    14358249112,
+    4919361694,
+    14358249120,
+    2624423186
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 107494245,
+  "nodes": [
+    1235338179,
+    1235338169
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 107494247,
+  "nodes": [
+    4919418625,
+    5085310474,
+    14370878623,
+    14370878624,
+    14370878619,
+    14370878617,
+    7071935654,
+    14370878618,
+    14370878615,
+    12384447122,
+    5091000090,
+    14370878609,
+    5085310475,
+    5091000091,
+    317347674,
+    12384447138,
+    14370878607,
+    317347673,
+    14370809795,
+    11173324801,
+    317347672,
+    14370878605,
+    14370809793,
+    14370878603,
+    317347671,
+    7071978918,
+    7071923257,
+    7071935645
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 107636757,
+  "nodes": [
+    1236689520,
+    4919398558
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "7",
+    "source": "yahoo photography",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 164113396,
+  "nodes": [
+    393097958,
+    2210410496,
+    7071978921,
+    4555512124,
+    4555512125,
+    317347029,
+    13923399591,
+    13923399572,
+    317347322,
+    13923399573,
+    317347323,
+    1235338179
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 256809640,
+  "nodes": [
+    2624423183,
+    14349336109,
+    3724063566,
+    4919367977,
+    3724063553
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "8",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 368546035,
+  "nodes": [
+    3724063553,
+    3724063542
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "8",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 368546036,
+  "nodes": [
+    4919398556,
+    14358249137,
+    4919398568
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 501038010,
+  "nodes": [
+    4919418629,
+    11612191162,
+    4919418630,
+    14370878632,
+    1235338171
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 522015030,
+  "nodes": [
+    5085310468,
+    393097958
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 522015031,
+  "nodes": [
+    5124165603,
+    9454939350,
+    6439125490,
+    5124165582,
+    317347026,
+    12137541447,
+    317347027,
+    4919815788,
+    14370604762,
+    7071978926,
+    5085310468
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 527019518,
+  "nodes": [
+    5124165602,
+    5124165603
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 527019519,
+  "nodes": [
+    5929740979,
+    5124165602
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 628115598,
+  "nodes": [
+    5929740980,
+    5929740967,
+    5929740966,
+    5929740965,
+    7045107708,
+    5929740964,
+    7044553927,
+    7044553926,
+    5929740960,
+    5929740959,
+    5929740957,
+    12137541445
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 628115603,
+  "nodes": [
+    5929740981,
+    5929740980
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 628115607,
+  "nodes": [
+    5929740983,
+    5929740982
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 628115611,
+  "nodes": [
+    5929740982,
+    14358249103,
+    5929740981
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 628115614,
+  "nodes": [
+    4919398568,
+    14358249124,
+    11191956150,
+    5929740984,
+    5929740978,
+    11191956193,
+    14358249107,
+    5929740977,
+    5929740976,
+    5929740975,
+    5929740974,
+    14358249105,
+    5929740973,
+    11191956210,
+    5929740972,
+    5929740971,
+    5929740970,
+    5929740969,
+    12042863180
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 757280334,
+  "nodes": [
+    1235338169,
+    7071923240,
+    14370809792,
+    7071978919,
+    14370878602,
+    7071923239,
+    14370878604,
+    7071923238,
+    11173324802,
+    14370809794,
+    7071923237,
+    14370878606,
+    12384447139,
+    7071923236,
+    12384447117,
+    7071923235,
+    7071923234,
+    14370878608,
+    14370878610,
+    7071923233,
+    4919418652,
+    12384447123,
+    4919418649,
+    7071935653,
+    12384447131,
+    14370878620,
+    4919418648,
+    14370878621,
+    14370878622,
+    4919418626
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 757280345,
+  "nodes": [
+    1674167280,
+    12137541446
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "1",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 757280346,
+  "nodes": [
+    7071935642,
+    7071935643
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 757280347,
+  "nodes": [
+    7071935643,
+    9454939351,
+    7071935635,
+    7071935634,
+    7071935633,
+    12137541448,
+    7071935632,
+    7071935631,
+    14370604763,
+    7071978927,
+    7071935644
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 757280348,
+  "nodes": [
+    7071935644,
+    7071935647
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 757280349,
+  "nodes": [
+    7071935646,
+    7071935645
+  ],
+  "tags": {
+    "bridge": "yes",
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 757280350,
+  "nodes": [
+    7071935647,
+    7071935641,
+    7071978920,
+    7071935640,
+    7071935639,
+    7071935638,
+    13923399593,
+    13923399574,
+    7071935637,
+    13923399575,
+    7071935636,
+    7071935646
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 826621312,
+  "nodes": [
+    4919418622,
+    14370878631,
+    14370878630,
+    4919418668,
+    317347697
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 829425698,
+  "nodes": [
+    11191956164,
+    14358249127,
+    4919398567,
+    14349532534,
+    1236689512,
+    4919398558
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "7",
+    "source": "yahoo photography",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1249344827,
+  "nodes": [
+    2624423186,
+    11191956164
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "layer": "1",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "source": "yahoo photography",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1249344830,
+  "nodes": [
+    4919418626,
+    11173324804,
+    5085310473,
+    4919418627,
+    14370878629,
+    4919418622
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1249344831,
+  "nodes": [
+    1235338171,
+    14370878628,
+    11173324812,
+    14370878626,
+    4919418625
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1300151355,
+  "nodes": [
+    1235329624,
+    316734418,
+    11612191153,
+    11612191154
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "7",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1300151356,
+  "nodes": [
+    12042863180,
+    11612191152,
+    5929740968,
+    11612191151,
+    5929740983
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "8",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1311239734,
+  "nodes": [
+    3724063542,
+    14349532537,
+    14349532538,
+    4919398556
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "8",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1311239736,
+  "nodes": [
+    12137541445,
+    5929740956,
+    5929740979
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "railway:track_ref": "2",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "way",
+  "id": 1311239737,
+  "nodes": [
+    12137541446,
+    7071935642
+  ],
+  "tags": {
+    "electrified": "contact_line",
+    "frequency": "0",
+    "gauge": "1067",
+    "maxspeed": "40",
+    "name": "Jalur Kereta Api Jakarta Kota–Tanjung Priuk",
+    "railway": "rail",
+    "usage": "main",
+    "voltage": "1500",
+    "wikidata": "Q19726698",
+    "wikipedia": "id:Jalur kereta api lintas Jakarta"
+  }
+},
+{
+  "type": "node",
+  "id": 116211888,
+  "lat": -6.1376512,
+  "lon": 106.8147880
+},
+{
+  "type": "node",
+  "id": 2624423183,
+  "lat": -6.1376894,
+  "lon": 106.8147966
+},
+{
+  "type": "node",
+  "id": 1236689512,
+  "lat": -6.1368785,
+  "lon": 106.8170830
+},
+{
+  "type": "node",
+  "id": 1236689520,
+  "lat": -6.1370122,
+  "lon": 106.8166561
+},
+{
+  "type": "node",
+  "id": 3724063542,
+  "lat": -6.1369677,
+  "lon": 106.8168892
+},
+{
+  "type": "node",
+  "id": 3724063553,
+  "lat": -6.1370508,
+  "lon": 106.8166612
+},
+{
+  "type": "node",
+  "id": 3724063566,
+  "lat": -6.1372736,
+  "lon": 106.8161591
+},
+{
+  "type": "node",
+  "id": 4919367976,
+  "lat": -6.1371850,
+  "lon": 106.8162688
+},
+{
+  "type": "node",
+  "id": 4919367977,
+  "lat": -6.1372243,
+  "lon": 106.8162821
+},
+{
+  "type": "node",
+  "id": 4919398556,
+  "lat": -6.1369225,
+  "lon": 106.8170316
+},
+{
+  "type": "node",
+  "id": 4919398558,
+  "lat": -6.1369327,
+  "lon": 106.8168803
+},
+{
+  "type": "node",
+  "id": 11455798865,
+  "lat": -6.1372367,
+  "lon": 106.8161470
+},
+{
+  "type": "node",
+  "id": 14349336109,
+  "lat": -6.1373072,
+  "lon": 106.8160658
+},
+{
+  "type": "node",
+  "id": 14349336110,
+  "lat": -6.1372704,
+  "lon": 106.8160560
+},
+{
+  "type": "node",
+  "id": 14349532533,
+  "lat": -6.1371071,
+  "lon": 106.8164359
+},
+{
+  "type": "node",
+  "id": 14349532537,
+  "lat": -6.1369552,
+  "lon": 106.8169244
+},
+{
+  "type": "node",
+  "id": 14349532538,
+  "lat": -6.1369383,
+  "lon": 106.8169791
+},
+{
+  "type": "node",
+  "id": 316734420,
+  "lat": -6.1347782,
+  "lon": 106.8224293
+},
+{
+  "type": "node",
+  "id": 316734424,
+  "lat": -6.1345152,
+  "lon": 106.8230804
+},
+{
+  "type": "node",
+  "id": 1235329697,
+  "lat": -6.1361096,
+  "lon": 106.8200720
+},
+{
+  "type": "node",
+  "id": 2624423186,
+  "lat": -6.1365494,
+  "lon": 106.8183865
+},
+{
+  "type": "node",
+  "id": 4919361691,
+  "lat": -6.1349320,
+  "lon": 106.8221420
+},
+{
+  "type": "node",
+  "id": 4919361692,
+  "lat": -6.1357208,
+  "lon": 106.8209307
+},
+{
+  "type": "node",
+  "id": 4919361693,
+  "lat": -6.1359330,
+  "lon": 106.8205340
+},
+{
+  "type": "node",
+  "id": 4919361694,
+  "lat": -6.1363584,
+  "lon": 106.8191358
+},
+{
+  "type": "node",
+  "id": 4919398567,
+  "lat": -6.1367723,
+  "lon": 106.8174993
+},
+{
+  "type": "node",
+  "id": 4919398568,
+  "lat": -6.1366818,
+  "lon": 106.8180194
+},
+{
+  "type": "node",
+  "id": 5929740971,
+  "lat": -6.1345475,
+  "lon": 106.8230953
+},
+{
+  "type": "node",
+  "id": 5929740972,
+  "lat": -6.1346692,
+  "lon": 106.8227630
+},
+{
+  "type": "node",
+  "id": 5929740973,
+  "lat": -6.1349057,
+  "lon": 106.8222637
+},
+{
+  "type": "node",
+  "id": 5929740974,
+  "lat": -6.1355517,
+  "lon": 106.8212806
+},
+{
+  "type": "node",
+  "id": 5929740975,
+  "lat": -6.1357536,
+  "lon": 106.8209536
+},
+{
+  "type": "node",
+  "id": 5929740976,
+  "lat": -6.1358763,
+  "lon": 106.8207343
+},
+{
+  "type": "node",
+  "id": 5929740977,
+  "lat": -6.1359747,
+  "lon": 106.8205477
+},
+{
+  "type": "node",
+  "id": 5929740978,
+  "lat": -6.1362371,
+  "lon": 106.8197907
+},
+{
+  "type": "node",
+  "id": 5929740984,
+  "lat": -6.1364927,
+  "lon": 106.8187776
+},
+{
+  "type": "node",
+  "id": 11191956150,
+  "lat": -6.1365896,
+  "lon": 106.8183908
+},
+{
+  "type": "node",
+  "id": 11191956164,
+  "lat": -6.1366562,
+  "lon": 106.8179368
+},
+{
+  "type": "node",
+  "id": 11191956179,
+  "lat": -6.1361985,
+  "lon": 106.8197827
+},
+{
+  "type": "node",
+  "id": 11191956193,
+  "lat": -6.1361511,
+  "lon": 106.8200853
+},
+{
+  "type": "node",
+  "id": 11191956210,
+  "lat": -6.1347665,
+  "lon": 106.8225313
+},
+{
+  "type": "node",
+  "id": 11191956211,
+  "lat": -6.1346353,
+  "lon": 106.8227461
+},
+{
+  "type": "node",
+  "id": 11191956214,
+  "lat": -6.1355148,
+  "lon": 106.8212593
+},
+{
+  "type": "node",
+  "id": 14349532534,
+  "lat": -6.1368656,
+  "lon": 106.8171317
+},
+{
+  "type": "node",
+  "id": 14358249104,
+  "lat": -6.1354735,
+  "lon": 106.8213219
+},
+{
+  "type": "node",
+  "id": 14358249105,
+  "lat": -6.1355090,
+  "lon": 106.8213456
+},
+{
+  "type": "node",
+  "id": 14358249106,
+  "lat": -6.1358441,
+  "lon": 106.8207153
+},
+{
+  "type": "node",
+  "id": 14358249107,
+  "lat": -6.1360551,
+  "lon": 106.8203516
+},
+{
+  "type": "node",
+  "id": 14358249108,
+  "lat": -6.1360147,
+  "lon": 106.8203389
+},
+{
+  "type": "node",
+  "id": 14358249112,
+  "lat": -6.1362511,
+  "lon": 106.8195698
+},
+{
+  "type": "node",
+  "id": 14358249120,
+  "lat": -6.1364640,
+  "lon": 106.8187212
+},
+{
+  "type": "node",
+  "id": 14358249124,
+  "lat": -6.1366378,
+  "lon": 106.8181976
+},
+{
+  "type": "node",
+  "id": 14358249127,
+  "lat": -6.1366643,
+  "lon": 106.8179061
+},
+{
+  "type": "node",
+  "id": 14358249137,
+  "lat": -6.1367872,
+  "lon": 106.8175870
+},
+{
+  "type": "node",
+  "id": 316734418,
+  "lat": -6.1330140,
+  "lon": 106.8282907
+},
+{
+  "type": "node",
+  "id": 1235329624,
+  "lat": -6.1327992,
+  "lon": 106.8288530
+},
+{
+  "type": "node",
+  "id": 1235329679,
+  "lat": -6.1326852,
+  "lon": 106.8291363
+},
+{
+  "type": "node",
+  "id": 2202232480,
+  "lat": -6.1334182,
+  "lon": 106.8269565
+},
+{
+  "type": "node",
+  "id": 2202232945,
+  "lat": -6.1337895,
+  "lon": 106.8256246
+},
+{
+  "type": "node",
+  "id": 5929740968,
+  "lat": -6.1330556,
+  "lon": 106.8282978
+},
+{
+  "type": "node",
+  "id": 5929740969,
+  "lat": -6.1334526,
+  "lon": 106.8269670
+},
+{
+  "type": "node",
+  "id": 5929740970,
+  "lat": -6.1338260,
+  "lon": 106.8256368
+},
+{
+  "type": "node",
+  "id": 5929740982,
+  "lat": -6.1327043,
+  "lon": 106.8292133
+},
+{
+  "type": "node",
+  "id": 5929740983,
+  "lat": -6.1328398,
+  "lon": 106.8288842
+},
+{
+  "type": "node",
+  "id": 11612191151,
+  "lat": -6.1328911,
+  "lon": 106.8287448
+},
+{
+  "type": "node",
+  "id": 11612191152,
+  "lat": -6.1331513,
+  "lon": 106.8280063
+},
+{
+  "type": "node",
+  "id": 11612191153,
+  "lat": -6.1331234,
+  "lon": 106.8279713
+},
+{
+  "type": "node",
+  "id": 11612191154,
+  "lat": -6.1331825,
+  "lon": 106.8277728
+},
+{
+  "type": "node",
+  "id": 12042863180,
+  "lat": -6.1332171,
+  "lon": 106.8277795
+},
+{
+  "type": "node",
+  "id": 14358249102,
+  "lat": -6.1325448,
+  "lon": 106.8294925
+},
+{
+  "type": "node",
+  "id": 14358249103,
+  "lat": -6.1325885,
+  "lon": 106.8295076
+},
+{
+  "type": "node",
+  "id": 316734425,
+  "lat": -6.1318231,
+  "lon": 106.8313303
+},
+{
+  "type": "node",
+  "id": 318549173,
+  "lat": -6.1320609,
+  "lon": 106.8307200
+},
+{
+  "type": "node",
+  "id": 5110824910,
+  "lat": -6.1311512,
+  "lon": 106.8327818
+},
+{
+  "type": "node",
+  "id": 5929740967,
+  "lat": -6.1311832,
+  "lon": 106.8327982
+},
+{
+  "type": "node",
+  "id": 5929740980,
+  "lat": -6.1318572,
+  "lon": 106.8313504
+},
+{
+  "type": "node",
+  "id": 5929740981,
+  "lat": -6.1321103,
+  "lon": 106.8307227
+},
+{
+  "type": "node",
+  "id": 316734427,
+  "lat": -6.1300070,
+  "lon": 106.8350902
+},
+{
+  "type": "node",
+  "id": 316734428,
+  "lat": -6.1297189,
+  "lon": 106.8360505
+},
+{
+  "type": "node",
+  "id": 5110824911,
+  "lat": -6.1303656,
+  "lon": 106.8342470
+},
+{
+  "type": "node",
+  "id": 5929740964,
+  "lat": -6.1297539,
+  "lon": 106.8360589
+},
+{
+  "type": "node",
+  "id": 5929740965,
+  "lat": -6.1300408,
+  "lon": 106.8351026
+},
+{
+  "type": "node",
+  "id": 5929740966,
+  "lat": -6.1303980,
+  "lon": 106.8342627
+},
+{
+  "type": "node",
+  "id": 6324640637,
+  "lat": -6.1297957,
+  "lon": 106.8357968
+},
+{
+  "type": "node",
+  "id": 7044553924,
+  "lat": -6.1298764,
+  "lon": 106.8355263
+},
+{
+  "type": "node",
+  "id": 7045107707,
+  "lat": -6.1297919,
+  "lon": 106.8358080
+},
+{
+  "type": "node",
+  "id": 7045107708,
+  "lat": -6.1298272,
+  "lon": 106.8358144
+},
+{
+  "type": "node",
+  "id": 393323311,
+  "lat": -6.1292409,
+  "lon": 106.8388172
+},
+{
+  "type": "node",
+  "id": 5929740960,
+  "lat": -6.1285555,
+  "lon": 106.8428053
+},
+{
+  "type": "node",
+  "id": 7044553926,
+  "lat": -6.1292560,
+  "lon": 106.8389414
+},
+{
+  "type": "node",
+  "id": 7044553927,
+  "lat": -6.1292732,
+  "lon": 106.8388226
+},
+{
+  "type": "node",
+  "id": 7118155324,
+  "lat": -6.1292202,
+  "lon": 106.8389342
+},
+{
+  "type": "node",
+  "id": 12313828548,
+  "lat": -6.1294290,
+  "lon": 106.8377284
+},
+{
+  "type": "node",
+  "id": 12313828549,
+  "lat": -6.1295858,
+  "lon": 106.8368206
+},
+{
+  "type": "node",
+  "id": 12313828551,
+  "lat": -6.1289767,
+  "lon": 106.8402783
+},
+{
+  "type": "node",
+  "id": 12313828557,
+  "lat": -6.1285187,
+  "lon": 106.8428074
+},
+{
+  "type": "node",
+  "id": 12313828558,
+  "lat": -6.1287310,
+  "lon": 106.8416350
+},
+{
+  "type": "node",
+  "id": 12313828559,
+  "lat": -6.1288881,
+  "lon": 106.8407677
+},
+{
+  "type": "node",
+  "id": 1674167280,
+  "lat": -6.1281569,
+  "lon": 106.8446196
+},
+{
+  "type": "node",
+  "id": 1674167295,
+  "lat": -6.1283204,
+  "lon": 106.8439029
+},
+{
+  "type": "node",
+  "id": 1692890305,
+  "lat": -6.1282094,
+  "lon": 106.8443830
+},
+{
+  "type": "node",
+  "id": 5124165602,
+  "lat": -6.1276510,
+  "lon": 106.8476778
+},
+{
+  "type": "node",
+  "id": 5124165603,
+  "lat": -6.1275986,
+  "lon": 106.8479651
+},
+{
+  "type": "node",
+  "id": 5929740956,
+  "lat": -6.1281431,
+  "lon": 106.8448550
+},
+{
+  "type": "node",
+  "id": 5929740957,
+  "lat": -6.1282579,
+  "lon": 106.8443079
+},
+{
+  "type": "node",
+  "id": 5929740959,
+  "lat": -6.1283497,
+  "lon": 106.8439237
+},
+{
+  "type": "node",
+  "id": 5929740979,
+  "lat": -6.1278550,
+  "lon": 106.8464560
+},
+{
+  "type": "node",
+  "id": 6439125490,
+  "lat": -6.1274639,
+  "lon": 106.8487872
+},
+{
+  "type": "node",
+  "id": 7071935635,
+  "lat": -6.1274344,
+  "lon": 106.8487888
+},
+{
+  "type": "node",
+  "id": 7071935642,
+  "lat": -6.1276206,
+  "lon": 106.8476666
+},
+{
+  "type": "node",
+  "id": 7071935643,
+  "lat": -6.1275689,
+  "lon": 106.8479656
+},
+{
+  "type": "node",
+  "id": 9454939350,
+  "lat": -6.1275599,
+  "lon": 106.8482003
+},
+{
+  "type": "node",
+  "id": 9454939351,
+  "lat": -6.1275310,
+  "lon": 106.8482030
+},
+{
+  "type": "node",
+  "id": 12137541445,
+  "lat": -6.1281870,
+  "lon": 106.8446242
+},
+{
+  "type": "node",
+  "id": 12137541446,
+  "lat": -6.1278193,
+  "lon": 106.8464544
+},
+{
+  "type": "node",
+  "id": 12313828556,
+  "lat": -6.1283445,
+  "lon": 106.8437700
+},
+{
+  "type": "node",
+  "id": 317347026,
+  "lat": -6.1270890,
+  "lon": 106.8507854
+},
+{
+  "type": "node",
+  "id": 317347027,
+  "lat": -6.1268241,
+  "lon": 106.8518420
+},
+{
+  "type": "node",
+  "id": 393097958,
+  "lat": -6.1259514,
+  "lon": 106.8540293
+},
+{
+  "type": "node",
+  "id": 2210410496,
+  "lat": -6.1256665,
+  "lon": 106.8546675
+},
+{
+  "type": "node",
+  "id": 4919815788,
+  "lat": -6.1265272,
+  "lon": 106.8527133
+},
+{
+  "type": "node",
+  "id": 5085310468,
+  "lat": -6.1260482,
+  "lon": 106.8538146
+},
+{
+  "type": "node",
+  "id": 5124165582,
+  "lat": -6.1272359,
+  "lon": 106.8499932
+},
+{
+  "type": "node",
+  "id": 7071935631,
+  "lat": -6.1264958,
+  "lon": 106.8527032
+},
+{
+  "type": "node",
+  "id": 7071935632,
+  "lat": -6.1267915,
+  "lon": 106.8518320
+},
+{
+  "type": "node",
+  "id": 7071935633,
+  "lat": -6.1270544,
+  "lon": 106.8507813
+},
+{
+  "type": "node",
+  "id": 7071935634,
+  "lat": -6.1272053,
+  "lon": 106.8499912
+},
+{
+  "type": "node",
+  "id": 7071935641,
+  "lat": -6.1256455,
+  "lon": 106.8546285
+},
+{
+  "type": "node",
+  "id": 7071935644,
+  "lat": -6.1260185,
+  "lon": 106.8537994
+},
+{
+  "type": "node",
+  "id": 7071935647,
+  "lat": -6.1259215,
+  "lon": 106.8540162
+},
+{
+  "type": "node",
+  "id": 7071978920,
+  "lat": -6.1252382,
+  "lon": 106.8555148
+},
+{
+  "type": "node",
+  "id": 7071978921,
+  "lat": -6.1252668,
+  "lon": 106.8555261
+},
+{
+  "type": "node",
+  "id": 7071978926,
+  "lat": -6.1260797,
+  "lon": 106.8537410
+},
+{
+  "type": "node",
+  "id": 7071978927,
+  "lat": -6.1260563,
+  "lon": 106.8537129
+},
+{
+  "type": "node",
+  "id": 12137541447,
+  "lat": -6.1269851,
+  "lon": 106.8512286
+},
+{
+  "type": "node",
+  "id": 12137541448,
+  "lat": -6.1269501,
+  "lon": 106.8512191
+},
+{
+  "type": "node",
+  "id": 14370604762,
+  "lat": -6.1264013,
+  "lon": 106.8530290
+},
+{
+  "type": "node",
+  "id": 14370604763,
+  "lat": -6.1263656,
+  "lon": 106.8530182
+},
+{
+  "type": "node",
+  "id": 317347029,
+  "lat": -6.1240187,
+  "lon": 106.8582682
+},
+{
+  "type": "node",
+  "id": 317347322,
+  "lat": -6.1225846,
+  "lon": 106.8620327
+},
+{
+  "type": "node",
+  "id": 4555512124,
+  "lat": -6.1242221,
+  "lon": 106.8577698
+},
+{
+  "type": "node",
+  "id": 4555512125,
+  "lat": -6.1241718,
+  "lon": 106.8578805
+},
+{
+  "type": "node",
+  "id": 7071935637,
+  "lat": -6.1225518,
+  "lon": 106.8620384
+},
+{
+  "type": "node",
+  "id": 7071935638,
+  "lat": -6.1239843,
+  "lon": 106.8582659
+},
+{
+  "type": "node",
+  "id": 7071935639,
+  "lat": -6.1241412,
+  "lon": 106.8578696
+},
+{
+  "type": "node",
+  "id": 7071935640,
+  "lat": -6.1241893,
+  "lon": 106.8577578
+},
+{
+  "type": "node",
+  "id": 13923399572,
+  "lat": -6.1226716,
+  "lon": 106.8617764
+},
+{
+  "type": "node",
+  "id": 13923399573,
+  "lat": -6.1224912,
+  "lon": 106.8623568
+},
+{
+  "type": "node",
+  "id": 13923399574,
+  "lat": -6.1226471,
+  "lon": 106.8617538
+},
+{
+  "type": "node",
+  "id": 13923399575,
+  "lat": -6.1224577,
+  "lon": 106.8623371
+},
+{
+  "type": "node",
+  "id": 13923399591,
+  "lat": -6.1229353,
+  "lon": 106.8611205
+},
+{
+  "type": "node",
+  "id": 13923399593,
+  "lat": -6.1229238,
+  "lon": 106.8610508
+},
+{
+  "type": "node",
+  "id": 317347323,
+  "lat": -6.1223168,
+  "lon": 106.8631410
+},
+{
+  "type": "node",
+  "id": 317347671,
+  "lat": -6.1215209,
+  "lon": 106.8667767
+},
+{
+  "type": "node",
+  "id": 317347672,
+  "lat": -6.1212215,
+  "lon": 106.8674782
+},
+{
+  "type": "node",
+  "id": 317347673,
+  "lat": -6.1208386,
+  "lon": 106.8681472
+},
+{
+  "type": "node",
+  "id": 317347674,
+  "lat": -6.1202688,
+  "lon": 106.8689198
+},
+{
+  "type": "node",
+  "id": 1235338169,
+  "lat": -6.1221650,
+  "lon": 106.8639328
+},
+{
+  "type": "node",
+  "id": 1235338179,
+  "lat": -6.1222013,
+  "lon": 106.8637247
+},
+{
+  "type": "node",
+  "id": 7071923236,
+  "lat": -6.1203007,
+  "lon": 106.8689432
+},
+{
+  "type": "node",
+  "id": 7071923237,
+  "lat": -6.1208657,
+  "lon": 106.8681677
+},
+{
+  "type": "node",
+  "id": 7071923238,
+  "lat": -6.1212516,
+  "lon": 106.8674955
+},
+{
+  "type": "node",
+  "id": 7071923239,
+  "lat": -6.1214209,
+  "lon": 106.8671383
+},
+{
+  "type": "node",
+  "id": 7071923240,
+  "lat": -6.1217542,
+  "lon": 106.8661270
+},
+{
+  "type": "node",
+  "id": 7071923257,
+  "lat": -6.1217074,
+  "lon": 106.8661301
+},
+{
+  "type": "node",
+  "id": 7071935636,
+  "lat": -6.1222745,
+  "lon": 106.8631262
+},
+{
+  "type": "node",
+  "id": 7071935645,
+  "lat": -6.1221171,
+  "lon": 106.8639274
+},
+{
+  "type": "node",
+  "id": 7071935646,
+  "lat": -6.1221554,
+  "lon": 106.8637146
+},
+{
+  "type": "node",
+  "id": 7071978918,
+  "lat": -6.1216212,
+  "lon": 106.8664637
+},
+{
+  "type": "node",
+  "id": 7071978919,
+  "lat": -6.1215606,
+  "lon": 106.8667935
+},
+{
+  "type": "node",
+  "id": 11173324801,
+  "lat": -6.1211090,
+  "lon": 106.8676942
+},
+{
+  "type": "node",
+  "id": 11173324802,
+  "lat": -6.1211407,
+  "lon": 106.8677083
+},
+{
+  "type": "node",
+  "id": 12384447138,
+  "lat": -6.1207412,
+  "lon": 106.8682916
+},
+{
+  "type": "node",
+  "id": 12384447139,
+  "lat": -6.1206568,
+  "lon": 106.8684676
+},
+{
+  "type": "node",
+  "id": 14370809792,
+  "lat": -6.1216684,
+  "lon": 106.8664686
+},
+{
+  "type": "node",
+  "id": 14370809793,
+  "lat": -6.1213850,
+  "lon": 106.8671147
+},
+{
+  "type": "node",
+  "id": 14370809794,
+  "lat": -6.1210156,
+  "lon": 106.8679217
+},
+{
+  "type": "node",
+  "id": 14370809795,
+  "lat": -6.1209860,
+  "lon": 106.8679068
+},
+{
+  "type": "node",
+  "id": 14370878602,
+  "lat": -6.1215089,
+  "lon": 106.8669323
+},
+{
+  "type": "node",
+  "id": 14370878603,
+  "lat": -6.1214678,
+  "lon": 106.8669150
+},
+{
+  "type": "node",
+  "id": 14370878604,
+  "lat": -6.1213366,
+  "lon": 106.8673217
+},
+{
+  "type": "node",
+  "id": 14370878605,
+  "lat": -6.1213056,
+  "lon": 106.8672970
+},
+{
+  "type": "node",
+  "id": 14370878606,
+  "lat": -6.1208286,
+  "lon": 106.8682210
+},
+{
+  "type": "node",
+  "id": 14370878607,
+  "lat": -6.1208016,
+  "lon": 106.8682021
+},
+{
+  "type": "node",
+  "id": 5085310475,
+  "lat": -6.1178962,
+  "lon": 106.8719928
+},
+{
+  "type": "node",
+  "id": 5091000091,
+  "lat": -6.1191798,
+  "lon": 106.8703179
+},
+{
+  "type": "node",
+  "id": 7071923234,
+  "lat": -6.1179260,
+  "lon": 106.8720163
+},
+{
+  "type": "node",
+  "id": 7071923235,
+  "lat": -6.1192359,
+  "lon": 106.8703183
+},
+{
+  "type": "node",
+  "id": 12384447117,
+  "lat": -6.1198183,
+  "lon": 106.8695771
+},
+{
+  "type": "node",
+  "id": 4919418649,
+  "lat": -6.1156284,
+  "lon": 106.8750080
+},
+{
+  "type": "node",
+  "id": 4919418652,
+  "lat": -6.1161181,
+  "lon": 106.8743690
+},
+{
+  "type": "node",
+  "id": 5091000090,
+  "lat": -6.1166612,
+  "lon": 106.8735911
+},
+{
+  "type": "node",
+  "id": 7071923233,
+  "lat": -6.1166949,
+  "lon": 106.8736168
+},
+{
+  "type": "node",
+  "id": 7071935653,
+  "lat": -6.1154566,
+  "lon": 106.8752257
+},
+{
+  "type": "node",
+  "id": 7071935654,
+  "lat": -6.1154298,
+  "lon": 106.8751996
+},
+{
+  "type": "node",
+  "id": 12384447122,
+  "lat": -6.1160932,
+  "lon": 106.8743393
+},
+{
+  "type": "node",
+  "id": 12384447123,
+  "lat": -6.1159385,
+  "lon": 106.8745992
+},
+{
+  "type": "node",
+  "id": 12384447131,
+  "lat": -6.1153742,
+  "lon": 106.8753288
+},
+{
+  "type": "node",
+  "id": 14370878608,
+  "lat": -6.1177331,
+  "lon": 106.8722657
+},
+{
+  "type": "node",
+  "id": 14370878609,
+  "lat": -6.1177030,
+  "lon": 106.8722422
+},
+{
+  "type": "node",
+  "id": 14370878610,
+  "lat": -6.1177189,
+  "lon": 106.8722840
+},
+{
+  "type": "node",
+  "id": 14370878615,
+  "lat": -6.1155975,
+  "lon": 106.8749779
+},
+{
+  "type": "node",
+  "id": 14370878617,
+  "lat": -6.1153391,
+  "lon": 106.8753160
+},
+{
+  "type": "node",
+  "id": 14370878618,
+  "lat": -6.1154749,
+  "lon": 106.8751400
+},
+{
+  "type": "node",
+  "id": 14370878619,
+  "lat": -6.1152620,
+  "lon": 106.8754150
+},
+{
+  "type": "node",
+  "id": 14370878620,
+  "lat": -6.1148729,
+  "lon": 106.8760086
+},
+{
+  "type": "node",
+  "id": 1235338171,
+  "lat": -6.1128917,
+  "lon": 106.8784742
+},
+{
+  "type": "node",
+  "id": 4919418622,
+  "lat": -6.1125205,
+  "lon": 106.8791036
+},
+{
+  "type": "node",
+  "id": 4919418625,
+  "lat": -6.1133416,
+  "lon": 106.8778956
+},
+{
+  "type": "node",
+  "id": 4919418626,
+  "lat": -6.1142428,
+  "lon": 106.8768736
+},
+{
+  "type": "node",
+  "id": 4919418627,
+  "lat": -6.1133198,
+  "lon": 106.8780652
+},
+{
+  "type": "node",
+  "id": 4919418630,
+  "lat": -6.1122000,
+  "lon": 106.8793681
+},
+{
+  "type": "node",
+  "id": 4919418648,
+  "lat": -6.1147036,
+  "lon": 106.8762524
+},
+{
+  "type": "node",
+  "id": 4919418668,
+  "lat": -6.1122774,
+  "lon": 106.8794264
+},
+{
+  "type": "node",
+  "id": 5085310473,
+  "lat": -6.1136482,
+  "lon": 106.8776411
+},
+{
+  "type": "node",
+  "id": 5085310474,
+  "lat": -6.1136146,
+  "lon": 106.8775385
+},
+{
+  "type": "node",
+  "id": 11173324804,
+  "lat": -6.1138306,
+  "lon": 106.8773919
+},
+{
+  "type": "node",
+  "id": 11173324812,
+  "lat": -6.1133001,
+  "lon": 106.8779486
+},
+{
+  "type": "node",
+  "id": 14370878621,
+  "lat": -6.1145423,
+  "lon": 106.8764744
+},
+{
+  "type": "node",
+  "id": 14370878622,
+  "lat": -6.1142656,
+  "lon": 106.8768433
+},
+{
+  "type": "node",
+  "id": 14370878623,
+  "lat": -6.1141698,
+  "lon": 106.8768170
+},
+{
+  "type": "node",
+  "id": 14370878624,
+  "lat": -6.1141945,
+  "lon": 106.8767852
+},
+{
+  "type": "node",
+  "id": 14370878626,
+  "lat": -6.1133238,
+  "lon": 106.8779183
+},
+{
+  "type": "node",
+  "id": 14370878628,
+  "lat": -6.1128998,
+  "lon": 106.8784638
+},
+{
+  "type": "node",
+  "id": 14370878629,
+  "lat": -6.1132555,
+  "lon": 106.8781468
+},
+{
+  "type": "node",
+  "id": 14370878630,
+  "lat": -6.1122857,
+  "lon": 106.8794154
+},
+{
+  "type": "node",
+  "id": 14370878631,
+  "lat": -6.1125082,
+  "lon": 106.8791199
+},
+{
+  "type": "node",
+  "id": 14370878632,
+  "lat": -6.1122144,
+  "lon": 106.8793495
+},
+{
+  "type": "node",
+  "id": 317347697,
+  "lat": -6.1106228,
+  "lon": 106.8815532
+},
+{
+  "type": "node",
+  "id": 4919418629,
+  "lat": -6.1105573,
+  "lon": 106.8815061
+},
+{
+  "type": "node",
+  "id": 11612191162,
+  "lat": -6.1106006,
+  "lon": 106.8814496
+}
+
+  ]
+}

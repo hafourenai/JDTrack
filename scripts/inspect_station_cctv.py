@@ -7,12 +7,15 @@ session tokens, playlist paths, response bodies or reusable stream URLs.
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 from collections import Counter
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import sys
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -25,6 +28,7 @@ STATION_PATH = '/public/stasiun/live/'
 AGENT = 'JDTrack-PublicStationInventory/1.0'
 MAX_PAGE_BYTES = 512 * 1024
 MAX_HAR_BYTES = 128 * 1024 * 1024
+HAR_OUTPUT_DIR = Path(__file__).resolve().parents[1] / '.tmp' / 'station-cctv-captures'
 SOURCE_ID = re.compile(r'[A-Za-z0-9_-]{1,100}')
 
 
@@ -64,7 +68,22 @@ class CameraPage(HTMLParser):
             self.index, self.parts = None, []
 
 
-def inventory_html(html: str, station: str) -> list[dict]:
+def viewer_source(url: str) -> str | None:
+    """Recognize an exact public viewer link, never a session or arbitrary URL."""
+    try:
+        path = urlsplit(url)
+        params = parse_qs(path.query, keep_blank_values=True)
+    except ValueError:
+        return None
+    if ((path.scheme or path.netloc) and (path.scheme != 'https' or path.netloc != HOST)
+            or path.fragment or path.path != '/stream.html'
+            or set(params) != {'src'} or len(params['src']) != 1
+            or not SOURCE_ID.fullmatch(params['src'][0])):
+        return None
+    return params['src'][0]
+
+
+def inventory_html(html: str, station: str, *, tolerate_unsupported: bool = False) -> list[dict]:
     if station not in STATIONS:
         raise ValueError('Station must be one of the public pages supplied')
     page = CameraPage()
@@ -74,18 +93,19 @@ def inventory_html(html: str, station: str) -> list[dict]:
     if not page.labels:
         raise ValueError('No public camera controls found; page may have changed')
     result, seen = [], set()
-    for idx,label in page.labels.items():
-        path = urlsplit(page.inputs[idx]); params = parse_qs(path.query, keep_blank_values=True)
-        # Only the exact relative viewer route offered by the public page, not
-        # URLs from arbitrary hosts, arbitrary query strings or hidden IDs.
-        if (path.scheme or path.netloc or path.fragment or path.path != '/stream.html'
-                or set(params) != {'src'} or len(params['src']) != 1 or not SOURCE_ID.fullmatch(params['src'][0])):
-            raise ValueError('Unexpected public viewer link; not followed')
-        src = params['src'][0]
+    for idx, label in page.labels.items():
+        src = viewer_source(page.inputs[idx])
+        if src is None:
+            if not tolerate_unsupported:
+                raise ValueError('Unexpected public viewer link; not followed')
+            # Keep the public label without leaking the unsupported URL.
+            result.append({'label': label, 'source_id': None, 'viewer_url': None,
+                           'notice': 'Unsupported viewer link; omitted'})
+            continue
         if src in seen:
             raise ValueError('Duplicate public camera source')
         seen.add(src)
-        result.append({'label':label, 'source_id':src, 'viewer_url':ORIGIN+'/stream.html?src='+src})
+        result.append({'label': label, 'source_id': src, 'viewer_url': ORIGIN+'/stream.html?src='+src})
     return result
 
 
@@ -158,29 +178,132 @@ def classify(url: str, method: str, mime: str) -> str:
     return 'other_public_origin_request'
 
 
-def inspect_har(har: dict) -> dict:
-    counts = Counter()
-    public_pages = set()
-    for entry in har['log']['entries']:
-        req, resp = entry['request'], entry['response']
-        method = str(req.get('method','')).upper()
-        # No header/cookie, request body, WebSocket payload, response text or
-        # query values are needed to classify these traffic observations.
-        url = str(req.get('url',''))
-        mime = str(resp.get('content',{}).get('mimeType','')).lower()
-        category = classify(url,method,mime)
-        if category == 'unrelated':
-            continue
-        if category == 'station_page':
+def station_html(resp: dict) -> str | None:
+    """Read only a bounded captured public station HTML response, not stream data."""
+    content = resp.get('content', {})
+    if 'text/html' not in str(content.get('mimeType', '')).lower():
+        return None
+    text = content.get('text')
+    if not isinstance(text, str) or len(text) > MAX_PAGE_BYTES * 2:
+        return None
+    try:
+        if content.get('encoding') == 'base64':
+            data = base64.b64decode(text, validate=True)
+            if len(data) > MAX_PAGE_BYTES:
+                return None
+            return data.decode('utf-8-sig')
+        if len(text.encode('utf-8')) <= MAX_PAGE_BYTES:
+            return text
+    except (ValueError, UnicodeError):
+        return None
+    return None
+
+
+def inspect_hars(hars) -> dict:
+    # First discover advertised public labels from captured HTML. Only such IDs
+    # may be correlated with a viewer request or WS handshake in the same HAR.
+    counts, evidence = Counter(), Counter()
+    cameras = {}
+    public_pages, html_pages = set(), set()
+    for har in hars:
+        entries = har['log']['entries']
+        advertised = set()
+        for entry in entries:
+            req, resp = entry['request'], entry['response']
+            url = str(req.get('url', ''))
+            method = str(req.get('method', '')).upper()
+            if classify(url, method, '') != 'station_page':
+                continue
             station = urlsplit(url).path.removeprefix(STATION_PATH)
-            if station in STATIONS:
-                public_pages.add(station)
-        status = resp.get('status')
-        counts[(category,method if method in ('GET','POST','HEAD','OPTIONS','CONNECT') else 'other',
-                status if isinstance(status,int) and 0 <= status <= 599 else None)] += 1
-    return {'station_pages':sorted(public_pages),
-            'observations':[dict(kind=a,method=b,status=c,count=n) for (a,b,c),n in sorted(counts.items(),key=lambda v:str(v[0]))],
-            'notice':'Offline only. HLS observations may be ephemeral or session-bound; no URL, path, credential, payload or replay request exported.'}
+            if station not in STATIONS:
+                continue
+            public_pages.add(station)
+            if method != 'GET' or resp.get('status') != 200:
+                continue
+            html = station_html(resp)
+            if html is None:
+                continue
+            try:
+                rows = inventory_html(html, station, tolerate_unsupported=True)
+            except ValueError:
+                continue
+            html_pages.add(station)
+            for row in rows:
+                key = (station, row['label'], row['source_id'])
+                cameras.setdefault(key, row)
+                if row['source_id'] is not None:
+                    advertised.add(key)
+        for entry in entries:
+            req, resp = entry['request'], entry['response']
+            method = str(req.get('method', '')).upper()
+            url = str(req.get('url', ''))
+            mime = str(resp.get('content', {}).get('mimeType', '')).lower()
+            category = classify(url, method, mime)
+            if category == 'unrelated':
+                continue
+            status = resp.get('status')
+            if not isinstance(status, int) or not 0 <= status <= 599:
+                status = None
+            safe_method = method if method in ('GET','POST','HEAD','OPTIONS','CONNECT') else 'other'
+            counts[(category, safe_method, status)] += 1
+            # Do not export arbitrary query values. An exact src on the official
+            # viewer/WS endpoint may only match an ID listed in public page HTML.
+            if category not in ('viewer', 'websocket') or method != 'GET':
+                continue
+            parts = urlsplit(url)
+            if (parts.scheme not in ('https', 'wss') or parts.netloc != HOST
+                    or parts.path not in ('/stream.html', '/api/ws')):
+                continue
+            try:
+                params = parse_qs(parts.query, keep_blank_values=True)
+            except ValueError:
+                continue
+            ids = params.get('src', [])
+            if len(ids) != 1:
+                continue
+            for key in advertised:
+                if key[2] == ids[0]:
+                    evidence[(key, category, status)] += 1
+    inventory_rows = []
+    for station in sorted(public_pages):
+        rows = []
+        for key, row in sorted(cameras.items(), key=lambda item: str(item[0])):
+            if key[0] != station:
+                continue
+            observations = [dict(kind=kind, status=status, count=n)
+                            for (observed_key, kind, status), n in sorted(evidence.items(), key=lambda item: str(item[0]))
+                            if observed_key == key]
+            rows.append({**row, 'observations': observations})
+        inventory_rows.append({'station': station, 'captured_public_html': station in html_pages,
+                               'camera_count': len(rows), 'cameras': rows})
+    return {'station_pages': sorted(public_pages), 'station_inventory': inventory_rows,
+            'observations': [dict(kind=a, method=b, status=c, count=n)
+                             for (a,b,c),n in sorted(counts.items(),key=lambda v:str(v[0]))],
+            'notice':'Offline only. Public labels/viewer URLs only from captured station HTML; HLS URLs may be temporary/session-bound and are not exported. No requests replayed.'}
+
+
+def inspect_har(har: dict) -> dict:
+    return inspect_hars([har])
+
+
+def read_har(path: Path) -> dict:
+    if path.stat().st_size > MAX_HAR_BYTES:
+        raise ValueError('HAR exceeds the offline inspection limit')
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def save_har_report(report: dict, directory: Path) -> Path:
+    body = (json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2)+'\n').encode('utf-8')
+    digest = hashlib.sha256(body).hexdigest()[:16]
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / ('station-cctv-har-'+digest+'.json')
+    try:
+        with target.open('xb') as stream:
+            stream.write(body)
+    except FileExistsError:
+        if target.read_bytes() != body:
+            raise
+    return target
 
 
 def main():
@@ -188,15 +311,19 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--station',choices=STATIONS)
     group.add_argument('--all',action='store_true',help='Read each of the six supplied pages serially')
-    group.add_argument('--har',type=Path,help='Inspect existing sanitized Chrome HAR offline')
+    group.add_argument('--har',type=Path,nargs='+',help='Inspect one or more existing sanitized Chrome HAR files offline')
+    parser.add_argument('--output-dir',type=Path,default=HAR_OUTPUT_DIR,help='Folder for sanitized offline HAR report')
     parser.add_argument('--camera',help='Exact source ID or public button label on --station; inspect viewer HTML only')
     args=parser.parse_args()
     if args.camera and not args.station:
         parser.error('--camera requires --station')
     if args.har:
-        if args.har.stat().st_size > MAX_HAR_BYTES:
-            parser.error('HAR exceeds the offline inspection limit')
-        result=inspect_har(json.loads(args.har.read_text(encoding='utf-8-sig')))
+        try:
+            result=inspect_hars(read_har(path) for path in args.har)
+            target=save_har_report(result,args.output_dir)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error('Could not inspect sanitized HAR: '+type(exc).__name__)
+        print('Saved: '+str(target), file=sys.stderr)
     else:
         result=inventory(STATIONS if args.all else (args.station,),args.camera)
     print(json.dumps(result,ensure_ascii=False,indent=2))

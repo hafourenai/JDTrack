@@ -56,3 +56,46 @@ def test_har_is_offline_and_never_exports_secrets_or_unrelated_traffic():
     assert result['station_pages']==['manggarai']
     assert {x['kind'] for x in result['observations']}=={'station_page','websocket','other_public_origin_post','hls_playlist'}
     assert 'SECRET' not in json.dumps(result) and 'other.example' not in json.dumps(result)
+
+def test_har_inventory_uses_only_captured_public_controls_and_matches_requests():
+    import base64
+    def entry(url, status, mime='', text=None, encoding=None):
+        content={'mimeType':mime}
+        if text is not None:
+            content['text']=text
+        if encoding is not None:
+            content['encoding']=encoding
+        return {'request':{'method':'GET','url':url,'cookies':[{'value':'PRIVATE'}]},
+                'response':{'status':status,'content':content}}
+    html=HTML.replace('/stream.html?src=Gambir-1',cctv.ORIGIN+'/stream.html?src=Gambir-1')
+    html=html.replace('/stream.html?src=Gambir-2','/stream.html?src=Gambir-2&token=PRIVATE')
+    entries=[
+        entry(cctv.ORIGIN+cctv.STATION_PATH+'gambir',200,'text/html',
+              base64.b64encode(html.encode()).decode(),'base64'),
+        entry(cctv.ORIGIN+'/stream.html?src=Gambir-1',200,'text/html'),
+        entry('wss://'+cctv.HOST+'/api/ws?src=Gambir-1',101),
+        entry('wss://'+cctv.HOST+'/api/ws?src=PRIVATE',101),
+        entry(cctv.ORIGIN+'/api/hls/PRIVATE/index.m3u8?token=PRIVATE',200,'application/vnd.apple.mpegurl'),
+    ]
+    result=cctv.inspect_har({'log':{'entries':entries}})
+    row=result['station_inventory'][0]
+    assert row['captured_public_html'] and row['camera_count']==2
+    first,second=row['cameras']
+    assert first['source_id']=='Gambir-1'
+    assert {e['kind'] for e in first['observations']}=={'viewer','websocket'}
+    assert second['label']=='2 - Peron 3/4'
+    assert second['viewer_url'] is None and second['source_id'] is None
+    assert 'PRIVATE' not in json.dumps(result)
+    assert any(e['kind']=='hls_playlist' for e in result['observations'])
+
+
+def test_har_missing_html_does_not_invent_camera_labels(tmp_path):
+    har={'log':{'entries':[
+        {'request':{'method':'GET','url':cctv.ORIGIN+cctv.STATION_PATH+'manggarai'},
+         'response':{'status':200,'content':{'mimeType':'text/html'}}}
+    ]}}
+    result=cctv.inspect_hars([har,har])
+    assert result['station_inventory']==[{'station':'manggarai','captured_public_html':False,'camera_count':0,'cameras':[]}]
+    path=cctv.save_har_report(result,tmp_path)
+    assert json.loads(path.read_text(encoding='utf-8'))==result
+    assert cctv.save_har_report(result,tmp_path)==path

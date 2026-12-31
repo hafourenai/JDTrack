@@ -37,3 +37,23 @@ Untuk memeriksa apa yang terjadi saat pengguna memutar kamera secara normal, buk
 Hasil offline mengelompokkan status HTTP, WebSocket, POST dan manifest/resource HLS hanya untuk host resmi. HAR mungkin tidak menyimpan pesan WebSocket, jadi tidak adanya baris HLS belum membuktikan HLS tidak tersedia. Tidak mengekspor URL playlist, payload, token, header atau path sesi; tidak mengulang request. Capture generik yang sudah ada juga dapat dipakai secara interaktif dengan `scripts.capture_cctv_session --url <halaman-resmi> --allowed-host cctv-stasiun.kemenhub.go.id --provider djka_official --capture-only`, tetapi tidak diperlukan untuk inventaris ini.
 
 Sementara endpoint dan izin redistribusi tidak terverifikasi, pertahankan tautan menuju pemutar resmi. Untuk menampilkan feed di JDTrack, minta pengelola/PPID konfirmasi pemetaan peron, metadata koordinat resmi, endpoint yang memang diizinkan untuk redistribusi, limit, dan ketentuan akses. Jangan meneruskan playlist sesi, mengambil kamera nonpublik, atau menyamarkan akses yang dibatasi.
+
+
+## Workflow utama: snapshot HAR manual (tanpa scraping)
+
+Buka setiap halaman stasiun pada Chrome, F12 > Network > Preserve log, reload halaman,
+pilih kamera yang ditampilkan secara bergantian dan tutup pemutar setelah melihatnya.
+Ekspor HAR **sanitized**, satu file untuk tiap stasiun atau gabungkan beberapa dalam satu file.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.inspect_station_cctv --har "D:\trafiklive\manggarai-cctv.har" "D:\trafiklive\gambir-cctv.har"
+```
+
+Mode ini sepenuhnya offline. Importer membaca HTML publik yang sudah direkam,
+menyimpan label kamera, ID viewer publik yang valid, dan mengaitkan status request
+viewer/WebSocket ke kamera yang benar-benar tercantum di halaman. Link yang tidak
+dapat divalidasi tidak diterbitkan; labelnya tetap dicatat. Bila body HTML tidak
+terekam, tampilkan status request tanpa menebak kamera. Status HLS/POST dilaporkan
+tanpa mengekspor URL playlist sementara, token, cookie, body, atau data sesi.
+Laporan JSON tersanitasi otomatis ditulis sebagai file hash baru di `.tmp/station-cctv-captures/`.
+Tidak ada request tambahan, replay, perubahan database, atau perekaman video.

@@ -659,6 +659,20 @@ export function TransitMap({
           'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 6, 16, 8.2, 19, 18],
         },
       });
+      for (const side of [-1, 1]) {
+        map.addLayer({
+          id: `trains-side-windows-${side}`, type: 'line', source: 'trains-src', minzoom: 17,
+          filter: ['in', ['get', 'formation_part'], ['literal', ['silhouette', 'coach']]],
+          layout: { 'line-cap': 'butt', 'line-join': 'round' },
+          paint: {
+            'line-color': '#354255',
+            'line-opacity': 0.86,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 17, 1.6, 19, 2.8],
+            'line-offset': ['interpolate', ['linear'], ['zoom'], 17, side * 5.4, 19, side * 10.5],
+            'line-dasharray': [2.5, 2],
+          },
+        });
+      }
       map.addLayer({
         id: 'trains-vent', type: 'line', source: 'trains-src', minzoom: 13.2,
         filter: ['==', ['get', 'roof_detail'], 'vent'],

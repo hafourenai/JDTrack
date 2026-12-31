@@ -157,9 +157,10 @@ export function TransitShell() {
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedVehicleFallback, setSelectedVehicleFallback] = useState<VehicleState | null>(null);
   const [cameraId, setCameraId] = useState<string | null>(null);
-  const [showCctv, setShowCctv] = useState(true);
-  const [showTraffic, setShowTraffic] = useState(true);
-  const [showEstimated, setShowEstimated] = useState(DEFAULT_SHOW_ESTIMATED);
+  const kciPreview = process.env.NEXT_PUBLIC_KCI_PREVIEW === '1';
+  const [showCctv, setShowCctv] = useState(!kciPreview);
+  const [showTraffic, setShowTraffic] = useState(!kciPreview);
+  const [showEstimated, setShowEstimated] = useState(kciPreview || DEFAULT_SHOW_ESTIMATED);
   const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
 
   // Tahap 4: Crowdsourced live tracking state
@@ -721,6 +722,7 @@ export function TransitShell() {
         <div className="flex items-center gap-2">
           <img src="/brand/jdt-mark.png" width="28" height="28" alt="" />
           <span className="font-headline text-base font-bold tracking-tight">JDTrack</span>
+          {kciPreview && <span className="rounded bg-warning-container px-2 py-1 text-xs font-semibold text-on-warning-container" title="Replay jadwal KCI lokal; bukan posisi GPS atau layanan terverifikasi">PREVIEW KCI</span>}
         </div>
         <div role="status" className="connection" title={showEstimated ? streamLabel : counts.live_gps ? 'GPS langsung' : counts.crowd ? 'Laporan pengguna' : 'GPS belum terhubung'}>
           <span className={isStreamActive ? 'bg-primary' : 'bg-warning'} />
@@ -1026,7 +1028,7 @@ export function TransitShell() {
                 </button>
               )}
 
-              <button
+              {!kciPreview && <button
                 type="button"
                 onClick={() => {
                   if (sharingVehicleId === selectedVehicle.vehicle_id) {
@@ -1051,8 +1053,8 @@ export function TransitShell() {
                     ? `Berbagi Lokasi Live${sharingRiders > 0 ? ` (${sharingRiders} penumpang)` : ''} — Berhenti`
                     : 'Saya di Armada Ini (Live)'}
                 </span>
-              </button>
-              {sharingError && (
+              </button>}
+              {!kciPreview && sharingError && (
                 <p className="text-[11px] text-error px-1">{sharingError}</p>
               )}
             </div>

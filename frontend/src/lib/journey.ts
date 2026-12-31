@@ -50,13 +50,19 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
   } else if (kind === 'headway_only') {
     notice = 'Operator hanya menerbitkan interval layanan.';
   }
+  const kciPreview = process.env.NEXT_PUBLIC_KCI_PREVIEW === '1' && isSimulated &&
+    vehicle.schedule_source_label === 'KCI timetable snapshot; pilot, not verified service day';
+  if (kciPreview) {
+    label = 'Preview lokal - snapshot jadwal KCI';
+    notice = 'Nomor KA dari snapshot; layanan tanggal ini belum terverifikasi. Posisi, waktu berhenti, dan kecepatan merupakan estimasi.';
+  }
   if (isSimulated && !scheduleVerified) notice += ' Jam tiba dan ETA disembunyikan.';
   const tj = kind === 'gtfs_unverified' && vehicle.route_id?.startsWith('TJ:');
   const credit = vehicle.schedule_attribution || (tj ? 'PT Transportasi Jakarta' : '');
   const license = vehicle.schedule_license || (tj ? 'CC BY 4.0' : '');
   if (credit) notice += ' ' + credit + (license ? ' (' + license + ')' : '');
   return {realtime, isSimulated, scheduleVerified, label, notice,
-    trainNumber: realtime || scheduleVerified ? vehicle.train_number?.trim() || undefined : undefined};
+    trainNumber: realtime || scheduleVerified || kciPreview ? vehicle.train_number?.trim() || undefined : undefined};
 }
 
 export function journey(vehicle: VehicleState, pattern: PatternItem | undefined,

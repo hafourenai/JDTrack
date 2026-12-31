@@ -23,3 +23,14 @@ The timestamp of a successful capture does not prove the timetable applies on th
 ## Next integration step
 
 Keep the existing map geometry and simulator. Add an explicitly enabled, date-specific KCI schedule source for a local/staging preview. It must not automatically replace normal schedules or recur weekly from a single capture. Preserve source timetable anchors and expose source/capture freshness and estimated-position status. Add other lines only after their complete stop sequences and calendars pass the same checks. Do not deploy from this pilot alone.
+
+
+## Local web replay
+
+From PowerShell in the project root:
+
+```powershell
+.\scripts\start_kci_web_preview.ps1 -Snapshot "data/openkrl/manual_snapshots/kci-YYYY-MM-DD-HASH.json" -Date "YYYY-MM-DD" -At "10:30"
+```
+
+Open http://127.0.0.1:3011 in your browser. The header says PREVIEW KCI; the local API runs on port 8011 and uses MemoryStore with the normal WebSocket protocol. Simulated vehicles are visible by default in preview only. It never connects to PostGIS or Redis and does not expose crowd sharing. Normal production settings and data are unchanged. Replay advances from the selected date/time; stop it using the process-tree commands printed by the starter. Do not deploy this local server publicly.

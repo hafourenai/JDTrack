@@ -926,7 +926,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="text-xs text-on-surface-variant">
-                    {trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.scheduleVerified ? 'Perkiraan posisi · bukan GPS' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.scheduleVerified ? 'Estimasi posisi dari jadwal resmi' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>

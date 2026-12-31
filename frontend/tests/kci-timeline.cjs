@@ -29,14 +29,16 @@ test('timeline source times remain unbroken, and reduced motion is honored', () 
   const source = readFileSync(__dirname + '/../src/components/KciTripSchedule.tsx','utf8');
   assert.match(source,/tabular-nums whitespace-nowrap/);
   assert.match(source,/motion-reduce:transition-none/);
-  assert.match(source,/'KAI Commuter' : 'LRT Jakarta'/);
+  assert.match(source,/'KCI' : 'LRT Jakarta'/);
+  assert.match(source,/<details /);
+  assert.match(source,/Data jadwal bersumber dari operator\./);
   assert.match(source,/data\.capture_date/);
   assert.match(source,/Jam tebal: jadwal resmi\. ~: perkiraan tiba\./);
   assert.match(source,/hari layanan belum dipastikan/);
   assert.doesNotMatch(source,/Posisi model berdasarkan jadwal|Snapshot KCI|TERLEWATI \(EST\.\)/);
   assert.match(source,/Lihat posisi/);
   const shell = readFileSync(__dirname + '/../src/components/TransitShell.tsx','utf8');
-  assert.match(shell,/Perkiraan posisi · bukan GPS/);
+  assert.match(shell,/Estimasi posisi dari jadwal resmi/);
   assert.match(shell,/Perkiraan kecepatan/);
   assert.doesNotMatch(shell,/Keyakinan model/);
 });

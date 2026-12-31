@@ -123,10 +123,19 @@ export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'k
           </li>;
         })}
       </ol>
-      <div className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
-        <strong className="block text-on-surface mb-0.5">{operator === 'kci' ? 'KAI Commuter' : 'LRT Jakarta'} · {data.capture_date}</strong>
-        {operator === 'kci' ? 'Jam tebal: jadwal resmi. ~: perkiraan tiba.' : 'Jam tebal: berangkat (tiba di tujuan). Jam kecil: tiba.'} Jadwal parsial; hari layanan belum dipastikan.
-      </div>
+      <details className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <strong className="block text-on-surface mb-0.5">{operator === 'kci' ? 'KCI' : 'LRT Jakarta'}</strong>
+            <span>Data jadwal bersumber dari operator.</span>
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-sm">ⓘ</span>
+        </summary>
+        <div className="mt-2 border-t border-outline/60 pt-2">
+          <p>Data diambil {data.capture_date}. Cakupan parsial; hari layanan belum dipastikan.</p>
+          <p>{operator === 'kci' ? 'Jam tebal: jadwal resmi. ~: perkiraan tiba.' : 'Jam tebal: berangkat (tiba di tujuan). Jam kecil: tiba.'} Posisi bukan dari GPS langsung.</p>
+        </div>
+      </details>
     </>}
   </section>;
 }

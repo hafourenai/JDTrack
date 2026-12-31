@@ -52,6 +52,7 @@ STYLE = dict(version=8, glyphs='https://s1-fixture.invalid/{fontstack}/{range}.p
              sources={'base': dict(type='geojson', data=dict(type='FeatureCollection', features=[]),
                                    attribution='© OpenStreetMap contributors')},
              layers=[dict(id='background', type='background', paint={'background-color': '#11192C'})])
+COMULINE_FAILURES = 0
 
 # Locate the existing map ref through React for GeoJSON assertions. Product code
 # has no test globals. Inspector selection below uses actual rendered map clicks.
@@ -75,8 +76,14 @@ def requests(route):
         elif 'patterns-' in url:
             body = dict(patterns=patterns)
         elif '/api/comuline/bogor/' in url:
-            body = dict(station=url.rsplit('/', 1)[1], days={'2025-03-30': [
-                dict(time='07:15:00', train='1501C', destination='JAKK')]})
+            global COMULINE_FAILURES
+            if COMULINE_FAILURES:
+                COMULINE_FAILURES -= 1
+                route.fulfill(status=503, json={'detail': 'Jadwal Comuline belum tersedia'})
+                return
+            body = dict(station=url.rsplit('/', 1)[1], stale=True, fetched_at='2025-03-30T00:00:00Z', days={
+                '2024-11-13': [dict(time='06:50:00', train='1401C', destination='JAKK', arrives_at='02:40:00Z')],
+                '2025-03-30': [dict(time='07:15:00', train='1501C', destination='JAKK', arrives_at='02:40:00Z')]})
         elif '/cctv/cameras' in url:
             body = dict(cameras=[dict(camera_id='s1cam', name='Camera fixture', corridor='Fixture',
                          operator='Fixture', lat=-6.18, lon=106.834, status='online', featured=True,
@@ -164,12 +171,25 @@ if __name__ == '__main__':
                 assert [f['vehicle_id'] for f in features(page)] == ['v3'], features(page)
                 page.get_by_role('button', name='Halte', exact=True).filter(visible=True).click()
                 page.get_by_role('button', name='Jadwal via Comuline · Lin Bogor').click()
+                assert page.get_by_text('Sumber komunitas pihak ketiga (Comuline); tidak berafiliasi dengan KAI Commuter.').is_visible()
+                assert page.get_by_text('Bukan posisi langsung dan tidak mencakup status keterlambatan atau pembatalan hari libur nasional.').is_visible()
                 page.get_by_label('Stasiun keberangkatan').select_option('KRL:NMO')
-                page.get_by_text('Comuline belum menyediakan keberangkatan untuk tanggal ini.').wait_for()
-                assert not page.get_by_text('1501C', exact=True).count()
-                page.get_by_label('Tanggal layanan (WIB)').select_option('2025-03-30')
+                page.get_by_text('Jadwal hari ini belum tersedia di Comuline. Menampilkan arsip terbaru', exact=False).wait_for()
+                assert page.get_by_label('Tanggal layanan (WIB)').input_value() == '2025-03-30'
+                assert page.get_by_text('Pembaruan Comuline gagal; menampilkan snapshot tersimpan', exact=False).is_visible()
                 page.get_by_text('1501C', exact=True).wait_for()
                 assert page.get_by_text('07:15:00', exact=True).is_visible()
+                assert not page.get_by_text('02:40:00', exact=True).count()
+                page.get_by_label('Tanggal layanan (WIB)').select_option('2024-11-13')
+                assert page.get_by_text('1401C', exact=True).is_visible()
+                today = page.evaluate("new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)")
+                page.get_by_label('Tanggal layanan (WIB)').select_option(today)
+                page.get_by_text('Comuline belum menyediakan keberangkatan untuk tanggal ini.').wait_for()
+                COMULINE_FAILURES = 1
+                page.get_by_label('Stasiun keberangkatan').select_option('KRL:CBN')
+                page.get_by_text('Jadwal Comuline belum dapat dimuat.', exact=False).wait_for()
+                page.get_by_role('button', name='Coba lagi').click()
+                page.get_by_text('Jadwal hari ini belum tersedia di Comuline. Menampilkan arsip terbaru', exact=False).wait_for()
                 page.get_by_role('button', name='Halte', exact=True).filter(visible=True).click()
                 nav = page.get_by_role('button', name='Armada', exact=True).filter(visible=True)
                 nav.click()

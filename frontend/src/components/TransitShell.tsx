@@ -468,8 +468,8 @@ export function TransitShell() {
   const isSelectedRail =
     (selectedVehicle?.mode_category ?? activeRoute?.mode_category) === 'rail';
   const stopMap = useMemo(() => new Map(stops.map((s) => [s.stop_id, s])), [stops]);
-  const trip = selectedVehicle && journey(selectedVehicle,
-    patterns.find(p => p.pattern_id === selectedVehicle.pattern_id), stopMap, isSelectedRail);
+  const selectedPattern = patterns.find(p => p.pattern_id === selectedVehicle?.pattern_id);
+  const trip = selectedVehicle && journey(selectedVehicle, selectedPattern, stopMap, isSelectedRail);
 
   const [desktop, setDesktop] = useState(false);
   const [rowLimit, setRowLimit] = useState(50);
@@ -945,7 +945,7 @@ export function TransitShell() {
               </button>
             </header>
 
-            <section aria-label="Arah" className="text-xs">
+            {(!trust?.kciSnapshot || kciPreview) && <section aria-label="Arah" className="text-xs">
               {trust?.isSimulated && !trust.scheduleVerified && !trust.kciSnapshot && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
               {(trip.origin || trip.destination) && (
                 <div className="flex items-center gap-2 border-y border-outline py-2">
@@ -979,9 +979,11 @@ export function TransitShell() {
                   </li>
                 )}
               </ol>
-            </section>
+            </section>}
 
-            {trust?.kciSnapshot && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id} vehicleId={selectedVehicle.vehicle_id} />}
+            {trust?.kciSnapshot && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id}
+              vehicleId={selectedVehicle.vehicle_id} routeColor={activeRoute?.color ? hexColor(activeRoute.color) : undefined}
+              position={{stops: selectedPattern?.stops ?? [], distanceM: selectedVehicle.dist_m, status: selectedVehicle.status}} />}
 
             <div className="flex flex-col gap-1.5">
               <button

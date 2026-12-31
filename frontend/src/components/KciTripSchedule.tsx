@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { tripProgress, type TripPosition } from '@/lib/kciTimeline';
 import { API_BASE } from '@/lib/env';
 
 type ItineraryStop = {
@@ -48,9 +49,21 @@ export function serviceTime(seconds: number) {
   return clock + (day ? ` (+${day} hari)` : '');
 }
 
-export function KciTripSchedule({ vehicleId }: { vehicleId: string }) {
+function Clock({ seconds }: { seconds: number }) {
+  const day = Math.floor(seconds / 86400);
+  return <span className="inline-flex items-baseline justify-end gap-1 flex-wrap">
+    <span className="font-mono tabular-nums whitespace-nowrap">{serviceTime(seconds).split(' ')[0]}</span>
+    {day > 0 && <span className="text-[9px] text-on-surface-variant whitespace-nowrap">+{day} hari</span>}
+  </span>;
+}
+
+export function KciTripSchedule({ vehicleId, position, routeColor }: {
+  vehicleId: string; position?: TripPosition; routeColor?: string;
+}) {
   const [state, setState] = useState<Loading>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const listRef = useRef<HTMLOListElement>(null);
+  const focusRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     setState({ kind: 'loading' });
@@ -65,31 +78,88 @@ export function KciTripSchedule({ vehicleId }: { vehicleId: string }) {
     return () => controller.abort();
   }, [vehicleId, attempt]);
 
-  return <section aria-label="Rincian jadwal KCI" className="rounded-xl border border-outline bg-surface-container/40 p-3 text-xs space-y-2">
-    <h3 className="font-semibold text-on-surface">Rincian perjalanan</h3>
-    {state.kind === 'loading' && <p role="status">Memuat jadwal kereta...</p>}
-    {state.kind === 'failed' && <p role="status">Rincian snapshot belum tersedia. <button type="button" className="underline text-primary" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></p>}
-    {state.kind === 'ready' && <>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div><span className="text-on-surface-variant">Asal</span><strong className="block">{state.data.origin}</strong><span className="tabular-nums font-mono">{serviceTime(state.data.stops[0].source_seconds)}</span></div>
-        <span aria-hidden="true" className="text-on-surface-variant">&rarr;</span>
-        <div className="text-right"><span className="text-on-surface-variant">Tujuan akhir</span><strong className="block">{state.data.destination}</strong><span className="tabular-nums font-mono">{serviceTime(state.data.stops[state.data.stops.length - 1].source_seconds)}</span></div>
+  const data = state.kind === 'ready' ? state.data : null;
+  const progress = tripProgress(data?.stops ?? [], position);
+  const focusIndex = progress.kind === 'between' ? progress.to : progress.kind === 'at-stop' ? progress.index : -1;
+  const progressIndex = progress.kind === 'between' ? progress.from + progress.fraction :
+    progress.kind === 'at-stop' ? progress.index : null;
+  const goToPosition = () => {
+    const list = listRef.current, row = focusRef.current;
+    if (!list || !row) return;
+    const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    list.scrollTo({ top: Math.max(0, top - list.clientHeight / 3),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  useEffect(() => {
+    if (focusIndex < 0) return;
+    // Follow the selected leg only when the next stop changes, not on every tick.
+    goToPosition();
+  }, [focusIndex, vehicleId]);
+
+  const routeStyle = { '--trip-route': routeColor || 'rgb(var(--primary))' } as CSSProperties;
+  return <section aria-label="Rincian jadwal KCI" style={routeStyle} className="min-w-0 text-xs space-y-3">
+    {state.kind === 'loading' && <p role="status" className="rounded-xl p-3 bg-surface-container">Memuat jadwal kereta...</p>}
+    {state.kind === 'failed' && <p role="status" className="rounded-xl p-3 bg-surface-container">Rincian snapshot belum tersedia. <button type="button" className="underline text-primary" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></p>}
+    {data && <>
+      <div className="rounded-xl border border-outline bg-surface-container/40 px-3 py-3">
+        <div className="flex items-center justify-between gap-2 text-[10px] text-on-surface-variant mb-2">
+          <span className="font-semibold uppercase tracking-wider">Rute perjalanan</span>
+          <span className="whitespace-nowrap">WIB</span>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-center gap-2">
+          <div className="min-w-0"><span className="text-[10px] text-on-surface-variant">Asal</span><strong className="block text-sm leading-tight break-words">{data.origin}</strong><span className="block mt-1"><Clock seconds={data.stops[0].source_seconds} /></span></div>
+          <div aria-hidden="true" className="flex items-center gap-1"><span className="h-2 w-2 rounded-full shrink-0 border-2" style={{borderColor:'var(--trip-route)'}}/><span className="h-px flex-1 bg-outline"/><span className="h-2 w-2 rounded-full shrink-0" style={{background:'var(--trip-route)'}}/></div>
+          <div className="text-right min-w-0"><span className="text-[10px] text-on-surface-variant">Tujuan akhir</span><strong className="block text-sm leading-tight break-words">{data.destination}</strong><span className="block mt-1"><Clock seconds={data.stops[data.stops.length - 1].source_seconds} /></span></div>
+        </div>
+        {progress.kind !== 'unknown' && progressIndex !== null && <div className="border-t border-outline/70 pt-3 mt-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold min-w-0">{progress.kind === 'at-stop' ? `Di ${data.stops[progress.index].name}` : `Menuju ${data.stops[progress.to].name}`}</span>
+            <span className="shrink-0 text-[10px] font-mono text-on-surface-variant">{Math.floor(progressIndex) + 1}/{data.stops.length}</span>
+          </div>
+          <div aria-label="Kemajuan estimasi perjalanan" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100*progressIndex/(data.stops.length-1))} className="h-1.5 overflow-hidden rounded-full bg-outline/50">
+            <div className="h-full rounded-full transition-[width] duration-700 ease-linear motion-reduce:transition-none" style={{width:`${100*progressIndex/(data.stops.length-1)}%`,background:'var(--trip-route)'}}/>
+          </div>
+          <p className="text-[10px] text-on-surface-variant">Posisi model berdasarkan jadwal</p>
+        </div>}
       </div>
-      <p className="text-[11px] text-on-surface-variant">KA {state.data.train_number} / Snapshot KCI {state.data.capture_date} / WIB</p>
-      <div className="max-h-60 overflow-y-auto custom-scroll rounded-lg border border-outline">
-        <table className="w-full text-left text-[11px] tabular-nums">
-          <caption className="sr-only">Jadwal perjalanan per stasiun dari snapshot KCI, WIB</caption>
-          <thead className="sticky top-0 bg-surface-container text-on-surface-variant">
-            <tr><th className="p-2">Stasiun</th><th className="p-2">Tiba (estimasi)</th><th className="p-2">Waktu KCI</th></tr>
-          </thead>
-          <tbody>{state.data.stops.map((stop, i) => <tr key={`${i}:${stop.stop_id}`} className="border-t border-outline/50">
-            <td className="px-2 py-1.5"><span className="text-on-surface-variant mr-1">{i + 1}.</span>{stop.name}</td>
-            <td className="px-2 py-1.5 font-mono">{stop.estimated_arrival_seconds == null ? '-' : `~${serviceTime(stop.estimated_arrival_seconds)}`}</td>
-            <td className="px-2 py-1.5 font-mono font-medium">{serviceTime(stop.source_seconds)}</td>
-          </tr>)}</tbody>
-        </table>
+      <div className="flex items-center justify-between gap-2">
+        <div><h3 className="font-semibold text-on-surface">Urutan stasiun</h3><p className="text-[10px] text-on-surface-variant mt-0.5">{data.stops.length} stasiun / Waktu KCI (WIB)</p></div>
+        {focusIndex >= 0 && <button type="button" onClick={goToPosition} className="text-[10px] text-primary font-semibold px-2 py-1.5 rounded-lg border border-outline hover:bg-primary-container shrink-0">Ke posisi kereta</button>}
       </div>
-      <p className="text-[11px] text-on-surface-variant">Waktu KCI disalin dari snapshot. Tiba bertanda ~ dihitung oleh model karena sumber hanya mencatat satu waktu per stasiun. Waktu awal/akhir ditampilkan apa adanya; bukan posisi atau kedatangan langsung.</p>
+      <ol ref={listRef} aria-label="Jadwal perjalanan per stasiun" className="max-h-[300px] overflow-y-auto custom-scroll rounded-xl border border-outline/70 px-2 py-1">
+        {data.stops.map((stop, i) => {
+          const passed = progress.kind === 'at-stop' ? i < progress.index : progress.kind === 'between' && i <= progress.from;
+          const active = progress.kind === 'at-stop' && i === progress.index;
+          const next = progress.kind === 'between' && i === progress.to;
+          const segment = progress.kind === 'between' && i === progress.from ? progress.fraction : passed ? 1 : 0;
+          return <li key={`${i}:${stop.stop_id}`} ref={i === focusIndex ? focusRef : undefined}
+            aria-current={active || next ? 'step' : undefined} className={`relative grid grid-cols-[18px_minmax(0,1fr)_auto] gap-x-2 px-1.5 py-2.5 min-h-[52px] rounded-lg transition-colors duration-300 motion-reduce:transition-none ${active || next ? 'bg-primary-container/50' : ''}`}>
+            <div aria-hidden="true" className="relative flex justify-center items-start pt-[3px]">
+              {i < data.stops.length - 1 && <div className="absolute top-3 bottom-[-14px] w-[2px] rounded-full bg-outline/60 overflow-hidden">
+                <div className="w-full transition-[height] duration-700 ease-linear motion-reduce:transition-none" style={{height:`${segment*100}%`,background:'var(--trip-route)'}}/>
+              </div>}
+              <span className={`z-10 mt-0.5 flex items-center justify-center h-3 w-3 rounded-full border-2 bg-surface shrink-0 ${active || next ? 'ring-4 ring-primary-container' : ''}`}
+                style={{borderColor:passed || active || next ? 'var(--trip-route)' : 'rgb(var(--outline-variant))',backgroundColor:passed || active ? 'var(--trip-route)' : undefined}}/>
+              {progress.kind === 'between' && i === progress.from && <span className="absolute z-20 left-1/2 -translate-x-1/2 w-2.5 h-3.5 rounded-full bg-surface border-2 transition-[top] duration-700 ease-linear motion-reduce:transition-none shadow-sm"
+                style={{top:`calc(8px + ${progress.fraction * 100}% - ${progress.fraction * 2}px)`,borderColor:'var(--trip-route)'}}/>}
+            </div>
+            <div className="min-w-0">
+              <div className={`text-[12px] leading-snug break-words ${active || next ? 'font-semibold' : passed ? 'text-on-surface-variant' : 'font-medium'}`}>{stop.name}</div>
+              <div className="text-[10px] mt-0.5 text-on-surface-variant">
+                {active ? 'DI STASIUN (EST.)' : next ? 'BERIKUTNYA' : passed ? 'TERLEWATI (EST.)' : i === 0 ? 'ASAL' : i === data.stops.length-1 ? 'TUJUAN' : `Stasiun ${i+1}`}
+              </div>
+            </div>
+            <div className="text-right min-w-[76px]">
+              <div className="text-[12px] font-semibold"><Clock seconds={stop.source_seconds}/></div>
+              {stop.estimated_arrival_seconds != null && <div className="text-[10px] text-on-surface-variant mt-0.5 whitespace-nowrap">~<Clock seconds={stop.estimated_arrival_seconds}/></div>}
+            </div>
+          </li>;
+        })}
+      </ol>
+      <div className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
+        <strong className="block text-on-surface mb-0.5">Snapshot KCI {data.capture_date}</strong>
+        Waktu tebal dari sumber; ~ perkiraan tiba. Snapshot parsial, tanggal layanan belum terverifikasi. Bukan GPS langsung.
+      </div>
     </>}
   </section>;
 }

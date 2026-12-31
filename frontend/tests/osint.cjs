@@ -674,18 +674,3 @@ test('dated LRT snapshot shows operator trip detail without invented train ID or
   assert.equal(telemetry({...v,vehicle_id:'2026-12-31:lrtj:2027-01-01:a'}).lrtjSnapshot,false);
   assert.equal(telemetry({...v,schedule_effective_until:'2027-01-01'}).lrtjSnapshot,false);
 });
-
-test('station CCTV links contain only the two captured public Manggarai viewers', () => {
-  const { stationCameraViewers, filterStationCameraViewers } = load('stationCameras');
-  assert.deepEqual(stationCameraViewers.map(c => c.id), ['Manggarai-302', 'Manggarai-802']);
-  for (const c of stationCameraViewers) {
-    const url = new URL(c.url);
-    assert.equal(url.origin, 'https://cctv-stasiun.kemenhub.go.id');
-    assert.equal(url.pathname, '/stream.html');
-    assert.deepEqual([...url.searchParams], [['src', c.id]]);
-  }
-  assert.equal(filterStationCameraViewers('manggarai').length, 2);
-  assert.equal(filterStationCameraViewers('DJKA').length, 2);
-  assert.deepEqual(filterStationCameraViewers('802').map(c => c.id), ['Manggarai-802']);
-  assert.equal(filterStationCameraViewers('bekasi').length, 0);
-});

@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ChevronUp,
   Crosshair,
-  ExternalLink,
   Map as MapIcon,
   Minus,
   Moon,
@@ -34,7 +33,6 @@ import { MapTools, type Tool } from './MapTools';
 import { TransitMap } from './TransitMap';
 import { cameraLabel, cameraSummary, selectedCamera as findCamera } from '@/lib/cameras';
 import { CctvPlayerCard } from './CctvPlayerCard';
-import { filterStationCameraViewers } from '@/lib/stationCameras';
 import { API_BASE } from '@/lib/env';
 import { OpenKrlSchedule } from './OpenKrlSchedule';
 import { KciTripSchedule } from './KciTripSchedule';
@@ -402,7 +400,6 @@ export function TransitShell() {
       ),
     [cameras, q]
   );
-  const stationCameraViewers = useMemo(() => kciPreview ? [] : filterStationCameraViewers(q), [q, kciPreview]);
 
   const flyTo = useCallback((lon: number, lat: number, zoom = 15) => {
     mapRef.current?.easeTo({ center: [lon, lat], zoom, duration: 550 });
@@ -449,7 +446,7 @@ export function TransitShell() {
       : activeTab === 'halte'
       ? filteredStops.length
       : activeTab === 'cctv'
-      ? filteredCameras.length + stationCameraViewers.length
+      ? filteredCameras.length
       : 0;
 
   const activeRoute = selectedVehicle
@@ -484,11 +481,10 @@ export function TransitShell() {
 
   const drawerContent = useMemo(() => {
     if (!drawerOpen) return null;
-    const paginatedCount = activeTab === 'cctv' ? filteredCameras.length : activeResultCount;
-    const more = paginatedCount > rowLimit && (
+    const more = activeResultCount > rowLimit && (
       <button type="button" className="shrink-0 py-2 text-sm text-primary font-semibold"
         onClick={() => setRowLimit((limit) => limit + 50)}>
-        Tampilkan lebih banyak ({paginatedCount - rowLimit})
+        Tampilkan lebih banyak ({activeResultCount - rowLimit})
       </button>
     );
     return (
@@ -621,29 +617,7 @@ export function TransitShell() {
                   (cameras.length ? ' Masih menampilkan daftar sebelumnya.' : '')}
               </p>
             </div>
-            {stationCameraViewers.length > 0 && (
-              <section aria-label="CCTV stasiun" className="shrink-0 flex flex-col gap-2">
-                <div className="text-xs">
-                  <h3 className="font-semibold text-on-surface">CCTV stasiun</h3>
-                  <p className="text-on-surface-variant">Pemutar resmi DJKA dibuka di tab baru.</p>
-                </div>
-                {stationCameraViewers.map(cam => (
-                  <a key={cam.id} href={cam.url} target="_blank" rel="noopener noreferrer"
-                    className="w-full rounded-xl bg-surface-container/50 border border-outline hover:bg-surface-container px-3 py-2.5 flex items-center gap-3"
-                    aria-label={`Buka CCTV ${cam.name} di tab baru`}>
-                    <span className="w-8 h-8 rounded-lg bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
-                      <Video className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-headline text-sm font-semibold">{cam.name}</div>
-                      <div className="text-xs text-on-surface-variant">{cam.operator}</div>
-                    </div>
-                    <ExternalLink className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                  </a>
-                ))}
-              </section>
-            )}
-            {filteredCameras.length === 0 ? stationCameraViewers.length === 0 && (cameraStatus === 'ready' || cameras.length > 0) && (
+            {filteredCameras.length === 0 ? (cameraStatus === 'ready' || cameras.length > 0) && (
               <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant flex flex-col items-center gap-1.5">
                 <Video className="w-5 h-5 text-on-surface-variant/70" />
                 <span>
@@ -701,7 +675,7 @@ export function TransitShell() {
       </>
     );
   }, [drawerOpen, activeResultCount, rowLimit, searchQuery, activeTab, modeFilter, filteredRoutes,
-    routes, routeCounts, selectedRouteId, filteredStops, krlStops, stops, filteredCameras, cameras, stationCameraViewers,
+    routes, routeCounts, selectedRouteId, filteredStops, krlStops, stops, filteredCameras, cameras,
     showAllCameras, cameraStatus, desktop, flyTo, showEstimated]);
 
   return (

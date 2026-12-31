@@ -65,12 +65,14 @@ tidak ada POST atau permintaan playlist HLS HTTP. Importer menghitung jenis pesa
 yang dikenal dan jumlah frame biner tanpa mengeluarkan SDP, ICE, isi pesan, atau video.
 Kamera 102 dan 402 hanya tercatat sebagai tombol publik, belum ada bukti pemutaran pada HAR itu.
 
-## Tautan portal pada JDTrack
+## Hasil uji pemutaran Manggarai 302 dan 802
 
-Pemeriksaan kedua viewer publik Manggarai-302 dan Manggarai-802 pada 31 Desember
-2026 menghasilkan HTTP 200, tetapi header `X-Frame-Options: SAMEORIGIN` pada
-keduanya. Pemutaran langsung pada tab resmi menunjukkan video terdekode pada
-kedua kamera. JDTrack menambahkan kedua tautan di tab CCTV, bukan iframe lintas
-origin, proxy, atau URL sesi. Status live dan posisi fisik kamera tidak diklaim;
-belum tersedia koordinat per kamera yang diverifikasi. Tidak ada perubahan
-database maupun layanan CCTV yang ada.
+Pada 31 Desember 2026, kedua viewer publik memberikan HTTP 200 dengan
+X-Frame-Options: SAMEORIGIN. Browser berhasil mendekode video pada tab
+resmi. Header itu mencegah pemutar resmi dipasang sebagai iframe pada
+domain JDTrack. HAR tidak menemukan endpoint HLS HTTP stabil. Pengguna
+menginginkan pemutaran langsung di panel JDTrack, bukan tautan ke portal,
+sehingga uji tautan eksternal ditarik dari main tanpa dipromosikan.
+Aktifkan pemutar hanya setelah tersedia endpoint atau embed yang memang
+didukung untuk domain eksternal; jangan meneruskan sesi atau menghapus
+pembatas framing. Database dan layanan CCTV produksi tidak berubah.

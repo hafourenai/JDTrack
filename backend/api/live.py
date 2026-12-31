@@ -115,6 +115,21 @@ def signature(s: VehicleState) -> dict:
     return s.model_dump(mode="json", exclude={"updated_at"})
 
 
+def limit_vehicle_states(states: list[VehicleState]) -> list[VehicleState]:
+    """On an overfull KCI viewport, keep live telemetry and dated trains visible."""
+    if len(states) <= MAX_VEHICLES or not any(
+        state.schedule_provenance == "kci_snapshot_unverified" for state in states
+    ):
+        return states[:MAX_VEHICLES]
+    def priority(state: VehicleState) -> tuple[int, str]:
+        if state.source in ("live_gps", "crowd"):
+            return 0, state.vehicle_id
+        if state.schedule_provenance == "kci_snapshot_unverified":
+            return 1, state.vehicle_id
+        return 2, state.vehicle_id
+    return sorted(states, key=priority)[:MAX_VEHICLES]
+
+
 async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) -> None:
     queue = hub.register()
     if queue is None:
@@ -149,7 +164,7 @@ async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) ->
                         last_view_at = time.monotonic()
                         bbox = new_bbox
                         states = await hub.snapshot(store, bbox)
-                        limited = states[:MAX_VEHICLES]
+                        limited = limit_vehicle_states(states)
                         previous = {s.vehicle_id: signature(s) for s in limited}
                         await send({"type": "snap", "bbox": bbox, "vehicles": [
                             s.model_dump(mode="json") for s in limited], "truncated": len(states) > MAX_VEHICLES})
@@ -163,7 +178,7 @@ async def serve_live(ws: WebSocket, store: Store, hub: TickHub, version: str) ->
                     await send({"type": "tick"})
                 if bbox is not None:
                     states = await hub.snapshot(store, bbox)
-                    limited = states[:MAX_VEHICLES]
+                    limited = limit_vehicle_states(states)
                     current = {s.vehicle_id: signature(s) for s in limited}
                     changed = [s.model_dump(mode="json") for s in limited
                                if previous.get(s.vehicle_id) != current[s.vehicle_id]]

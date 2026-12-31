@@ -34,3 +34,29 @@ From PowerShell in the project root:
 ```
 
 Open http://127.0.0.1:3011 in your browser. The header says PREVIEW KCI; the local API runs on port 8011 and uses MemoryStore with the normal WebSocket protocol. Simulated vehicles are visible by default in preview only. It never connects to PostGIS or Redis and does not expose crowd sharing. Normal production settings and data are unchanged. Replay advances from the selected date/time; stop it using the process-tree commands printed by the starter. Do not deploy this local server publicly.
+
+
+## Normal application integration (explicit opt-in)
+
+Build a separate versioned snapshot directory from the sanitized HAR data and the normal static feed. This replaces only the captured Bogor/Cikarang routes; all other routes and trips remain unchanged. It refuses unmapped trips and requires explicit acceptance of partial coverage. Example:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.build_kci_overlay data/openkrl/manual_snapshots/kci-YYYY-MM-DD-HASH.json --date YYYY-MM-DD --output data/static-kci/YYYY-MM-DD --allow-partial
+```
+
+Choose a **new** output directory on each rebuild. The script does not overwrite `data/static`, query KCI, or write PostGIS. The date is a replay/selection scope, not a certified operator service date. For targeted routes, old synthetic trips are removed from the overlay, and the new trips are constrained to exactly the capture date, including an overnight tail when applicable. No weekly repetition and no historical timetable fallback is fabricated. A new capture is required for a new date. Other routes retain their normal calendars.
+
+Use the same overlay directory for both the regular API and simulator. For a local test using the usual local Redis (only if that Redis belongs to this test environment), in **two separate PowerShell terminals** set:
+
+```powershell
+$env:STATIC_DIR = (Resolve-Path 'data/static-kci/YYYY-MM-DD').Path
+$env:SIM_USE_SNAPSHOTS = '1'
+# In API terminal:
+.\.venv\Scripts\python.exe -m uvicorn backend.api.main:app --host 127.0.0.1 --port 8000
+# In simulator terminal (set the same environment first):
+.\.venv\Scripts\python.exe -m backend.workers.transit_simulator
+```
+
+Use an isolated Redis for testing; do not run a second simulator against a production Redis. In the regular map, enable **Simulasi armada**. The snapshot is labelled **Estimasi posisi - snapshot KCI** with date and partial coverage. Train numbers are shown only for matching dated snapshot vehicles; official ETA stays hidden. The station schedule panel displays a dated table derived from the same source; it remains a partial snapshot rather than confirmed departures. Other routes continue to use archived Open-KRL when available.
+
+For deliberate staging activation, set `KCI_OVERLAY_DIR` to the built directory on that host, and layer `compose.kci-snapshot.yml` after `compose.staging.yml`. This mounts the same static data read-only into both API and simulator and selects snapshot mode. Keep the existing deployment runbook, authorization, backup and review process. Do not use this override by default or publish KCI data without checking source reuse rights. Omitting the override restores the normal configuration; restart both services together on any dataset switch and allow stale simulated vehicle cache entries to expire. Neither raw HARs nor generated KCI snapshots/overlays are included in Git or Docker build context.

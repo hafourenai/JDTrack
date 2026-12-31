@@ -40,7 +40,7 @@ def test_overlay_preserves_other_line_and_does_not_repeat_weekly(tmp_path):
     assert {t["trip_id"] for t in base["trips"]} == {"old", "other"}
     assert {t["trip_id"] for t in overlay["trips"]} == {"kci:2026-12-31:123", "other"}
     assert overlay["kci_departures"]["lines"]["bogor"]["A"][0]["time"] == "10:30:00"
-    assert "B" not in overlay["kci_departures"]["lines"]["bogor"]
+    assert overlay["kci_departures"]["lines"]["bogor"]["B"] == []
     write_snapshots(overlay, tmp_path, compress_brotli=False)
     restored = load_snapshots(str(tmp_path))
     idx = ScheduleIndex(restored)
@@ -77,3 +77,37 @@ def test_fixed_trip_can_complete_after_midnight_but_cannot_recur():
     active = idx.due(after_midnight)
     assert len(active) == 1 and active[0].service_day == DAY
     assert idx.due(after_midnight + timedelta(days=7)) == []
+
+def test_normal_api_and_websocket_match_same_overlay(tmp_path):
+    from backend.api.main import create_app
+    from backend.config import Settings
+    from backend.cctv_registry import CctvRegistry
+    from backend.store import MemoryStore
+    from fastapi.testclient import TestClient
+
+    base, source = fixture()
+    overlay, _ = build_overlay(base, source, DAY, "d"*64)
+    version = write_snapshots(overlay, tmp_path, compress_brotli=False)
+    now = datetime(2026, 12, 31, 10, 31, tzinfo=WIB)
+    states = [step_trip(t, now, {}) for t in ScheduleIndex(load_snapshots(str(tmp_path))).due(now)]
+    store = MemoryStore()
+    store.flush([s for s in states if s is not None])
+    app = create_app(store, Settings(static_dir=tmp_path, cctv_mock_mode=True),
+                     cctv_registry=CctvRegistry(providers={}, cameras={}))
+    with TestClient(app) as client:
+        meta = client.get("/api/meta").json()
+        assert meta["static_version"] == version and meta["active_vehicles"] == 2
+        patterns = client.get(f"/api/static/patterns-{version}.json").json()["patterns"]
+        ids = {p["pattern_id"] for p in patterns}
+        board = client.get("/api/openkrl/bogor/A").json()
+        assert board["metadata"]["source"] == "kci_snapshot"
+        assert board["departures"]["weekday"][0]["train_id"] == "123"
+        with client.websocket_connect("/api/live") as ws:
+            assert ws.receive_json()["type"] == "hello"
+            assert ws.receive_json()["type"] == "feed"
+            ws.send_json({"type": "view", "bbox": [106.7, -6.3, 106.9, -6.1], "zoom": 12})
+            msg = ws.receive_json()
+            assert msg["type"] == "snap"
+            kci = next(v for v in msg["vehicles"] if v["schedule_provenance"] == "kci_snapshot_unverified")
+            assert kci["train_number"] == "123"
+            assert kci["pattern_id"] in ids and kci["is_estimated"]

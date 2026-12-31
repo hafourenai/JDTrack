@@ -69,7 +69,7 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
   const credit = vehicle.schedule_attribution || (tj ? 'PT Transportasi Jakarta' : '');
   const license = vehicle.schedule_license || (tj ? 'CC BY 4.0' : '');
   if (credit) notice += ' ' + credit + (license ? ' (' + license + ')' : '');
-  return {realtime, isSimulated, scheduleVerified, label, notice,
+  return {realtime, isSimulated, scheduleVerified, kciSnapshot: Boolean(kciSnapshot || kciPreview), label, notice,
     trainNumber: realtime || scheduleVerified || kciPreview || kciSnapshot ? vehicle.train_number?.trim() || undefined : undefined};
 }
 

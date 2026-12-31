@@ -50,3 +50,31 @@ def test_endpoint_normalization_rejection_and_no_network(monkeypatch):
         assert client.get("/api/openkrl/cikarang/KAT").json()["openkrl_station_id"] is None
         for path in ("unknown/BOO", "bogor/UNKNOWN", "bogor/..%2FBOO"):
             assert client.get("/api/openkrl/" + path).status_code == 404
+
+
+
+def test_date_snapshot_board_overrides_only_selected_line(tmp_path):
+    version = "a" * 16
+    filename = f"kci_departures-{version}.json"
+    (tmp_path / "manifest.json").write_text(json.dumps({"version": version, "files": {"kci_departures": filename}}))
+    (tmp_path / filename).write_text(json.dumps({
+        "source": "kci_snapshot", "capture_date": "2026-12-31", "partial": True,
+        "lines": {"bogor": {"NMO": [{"time": "10:30:00", "service_seconds": 37800,
+                                    "train_id": "123", "dest": "Jakarta Kota", "route": "bogor"}]}}}))
+    app = FastAPI()
+    app.include_router(create_openkrl_router(tmp_path))
+    with TestClient(app) as client:
+        data = client.get("/api/openkrl/bogor/NMO").json()
+        assert data["metadata"]["source"] == "kci_snapshot"
+        assert data["metadata"]["capture_date"] == "2026-12-31"
+        assert data["metadata"]["partial"] and data["metadata"]["station_observed"]
+        assert data["available_day_types"] == ["weekday"]
+        assert data["departures"]["weekday"][0]["train_id"] == "123"
+        assert data["departures"]["saturday"] == []
+        missing = client.get("/api/openkrl/bogor/BOO").json()
+        assert not missing["metadata"]["station_observed"]
+        assert missing["departures"]["weekday"] == []
+        assert client.get("/api/openkrl/bogor/INVALID").status_code == 404
+        archive = client.get("/api/openkrl/cikarang/KAT").json()
+        assert archive["openkrl_station_id"] is None
+        assert archive["metadata"]["captures"]["weekday"] == "2026-10-12"

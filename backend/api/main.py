@@ -255,7 +255,7 @@ def create_app(
     app.state.cctv_registry = registry
     app.include_router(create_osint_router())
     app.include_router(create_bmkg_router())
-    app.include_router(create_openkrl_router())
+    app.include_router(create_openkrl_router(settings.static_dir))
     app.include_router(
         create_cctv_router(
             store, registry, mock_mode=settings.cctv_mock_mode, fetcher=cctv_fetcher, settings=settings

@@ -1,7 +1,9 @@
-"""Local, read-only Open-KRL station departures."""
+"""Local, read-only archive and date-scoped KCI station departures."""
+from datetime import date
 import json
 from functools import lru_cache
 from pathlib import Path
+import re
 
 from fastapi import APIRouter, HTTPException
 
@@ -14,8 +16,32 @@ def load_bundle():
     return json.loads(DATA_PATH.read_text(encoding="utf-8"))
 
 
-def create_openkrl_router():
+def load_kci_snapshot_board(static_dir: Path | None):
+    if static_dir is None:
+        return None
+    manifest_path = static_dir / "manifest.json"
+    if not manifest_path.is_file():
+        return None
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    filename = manifest.get("files", {}).get("kci_departures")
+    if filename is None:
+        return None
+    version = manifest.get("version", "")
+    if not re.fullmatch(r"[a-f0-9]{16}", version) or filename != f"kci_departures-{version}.json":
+        raise ValueError("Invalid KCI snapshot board manifest")
+    board = json.loads((static_dir / filename).read_text(encoding="utf-8"))
+    if (board.get("source") != "kci_snapshot" or board.get("partial") is not True
+            or not isinstance(board.get("lines"), dict)):
+        raise ValueError("Invalid KCI snapshot board")
+    capture = date.fromisoformat(board["capture_date"])
+    if capture.isoformat() != board["capture_date"]:
+        raise ValueError("Invalid KCI capture date")
+    return board
+
+
+def create_openkrl_router(static_dir: Path | None = None):
     router = APIRouter()
+    snapshot = load_kci_snapshot_board(static_dir)
 
     @router.get("/api/openkrl/{line}/{station}")
     def schedule(line: str, station: str):
@@ -23,6 +49,25 @@ def create_openkrl_router():
         station = station.strip().upper()
         if line not in LINES:
             raise HTTPException(404, "Unknown KRL line")
+        # The exact dated partial snapshot wins only on its explicitly selected
+        # lines. Never fill gaps with mismatched historical Open-KRL rows.
+        if snapshot is not None and line in snapshot["lines"]:
+            capture = snapshot["capture_date"]
+            weekday = date.fromisoformat(capture).weekday()
+            day_type = "saturday" if weekday == 5 else "sunday" if weekday == 6 else "weekday"
+            rows = snapshot["lines"][line].get(station)
+            if rows is None and station not in load_bundle()["lines"].get(line, {}):
+                raise HTTPException(404, "Unknown KRL station")
+            return {
+                "metadata": {"source": "kci_snapshot", "capture_date": capture,
+                             "partial": True, "station_observed": rows is not None,
+                             "captures": {day: capture if day == day_type else None
+                                          for day in ("weekday", "saturday", "sunday")}},
+                "line": line, "station": station, "openkrl_station_id": station,
+                "available_day_types": [day_type],
+                "departures": {day: (rows or []) if day == day_type else []
+                               for day in ("weekday", "saturday", "sunday")},
+            }
         bundle = load_bundle()
         item = bundle["lines"][line].get(station)
         if item is None:

@@ -170,3 +170,14 @@ def test_cors_normalizes_literal_origins_and_warns_on_patterns(caplog) -> None:
             assert "access-control-allow-origin" not in response.headers
     assert sum("CORS_ORIGINS" in r.message and "CORS_ORIGIN_REGEX" in r.message
                for r in caplog.records if r.levelname == "WARNING") == 2
+
+def test_overfull_kci_viewport_keeps_live_and_dated_rail(monkeypatch):
+    from backend.api.live import limit_vehicle_states
+    monkeypatch.setattr("backend.api.live.MAX_VEHICLES", 2)
+    a = vehicle().model_copy(update={"vehicle_id": "a-bus"})
+    b = vehicle().model_copy(update={"vehicle_id": "b-bus"})
+    train = vehicle().model_copy(update={"vehicle_id": "z-kci", "schedule_provenance": "kci_snapshot_unverified"})
+    live = vehicle().model_copy(update={"vehicle_id": "zz-live", "source": "live_gps"})
+    assert [s.vehicle_id for s in limit_vehicle_states([a,b,train,live])] == ["zz-live","z-kci"]
+    # Ordinary feeds retain existing stable ordering.
+    assert [s.vehicle_id for s in limit_vehicle_states([a,b,live])] == ["a-bus","b-bus"]

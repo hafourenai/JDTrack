@@ -568,7 +568,7 @@ export function TransitShell() {
 
         {activeTab === 'halte' && (
           <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
-            <OpenKrlSchedule stopsByLine={krlStops} />
+            <OpenKrlSchedule stopsByLine={krlStops} usesKciSnapshot={routes.some(route => route.schedule_provenance === 'kci_snapshot_unverified')} />
             {filteredStops.length === 0 ? (
               <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
                 {stops.length === 0
@@ -928,7 +928,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="font-mono text-xs text-on-surface-variant">
-                    {trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.kciSnapshot ? 'Estimasi snapshot KCI' : trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>

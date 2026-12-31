@@ -64,6 +64,9 @@ def build_overlay(base: dict, source: dict, capture_day: date, digest: str) -> t
         rows = itinerary[trip["trip_id"]]["rows"]
         seconds = service_seconds(rows)
         line = trip["route_id"].split(":")[1].lower()
+        for row in rows:
+            station = station_code(row["station_id"]).split(":")[1]
+            boards[line].setdefault(station, [])
         for row, sec in zip(rows[:-1], seconds[:-1]):
             station = station_code(row["station_id"]).split(":")[1]
             boards[line].setdefault(station, []).append({

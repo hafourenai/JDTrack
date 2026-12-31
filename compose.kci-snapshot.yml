@@ -1,0 +1,13 @@
+# Explicitly layered on compose.staging.yml; never run as the default compose.
+services:
+  api:
+    environment:
+      STATIC_DIR: /app/data/static
+    volumes:
+      - ${KCI_OVERLAY_DIR:?Set KCI_OVERLAY_DIR to a built local snapshot directory}:/app/data/static:ro
+  transit_simulator:
+    environment:
+      SIM_USE_SNAPSHOTS: "1"
+      STATIC_DIR: /app/data/static
+    volumes:
+      - ${KCI_OVERLAY_DIR:?Set KCI_OVERLAY_DIR to a built local snapshot directory}:/app/data/static:ro

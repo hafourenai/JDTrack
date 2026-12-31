@@ -59,7 +59,7 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
     if (!kciSnapshot) notice += ' Nomor KA disembunyikan karena tanggal snapshot tidak cocok.';
   }
   const lrtjSnapshot = kind === 'lrtj_snapshot_unverified' && isSimulated && validDate(capturedDay) &&
-    vehicle.schedule_effective_until === capturedDay && vehicle.vehicle_id?.startsWith(capturedDay + ':lrtj:');
+    vehicle.schedule_effective_until === capturedDay && vehicle.vehicle_id?.startsWith(capturedDay + ':lrtj:' + capturedDay + ':');
   if (kind === 'lrtj_snapshot_unverified') {
     label = 'Perkiraan posisi dari jadwal LRT Jakarta';
     notice = 'Jadwal operator ditangkap ' + (capturedDay || 'tanpa tanggal') + '; hari layanan belum dipastikan. Bukan GPS.';

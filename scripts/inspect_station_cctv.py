@@ -199,10 +199,46 @@ def station_html(resp: dict) -> str | None:
     return None
 
 
+# Only known protocol labels, never SDP, ICE candidates, payloads or media.
+WS_TYPES = {'mse', 'hls', 'mjpeg', 'webrtc', 'webrtc/offer', 'webrtc/answer',
+            'webrtc/candidate', 'error', 'ping', 'pong', 'streams'}
+
+
+def websocket_frame_counts(entry: dict) -> Counter:
+    counts = Counter()
+    frames = entry.get('_webSocketMessages', [])
+    if not isinstance(frames, list):
+        return counts
+    for frame in frames:
+        if not isinstance(frame, dict):
+            continue
+        direction = frame.get('type')
+        if direction not in ('send', 'receive'):
+            direction = 'other'
+        kind = 'other_frame'
+        opcode = frame.get('opcode')
+        if opcode == 2:
+            kind = 'binary'
+        elif opcode == 1:
+            kind = 'text'
+            data = frame.get('data')
+            if isinstance(data, str) and len(data) <= 65536:
+                try:
+                    message = json.loads(data)
+                    label = message.get('type') if isinstance(message, dict) else None
+                    if isinstance(label, str) and label in WS_TYPES:
+                        kind = label
+                except (ValueError, TypeError):
+                    pass
+        counts[(direction, kind)] += 1
+    return counts
+
+
 def inspect_hars(hars) -> dict:
     # First discover advertised public labels from captured HTML. Only such IDs
     # may be correlated with a viewer request or WS handshake in the same HAR.
     counts, evidence = Counter(), Counter()
+    frames_by_camera = {}
     cameras = {}
     public_pages, html_pages = set(), set()
     for har in hars:
@@ -264,6 +300,8 @@ def inspect_hars(hars) -> dict:
             for key in advertised:
                 if key[2] == ids[0]:
                     evidence[(key, category, status)] += 1
+                    if category == 'websocket':
+                        frames_by_camera.setdefault(key, Counter()).update(websocket_frame_counts(entry))
     inventory_rows = []
     for station in sorted(public_pages):
         rows = []
@@ -273,13 +311,15 @@ def inspect_hars(hars) -> dict:
             observations = [dict(kind=kind, status=status, count=n)
                             for (observed_key, kind, status), n in sorted(evidence.items(), key=lambda item: str(item[0]))
                             if observed_key == key]
-            rows.append({**row, 'observations': observations})
+            frames = [dict(direction=direction, kind=kind, count=n)
+                      for (direction, kind), n in sorted(frames_by_camera.get(key, {}).items())]
+            rows.append({**row, 'observations': observations, 'websocket_frames': frames})
         inventory_rows.append({'station': station, 'captured_public_html': station in html_pages,
                                'camera_count': len(rows), 'cameras': rows})
     return {'station_pages': sorted(public_pages), 'station_inventory': inventory_rows,
             'observations': [dict(kind=a, method=b, status=c, count=n)
                              for (a,b,c),n in sorted(counts.items(),key=lambda v:str(v[0]))],
-            'notice':'Offline only. Public labels/viewer URLs only from captured station HTML; HLS URLs may be temporary/session-bound and are not exported. No requests replayed.'}
+            'notice':'Offline only. Public labels/viewer URLs only from captured station HTML; WebSocket frame types/counts only; HLS URLs may be temporary/session-bound and are not exported. No requests replayed.'}
 
 
 def inspect_har(har: dict) -> dict:

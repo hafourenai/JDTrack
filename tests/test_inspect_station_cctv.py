@@ -99,3 +99,21 @@ def test_har_missing_html_does_not_invent_camera_labels(tmp_path):
     path=cctv.save_har_report(result,tmp_path)
     assert json.loads(path.read_text(encoding='utf-8'))==result
     assert cctv.save_har_report(result,tmp_path)==path
+
+def test_ws_frames_report_only_negotiation_types_and_binary_counts():
+    frames = [
+        {'type': 'send', 'opcode': 1, 'data': '{"type":"webrtc/offer","value":"PRIVATE_SDP"}'},
+        {'type': 'receive', 'opcode': 1, 'data': '{"type":"mse","value":"PRIVATE_MEDIA"}'},
+        {'type': 'receive', 'opcode': 2, 'data': 'PRIVATE_BINARY'},
+        {'type': 'receive', 'opcode': 1, 'data': '{"type":"PRIVATE_LABEL","value":"PRIVATE"}'},
+    ]
+    har = {'log': {'entries': [
+        {'request': {'url': cctv.ORIGIN+cctv.STATION_PATH+'gambir', 'method':'GET'},
+         'response': {'status': 200, 'content': {'mimeType':'text/html','text':HTML}}},
+        {'request': {'url': 'wss://'+cctv.HOST+'/api/ws?src=Gambir-1','method':'GET'},
+         'response': {'status':101, 'content':{}}, '_webSocketMessages':frames},
+    ]}}
+    result=cctv.inspect_har(har)
+    first=result['station_inventory'][0]['cameras'][0]
+    assert {f['kind'] for f in first['websocket_frames']}=={'webrtc/offer','mse','binary','text'}
+    assert 'PRIVATE' not in json.dumps(result)

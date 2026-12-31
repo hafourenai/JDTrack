@@ -57,3 +57,10 @@ terekam, tampilkan status request tanpa menebak kamera. Status HLS/POST dilapork
 tanpa mengekspor URL playlist sementara, token, cookie, body, atau data sesi.
 Laporan JSON tersanitasi otomatis ditulis sebagai file hash baru di `.tmp/station-cctv-captures/`.
 Tidak ada request tambahan, replay, perubahan database, atau perekaman video.
+
+
+Capture Manggarai pertama mencatat viewer 302 dan 802, masing-masing HTTP 200 dan WebSocket 101.
+HAR Chrome itu juga menyertakan pesan negosiasi MSE dan WebRTC serta frame biner media;
+tidak ada POST atau permintaan playlist HLS HTTP. Importer menghitung jenis pesan protokol
+yang dikenal dan jumlah frame biner tanpa mengeluarkan SDP, ICE, isi pesan, atau video.
+Kamera 102 dan 402 hanya tercatat sebagai tombol publik, belum ada bukti pemutaran pada HAR itu.

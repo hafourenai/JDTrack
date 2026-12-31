@@ -90,3 +90,43 @@ test('close map zoom reveals cab light without implying a carriage count', () =>
   assert.equal(details.filter(d=>d.kind==='headlight').length,1);
   assert.equal(details.filter(d=>d.kind==='windscreen').length,1);
 });
+
+
+test('LRT Jakarta uses a shorter standard two-car LRV visual, not verified trip metadata', () => {
+  const lrt = {route_id:'LRTJ:S',car_count:10,car_count_verified:false,car_length_m:20};
+  const commuter = {route_id:'KRL:BOGOR',car_count:10,car_count_verified:false};
+  for (const z of [12,15,18,19]) {
+    const a = lib.trainFormation(1300,pts,lrt,z);
+    const b = lib.trainFormation(1300,pts,commuter,z);
+    assert.equal(a.style,'lrtj');
+    assert.equal(a.cars.length,z>=13.5?2:0);
+    assert.equal(b.cars.length,0);
+    assert.ok(a.front-a.rear < b.front-b.rear);
+    assert.deepEqual(a,lib.trainFormation(1300,pts,{route_id:'LRTJ:S'},z));
+  }
+  assert.equal(lrt.car_count_verified,false);
+  assert.equal(lib.trainFormation(1300,pts,{...lrt,car_count:4,car_count_verified:true},18).cars.length,4);
+});
+
+test('MRT and LRT Jabodebek have medium symbolic silhouettes without invented counts', () => {
+  const props = route_id=>lib.trainFormation(1300,pts,{route_id},18);
+  const length = v=>v.front-v.rear;
+  assert.ok(length(props('KRL:BOGOR'))>length(props('MRT:NS')));
+  assert.ok(length(props('MRT:NS'))>length(props('LRT:CB')));
+  assert.ok(length(props('LRT:CB'))>length(props('LRTJ:S')));
+  assert.equal(props('MRT:NS').cars.length,0);
+  assert.equal(props('LRT:CB').cars.length,0);
+});
+
+test('mode-specific train style expressions are valid MapLibre paint', () => {
+  const { createPropertyExpression, latest } = require('@maplibre/maplibre-gl-style-spec');
+  for (const key of ['line-width','line-offset']) {
+    const expression = ['interpolate',['linear'],['zoom'],13,lib.trainWidth(5),19,lib.trainWidth(10)];
+    const parsed=createPropertyExpression(expression,latest.paint_line[key]);
+    assert.equal(parsed.result,'success',JSON.stringify(parsed.value));
+    const evaluate=train_style=>parsed.value.evaluate({zoom:19},{type:'LineString',properties:{train_style}});
+    assert.equal(evaluate('lrtj'),8);
+    assert.equal(evaluate('commuter'),10);
+  }
+  assert.equal(createPropertyExpression(lib.trainRoof,latest.paint_line['line-color']).result,'success');
+});

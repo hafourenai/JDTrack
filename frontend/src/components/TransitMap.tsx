@@ -10,7 +10,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainFormation, trainRoofDetails, railWake, sampleBus,
+  trainFormation, trainRoofDetails, trainWidth, trainRoof, railWake, sampleBus,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -598,7 +598,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': 0.18,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 13, 13, 17, 16, 24, 19, 48],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(13), 13, trainWidth(17), 16, trainWidth(24), 19, trainWidth(48)],
         },
       });
 
@@ -610,7 +610,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#101827' : '#FFFFFF',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 7.8, 13, 10.8, 16, 14.8, 19, 30],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(7.8), 13, trainWidth(10.8), 16, trainWidth(14.8), 19, trainWidth(30)],
           'line-opacity': 0.95,
         },
       });
@@ -624,7 +624,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 5.6, 13, 8.4, 16, 12, 19, 26],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(5.6), 13, trainWidth(8.4), 16, trainWidth(12), 19, trainWidth(26)],
         },
       });
       map.addLayer({
@@ -636,7 +636,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 9, 16, 12, 19, 26],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, trainWidth(9), 16, trainWidth(12), 19, trainWidth(26)],
         },
       });
       // The silver roof overlays the route-colored side band; the dark front
@@ -646,8 +646,8 @@ export function TransitMap({
         filter: ['==', ['get', 'formation_part'], 'silhouette'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#DCE2E8',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.8, 13, 5.5, 16, 8.2, 19, 18],
+          'line-color': trainRoof,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(3.8), 13, trainWidth(5.5), 16, trainWidth(8.2), 19, trainWidth(18)],
         },
       });
       map.addLayer({
@@ -655,8 +655,8 @@ export function TransitMap({
         filter: ['==', ['get', 'formation_part'], 'coach'],
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
-          'line-color': '#DCE2E8',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 6, 16, 8.2, 19, 18],
+          'line-color': trainRoof,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, trainWidth(6), 16, trainWidth(8.2), 19, trainWidth(18)],
         },
       });
       for (const side of [-1, 1]) {
@@ -667,8 +667,8 @@ export function TransitMap({
           paint: {
             'line-color': '#354255',
             'line-opacity': 0.86,
-            'line-width': ['interpolate', ['linear'], ['zoom'], 17, 1.6, 19, 2.8],
-            'line-offset': ['interpolate', ['linear'], ['zoom'], 17, side * 5.4, 19, side * 10.5],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 17, trainWidth(1.6), 19, trainWidth(2.8)],
+            'line-offset': ['interpolate', ['linear'], ['zoom'], 17, trainWidth(side * 5.4), 19, trainWidth(side * 10.5)],
             'line-dasharray': [2.5, 2],
           },
         });
@@ -679,7 +679,7 @@ export function TransitMap({
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': '#8796A5',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.2, 2.7, 16, 4.7, 19, 11],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.2, trainWidth(2.7), 16, trainWidth(4.7), 19, trainWidth(11)],
         },
       });
       map.addLayer({
@@ -688,7 +688,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#263449',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, 3.1, 13, 4.1, 16, 6.5, 19, 16],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, trainWidth(3.1), 13, trainWidth(4.1), 16, trainWidth(6.5), 19, trainWidth(16)],
         },
       });
       map.addLayer({
@@ -981,21 +981,21 @@ export function TransitMap({
                 ...properties, train_number: telemetry(v).trainNumber,
                 route_short_name: route?.short_name, headsign: v.headsign,
                 train_label: trainLabel(telemetry(v).trainNumber, route?.short_name),
-                formation_part: cars.length ? 'outline' : 'silhouette',
+                formation_part: cars.length ? 'outline' : 'silhouette', train_style: formation.style,
               },
             });
             for (const car of cars) {
               trainFeatures.push({
                 type: 'Feature',
                 geometry: { type: 'LineString', coordinates: car },
-                properties: { ...properties, formation_part: 'coach' },
+                properties: { ...properties, formation_part: 'coach', train_style: formation.style },
               });
             }
             for (const detail of trainRoofDetails(pts, formation, zoom)) {
               trainFeatures.push({
                 type: 'Feature',
                 geometry: { type: 'LineString', coordinates: detail.coordinates },
-                properties: { roof_detail: detail.kind },
+                properties: { roof_detail: detail.kind, train_style: formation.style },
               });
             }
             trainPending ||= active;

@@ -1,3 +1,4 @@
+import type { ExpressionSpecification } from 'maplibre-gl';
 import type { PatternPoint, VehicleState } from '@/types/transit';
 
 export interface AnimatedVehicle {
@@ -191,24 +192,42 @@ export function trainExtent(
   return { rear, front: rear + length };
 }
 
+export const trainWidth = (width: number): ExpressionSpecification =>
+  ['case', ['==', ['get', 'train_style'], 'lrtj'], width * 0.8, width];
+export const trainRoof: ExpressionSpecification =
+  ['case', ['==', ['get', 'train_style'], 'lrtj'], '#F5F4F0', '#DCE2E8'];
+
 export function trainFormation(
   head: number, pts: PatternPoint[],
-  formation: Pick<VehicleState, 'car_count' | 'car_count_verified' | 'car_length_m'>,
+  formation: Pick<VehicleState, 'car_count' | 'car_count_verified' | 'car_length_m'> & Partial<Pick<VehicleState, 'route_id'>>,
   zoom: number,
 ) {
+  const style = formation.route_id?.startsWith('LRTJ:') ? 'lrtj'
+    : formation.route_id?.startsWith('MRT:') ? 'mrt'
+    : formation.route_id?.startsWith('LRT:') ? 'lrt' : 'commuter';
   const raw = formation.car_count;
-  const count = formation.car_count_verified === true && typeof raw === 'number' &&
+  const confirmedCount = formation.car_count_verified === true && typeof raw === 'number' &&
     Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : null;
+  // Service-type illustration, not a verified trip assignment. LRT Jakarta's
+  // rolling-stock specification defines one articulated LRV as two 15m cars:
+  // https://www.demo.lrtjakarta.co.id/modules/laporan/file/5c11e6b1703ac.pdf
+  // The 28 Dec 2026 DKI release still lists 270 passengers per trainset:
+  // https://www.jakarta.go.id/siaran-pers/7354-SP-HMS-12-2026
+  const count = confirmedCount ?? (style === 'lrtj' ? 2 : null);
   const scale = 77_800 / 2 ** zoom;
   const detailed = count !== null && zoom >= 13.5;
   const met = formation.car_length_m;
-  const carriageMeters = typeof met === 'number' && Number.isFinite(met) && met > 0 ? met : 20;
+  const carriageMeters = style === 'lrtj' && confirmedCount === null ? 15
+    : typeof met === 'number' && Number.isFinite(met) && met > 0 ? met : 20;
   // Unknown formations use a readable, stylized silhouette, not an inferred length in meters.
-  const neutralPixels = Math.max(28, Math.min(56, 28 + (zoom - 11) * 5.6))
-    + Math.max(0, Math.min(124, (zoom - 16) * 42));
+  const lengthFactor = style === 'mrt' ? 0.76 : style === 'lrt' ? 0.66 : 1;
+  const neutralPixels = (Math.max(28, Math.min(56, 28 + (zoom - 11) * 5.6))
+    + Math.max(0, Math.min(124, (zoom - 16) * 42))) * lengthFactor;
   const detailScale = Math.max(1, Math.min(2.2, 1 + (zoom - 16) * 0.4));
   const bounds: readonly [number, number] = count === null
-    ? [neutralPixels, neutralPixels] : detailed ? [6.8 * count * detailScale, 11 * count * detailScale] : [2.5 * count, 4 * count];
+    ? [neutralPixels, neutralPixels] : style === 'lrtj'
+      ? detailed ? [10 * count * detailScale, 15 * count * detailScale] : [8 * count, 11 * count]
+      : detailed ? [6.8 * count * detailScale, 11 * count * detailScale] : [2.5 * count, 4 * count];
   const meters = count === null ? neutralPixels * scale : count * carriageMeters;
   const {rear, front} = trainExtent(head, pts, meters, zoom, bounds);
   const coordinates = slicePatternSegment(pts, rear, front);
@@ -225,7 +244,7 @@ export function trainFormation(
       }
     }
   }
-  return {rear, front, coordinates, cars: count !== null && cars.length === count ? cars : []};
+  return {rear, front, coordinates, style, cars: count !== null && cars.length === count ? cars : []};
 }
 
 export function trainRoofDetails(

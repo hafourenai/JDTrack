@@ -76,7 +76,9 @@ function formatClockFromSec(sec: number): string {
 }
 
 function formatTrainTitle(v: VehicleState, fallbackTitle: string): string {
-  const no = telemetry(v).trainNumber;
+  const trust = telemetry(v);
+  if (trust.lrtjSnapshot) return 'LRT Jakarta';
+  const no = trust.trainNumber;
   if (!no) return fallbackTitle;
   const isRail = v.mode_category === 'rail';
   if (!isRail) return `${fallbackTitle} · ${no}`;

@@ -5,7 +5,9 @@ from functools import lru_cache
 from pathlib import Path
 import re
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+
+from backend.api.kci_trip import load_trip_details
 
 DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "openkrl" / "schedule.json"
 LINES = frozenset(("bogor", "cikarang", "rangkasbitung", "tangerang"))
@@ -42,6 +44,19 @@ def load_kci_snapshot_board(static_dir: Path | None):
 def create_openkrl_router(static_dir: Path | None = None, *, allow_archived: bool = True):
     router = APIRouter()
     snapshot = load_kci_snapshot_board(static_dir)
+
+    @lru_cache(maxsize=1)
+    def trip_details():
+        if snapshot is None or static_dir is None:
+            return {}
+        return load_trip_details(static_dir, snapshot["capture_date"])
+
+    @router.get("/api/kci/trip")
+    def kci_trip(vehicle_id: str = Query(max_length=200)):
+        item = trip_details().get(vehicle_id)
+        if item is None:
+            raise HTTPException(404, "No matching dated KCI itinerary")
+        return item
 
     @router.get("/api/openkrl/{line}/{station}")
     def schedule(line: str, station: str):

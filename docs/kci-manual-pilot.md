@@ -69,3 +69,20 @@ A first timestamp such as 00:17 is ambiguous: it can mean the civil capture date
 ## Active timetable audit (31 December)
 
 Normal API/worker processes now enforce the strict schedule policy by default. See `docs/timetable-audit-2026-12-31.md` for the dated evidence and exclusions. Build the current local audited bundle at a new directory such as `data/static-kci/2026-12-31-audited`. The result has 579 capture-scoped KCI trips; the 36,294 unreviewed baseline trips are not part of its active timetable. If the audited overlay is not mounted, the production worker will not simulate the old unverified KRL/MRT/LRT/TJ schedules; existing real GPS and crowd telemetry remain eligible. Historical static rest files are not published by the normal API. Never copy the raw HAR or reviewed local data to a public repository.
+
+## Itinerary inspector and formation evidence
+
+Both the vehicle inspector and snapshot station departure board can open the
+date-scoped trip details. The normal API endpoint is
+/api/kci/trip?vehicle_id=<exact WebSocket vehicle_id>; it reads only an
+audited mounted KCI bundle and rejects unmatched dates and legacy trips.
+The source timestamp at every captured station is displayed unchanged (WIB,
+with +1 day markers for overnight service). Intermediate arrivals labelled
+~ are model estimates derived from available dwell time, not an independently
+published KCI arrival time or GPS-based ETA.
+
+The 31 December KCI snapshot does not contain the actual number of cars.
+The former ten-car placeholder is not evidence. The map uses a compact
+unsegmented train symbol for unverified formations and distinct separated
+car shapes when a future trip has an explicitly verified car_count. Do not
+assign a count by train number, route or educated guess.

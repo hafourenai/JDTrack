@@ -64,7 +64,8 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
     label = 'Preview lokal - snapshot jadwal KCI';
     notice = 'Nomor KA dari snapshot; layanan tanggal ini belum terverifikasi. Posisi, waktu berhenti, dan kecepatan merupakan estimasi.';
   }
-  if (isSimulated && !scheduleVerified) notice += ' Jam tiba dan ETA disembunyikan.';
+  if (kciSnapshot) notice += ' Rincian waktu snapshot tersedia; ETA langsung tidak tersedia.';
+  else if (isSimulated && !scheduleVerified) notice += ' Jam tiba dan ETA disembunyikan.';
   const tj = kind === 'gtfs_unverified' && vehicle.route_id?.startsWith('TJ:');
   const credit = vehicle.schedule_attribution || (tj ? 'PT Transportasi Jakarta' : '');
   const license = vehicle.schedule_license || (tj ? 'CC BY 4.0' : '');

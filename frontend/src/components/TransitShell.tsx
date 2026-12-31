@@ -35,6 +35,7 @@ import { cameraLabel, cameraSummary, selectedCamera as findCamera } from '@/lib/
 import { CctvPlayerCard } from './CctvPlayerCard';
 import { API_BASE } from '@/lib/env';
 import { OpenKrlSchedule } from './OpenKrlSchedule';
+import { KciTripSchedule } from './KciTripSchedule';
 import type { CctvCamera, NavTab, VehicleSource, VehicleState } from '@/types/transit';
 
 const SOURCE_META: Record<
@@ -928,7 +929,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="font-mono text-xs text-on-surface-variant">
-                    {trust?.kciSnapshot ? 'Estimasi snapshot KCI' : trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.kciSnapshot ? 'Estimasi snapshot KCI' : trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>
@@ -945,7 +946,7 @@ export function TransitShell() {
             </header>
 
             <section aria-label="Arah" className="text-xs">
-              {trust?.isSimulated && !trust.scheduleVerified && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
+              {trust?.isSimulated && !trust.scheduleVerified && !trust.kciSnapshot && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
               {(trip.origin || trip.destination) && (
                 <div className="flex items-center gap-2 border-y border-outline py-2">
                   {trip.origin && <div className="flex-1">Asal<strong className="block">{trip.origin}</strong></div>}
@@ -979,6 +980,8 @@ export function TransitShell() {
                 )}
               </ol>
             </section>
+
+            {trust?.kciSnapshot && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id} vehicleId={selectedVehicle.vehicle_id} />}
 
             <div className="flex flex-col gap-1.5">
               <button

@@ -59,3 +59,25 @@ test('unverified train silhouettes get longer and stay unsegmented as map zoom i
   assert.ok(visualAt(15) >= 50);
   assert.ok(visualAt(18) <= 56 + 1e-6);
 });
+
+
+test('illustrative train roof preserves unknown consist and keeps details zoom-aware', () => {
+  const unknown = lib.trainFormation(1300, pts, {car_count: 10, car_count_verified: false}, 15);
+  assert.equal(unknown.cars.length, 0);
+  const details = lib.trainRoofDetails(pts, unknown, 15);
+  assert.deepEqual(details.map(d=>d.kind), ['windscreen','vent','vent']);
+  assert.ok(details.every(d=>d.coordinates.length >= 2));
+  const wide = lib.trainFormation(1300, pts, {}, 11);
+  assert.deepEqual(lib.trainRoofDetails(pts, wide, 11), []);
+});
+
+test('verified coach roof has one windscreen with vents contained along the formation', () => {
+  for (const n of [8,10,12]) {
+    const visual = lib.trainFormation(1300, pts, {car_count: n, car_count_verified: true, car_length_m: 20}, 15);
+    const details = lib.trainRoofDetails(pts, visual, 15);
+    assert.equal(visual.cars.length,n);
+    assert.equal(details.filter(d=>d.kind==='windscreen').length, 1);
+    assert.equal(details.filter(d=>d.kind==='vent').length, n);
+    for (const d of details) assert.ok(d.coordinates.length>=2);
+  }
+});

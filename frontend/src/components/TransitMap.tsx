@@ -10,7 +10,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainFormation, railWake, sampleBus,
+  trainFormation, trainRoofDetails, railWake, sampleBus,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -597,8 +597,8 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-opacity': 0.28,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 12, 13, 16, 16, 22],
+          'line-opacity': 0.18,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 13, 13, 17, 16, 24],
         },
       });
 
@@ -609,8 +609,8 @@ export function TransitMap({
         filter: ['all', ['has', 'vehicle_id'], ['!=', ['get', 'formation_part'], 'coach']],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': isDark ? '#11192C' : '#FFFFFF',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 5.6, 13, 7.8, 16, 11],
+          'line-color': isDark ? '#101827' : '#FFFFFF',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 7.8, 13, 10.8, 16, 14.8],
           'line-opacity': 0.95,
         },
       });
@@ -624,7 +624,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.0, 13, 4.8, 16, 7.6],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 5.6, 13, 8.4, 16, 12],
         },
       });
       map.addLayer({
@@ -636,7 +636,45 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 5, 16, 7.6],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 9, 16, 12],
+        },
+      });
+      // The silver roof overlays the route-colored side band; the dark front
+      // glazing and roof equipment are separate, track-aligned details.
+      map.addLayer({
+        id: 'trains-roof', type: 'line', source: 'trains-src',
+        filter: ['==', ['get', 'formation_part'], 'silhouette'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#DCE2E8',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.8, 13, 5.5, 16, 8.2],
+        },
+      });
+      map.addLayer({
+        id: 'trains-coach-roof', type: 'line', source: 'trains-src',
+        filter: ['==', ['get', 'formation_part'], 'coach'],
+        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        paint: {
+          'line-color': '#DCE2E8',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 6, 16, 8.2],
+        },
+      });
+      map.addLayer({
+        id: 'trains-vent', type: 'line', source: 'trains-src', minzoom: 13.2,
+        filter: ['==', ['get', 'roof_detail'], 'vent'],
+        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        paint: {
+          'line-color': '#8796A5',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.2, 2.7, 16, 4.7],
+        },
+      });
+      map.addLayer({
+        id: 'trains-windscreen', type: 'line', source: 'trains-src', minzoom: 11.5,
+        filter: ['==', ['get', 'roof_detail'], 'windscreen'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#263449',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, 3.1, 13, 4.1, 16, 6.5],
         },
       });
       map.addLayer({
@@ -910,7 +948,8 @@ export function TransitMap({
           };
           if (modeCategory === 'rail') {
             if (!pts || pts.length < 2 || entry.distance === null) continue;
-            const { rear, coordinates, cars } = trainFormation(entry.distance, pts, v, zoom);
+            const formation = trainFormation(entry.distance, pts, v, zoom);
+            const { rear, coordinates, cars } = formation;
             if (trail) {
               const step = Math.min(80, 5 * 77_800 / 2 ** zoom);
               railWake(rear, pts, step).forEach((part, i) => wake(trainFeatures, color, part, 1 - i * 0.35));
@@ -930,6 +969,13 @@ export function TransitMap({
                 type: 'Feature',
                 geometry: { type: 'LineString', coordinates: car },
                 properties: { ...properties, formation_part: 'coach' },
+              });
+            }
+            for (const detail of trainRoofDetails(pts, formation, zoom)) {
+              trainFeatures.push({
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates: detail.coordinates },
+                properties: { roof_detail: detail.kind },
               });
             }
             trainPending ||= active;

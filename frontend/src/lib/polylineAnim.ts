@@ -226,6 +226,44 @@ export function trainFormation(
   return {rear, front, coordinates, cars: count !== null && cars.length === count ? cars : []};
 }
 
+export function trainRoofDetails(
+  pts: PatternPoint[],
+  formation: ReturnType<typeof trainFormation>,
+  zoom: number,
+) {
+  const { rear, front, cars } = formation;
+  const scale = 77_800 / 2 ** zoom;
+  const length = front - rear;
+  const units = cars.length || 1;
+  const unit = length / units;
+  const details: { kind: 'windscreen' | 'vent'; coordinates: [number, number][] }[] = [];
+  const add = (kind: 'windscreen' | 'vent', start: number, end: number) => {
+    const coordinates = slicePatternSegment(pts, start, end);
+    if (coordinates.length >= 2) details.push({ kind, coordinates });
+  };
+  if (zoom < 11.5 || length < 12 * scale) return details;
+  const noseGap = cars.length ? unit * 0.1 : 0;
+  const nose = front - noseGap - Math.min(1.5 * scale, unit * 0.15);
+  const glass = Math.min(3.5 * scale, unit * 0.37);
+  add('windscreen', nose - glass, nose);
+  if (zoom < 13.2) return details;
+  if (!cars.length) {
+    // Roof equipment on the symbolic silhouette does not encode carriage count.
+    for (const fraction of [0.30, 0.60]) {
+      const center = rear + length * fraction;
+      const half = Math.min(2.4 * scale, length * 0.07);
+      add('vent', center - half, center + half);
+    }
+  } else if (unit >= 7 * scale) {
+    for (let i = 0; i < units; i++) {
+      const center = rear + unit * (i + (i === units - 1 ? 0.25 : 0.43));
+      const half = Math.min(1.7 * scale, unit * (i === units - 1 ? 0.10 : 0.13));
+      add('vent', center - half, center + half);
+    }
+  }
+  return details;
+}
+
 export function trainSegment(head: number, pts: PatternPoint[], meters: number, zoom: number) {
   const { rear, front } = trainExtent(head, pts, meters, zoom);
   return slicePatternSegment(pts, rear, front);

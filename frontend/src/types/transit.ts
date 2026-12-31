@@ -54,6 +54,7 @@ export interface VehicleState {
   train_number?: string | null;
   headsign?: string | null;
   car_count?: number;
+  car_count_verified?: boolean;
   car_length_m?: number;
   dist_m?: number;
   status?: 'STOPPED_AT' | 'IN_TRANSIT';

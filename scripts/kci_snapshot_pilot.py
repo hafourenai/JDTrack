@@ -136,7 +136,7 @@ def build_pilot(source: dict, base: dict, capture_day: date, *,
             "service_mask": 1 << capture_day.weekday(),
             "start_sec": anchors[0], "end_sec": anchors[-1],
             "train_number": tid, "headsign": rows[-1]["station_name"],
-            "car_count": 10, "car_length_m": 20,
+            "car_count_verified": False,
         })
         for i, (arr, dep) in enumerate(zip(arrivals, anchors)):
             times.append({"trip_id": tid, "stop_seq": i, "arrival_sec": arr, "departure_sec": dep})

@@ -17,7 +17,7 @@ from backend.logging_security import configure_http_logging
 
 from backend.config import Settings
 from backend.geometry import interpolate_on_pattern, locate_stop
-from backend.models import ModeCategory, VehicleState
+from backend.models import ModeCategory, VehicleState, has_verified_car_count
 from backend.schedule import vehicle_schedule
 from backend.store import RedisError, RedisStore, Store, grid_key
 from backend.workers.transit_simulator import (
@@ -351,6 +351,7 @@ def observation_to_state(
         train_number=t.get("train_number"),
         headsign=t.get("headsign"),
         car_count=int(t.get("car_count") or 1),
+        car_count_verified=has_verified_car_count(t),
         car_length_m=float(t.get("car_length_m") or 20.0),
         service_day=service_day,
     )
@@ -398,6 +399,7 @@ def observation_to_state(
         train_number=active_trip.train_number,
         headsign=active_trip.headsign,
         car_count=active_trip.car_count,
+        car_count_verified=active_trip.car_count_verified,
         car_length_m=active_trip.car_length_m,
         dist_m=max(0.0, dist_m),
         status=motion.status,

@@ -178,15 +178,50 @@ export function slicePatternSegment(
   return coords;
 }
 
-export function trainExtent(head: number, pts: PatternPoint[], meters: number, zoom: number) {
+export function trainExtent(
+  head: number, pts: PatternPoint[], meters: number, zoom: number,
+  pixelBounds: readonly [number, number] = [15, 54],
+) {
   const end = pts[pts.length - 1].cum_dist_m;
   const scale = 77_800 / 2 ** zoom;
-  // Bound the entire consist in screen pixels, retaining every bend in the slice.
-  const length = Math.min(end / 2, Math.max(15 * scale, Math.min(meters, 54 * scale)));
+  const length = Math.min(end / 2, Math.max(pixelBounds[0] * scale, Math.min(meters, pixelBounds[1] * scale)));
   // Ease the rear out of the origin instead of parking the whole marker
   // until its head has travelled a full visual length.
   const rear = Math.max(head / 3, head - length);
   return { rear, front: rear + length };
+}
+
+export function trainFormation(
+  head: number, pts: PatternPoint[],
+  formation: Pick<VehicleState, 'car_count' | 'car_count_verified' | 'car_length_m'>,
+  zoom: number,
+) {
+  const raw = formation.car_count;
+  const count = formation.car_count_verified === true && typeof raw === 'number' &&
+    Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : null;
+  const scale = 77_800 / 2 ** zoom;
+  const detailed = count !== null && zoom >= 13.5;
+  const met = formation.car_length_m;
+  const carriageMeters = typeof met === 'number' && Number.isFinite(met) && met > 0 ? met : 20;
+  const bounds: readonly [number, number] = count === null
+    ? [17, 17] : detailed ? [6.8 * count, 11 * count] : [2.5 * count, 4 * count];
+  const meters = count === null ? 17 * scale : count * carriageMeters;
+  const {rear, front} = trainExtent(head, pts, meters, zoom, bounds);
+  const coordinates = slicePatternSegment(pts, rear, front);
+
+  const cars: [number, number][][] = [];
+  if (detailed && count !== null) {
+    const width = (front - rear) / count;
+    // Keep coupler gaps legible rather than drawing tiny false subdivisions.
+    if (width >= 4.5 * scale) {
+      const gap = width * 0.10;
+      for (let i = 0; i < count; i++) {
+        const car = slicePatternSegment(pts, rear + i * width + gap, rear + (i + 1) * width - gap);
+        if (car.length >= 2) cars.push(car);
+      }
+    }
+  }
+  return {rear, front, coordinates, cars: count !== null && cars.length === count ? cars : []};
 }
 
 export function trainSegment(head: number, pts: PatternPoint[], meters: number, zoom: number) {

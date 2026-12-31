@@ -228,6 +228,7 @@ def create_crowd_router(
                 train_number=current.train_number,
                 headsign=current.headsign,
                 car_count=current.car_count,
+                car_count_verified=current.car_count_verified,
                 car_length_m=current.car_length_m,
                 dist_m=max(0.0, median_dist),
                 status=status,

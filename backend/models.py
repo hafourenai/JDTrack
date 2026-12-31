@@ -23,6 +23,11 @@ SOURCE_TTL_SEC: dict[Source, int] = {
 }
 
 
+def has_verified_car_count(raw: dict) -> bool:
+    count = raw.get("car_count")
+    return raw.get("car_count_verified") is True and type(count) is int and 1 <= count <= 20
+
+
 class VehicleState(BaseModel):
     model_config = ConfigDict(extra="forbid")
     schedule_provenance: ScheduleProvenance = "synthetic_estimate"
@@ -40,6 +45,7 @@ class VehicleState(BaseModel):
             raw.pop("telemetry_status", None)
             raw.pop("is_estimated", None)
             raw["schedule_provenance"] = provenance(raw.get("schedule_provenance"), raw.get("route_id", ""))
+            raw["car_count_verified"] = has_verified_car_count(raw)
         return raw
 
     @computed_field
@@ -70,6 +76,7 @@ class VehicleState(BaseModel):
     train_number: str | None = None
     headsign: str | None = None
     car_count: int = Field(default=1, ge=1, le=20)
+    car_count_verified: bool = False
     car_length_m: float = Field(default=20.0, gt=0, le=100)
     dist_m: float = Field(default=0.0, ge=0)
     status: VehicleStatus = "IN_TRANSIT"

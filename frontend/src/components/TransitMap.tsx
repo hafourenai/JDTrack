@@ -10,7 +10,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainExtent, railWake, sampleBus, slicePatternSegment,
+  trainFormation, railWake, sampleBus,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -52,7 +52,7 @@ export function useWarningLayers(ref: React.MutableRefObject<MapLibreMap | null>
     const click = (e: maplibregl.MapMouseEvent) => {
       if (!map.getLayer('jd-bmkg-cap-fill')) return;
       // Prefer transit, CCTV, station and weather interactions at overlapping pixels.
-      const foreground = ['buses-dot','trains-body','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
+      const foreground = ['buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
         .filter(id=>map.getLayer(id));
       if (foreground.length && map.queryRenderedFeatures(e.point,{layers:foreground}).length) return;
       const hit = map.queryRenderedFeatures(e.point,{layers:['jd-bmkg-cap-fill']})[0];
@@ -593,7 +593,7 @@ export function TransitMap({
         id: 'trains-selected-halo',
         type: 'line',
         source: 'trains-src',
-        filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'selected'], 1]],
+        filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'selected'], 1], ['!=', ['get', 'formation_part'], 'coach']],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
@@ -606,7 +606,7 @@ export function TransitMap({
         id: 'trains-casing',
         type: 'line',
         source: 'trains-src',
-        filter: ['has', 'vehicle_id'],
+        filter: ['all', ['has', 'vehicle_id'], ['!=', ['get', 'formation_part'], 'coach']],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#11192C' : '#FFFFFF',
@@ -619,12 +619,24 @@ export function TransitMap({
         id: 'trains-body',
         type: 'line',
         source: 'trains-src',
-        filter: ['has', 'vehicle_id'],
+        filter: ['==', ['get', 'formation_part'], 'silhouette'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
           'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 3.0, 13, 4.8, 16, 7.6],
+        },
+      });
+      map.addLayer({
+        id: 'trains-coaches',
+        type: 'line',
+        source: 'trains-src',
+        filter: ['==', ['get', 'formation_part'], 'coach'],
+        layout: { 'line-cap': 'butt', 'line-join': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, 5, 16, 7.6],
         },
       });
       map.addLayer({
@@ -702,7 +714,7 @@ export function TransitMap({
       if (entry) onSelectVehicleRef.current(entry.state);
     };
 
-    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-casing', 'trains-label'];
+    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-coaches', 'trains-casing', 'trains-label'];
     for (const layerId of interactiveVehicleLayers) {
       map.on('click', layerId, handleVehicleClick);
     }
@@ -898,9 +910,7 @@ export function TransitMap({
           };
           if (modeCategory === 'rail') {
             if (!pts || pts.length < 2 || entry.distance === null) continue;
-            const length = Math.max(1, v.car_count ?? 6) * Math.max(8, v.car_length_m ?? 20);
-            const { rear, front } = trainExtent(entry.distance, pts, length, zoom);
-            const coordinates = slicePatternSegment(pts, rear, front);
+            const { rear, coordinates, cars } = trainFormation(entry.distance, pts, v, zoom);
             if (trail) {
               const step = Math.min(80, 5 * 77_800 / 2 ** zoom);
               railWake(rear, pts, step).forEach((part, i) => wake(trainFeatures, color, part, 1 - i * 0.35));
@@ -912,8 +922,16 @@ export function TransitMap({
                 ...properties, train_number: telemetry(v).trainNumber,
                 route_short_name: route?.short_name, headsign: v.headsign,
                 train_label: trainLabel(telemetry(v).trainNumber, route?.short_name),
+                formation_part: cars.length ? 'outline' : 'silhouette',
               },
             });
+            for (const car of cars) {
+              trainFeatures.push({
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates: car },
+                properties: { ...properties, formation_part: 'coach' },
+              });
+            }
             trainPending ||= active;
           } else {
             if (trail && zoom >= 11.5) {

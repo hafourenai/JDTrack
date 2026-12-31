@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from backend.config import Settings
 from backend.schedule import audited_schedule_data, iso_date, trusted_schedule_window, vehicle_schedule
 from backend.geometry import Coord, interpolate_on_pattern
-from backend.models import SOURCE_RANK, ModeCategory, VehicleState, VehicleStatus
+from backend.models import SOURCE_RANK, ModeCategory, VehicleState, VehicleStatus, has_verified_car_count
 from backend.store import RedisError, RedisStore, Store, grid_key
 
 WIB = ZoneInfo("Asia/Jakarta")
@@ -49,6 +49,7 @@ class ActiveTrip:
     headsign: str | None = None
     car_count: int = 1
     car_length_m: float = 20.0
+    car_count_verified: bool = False
     service_day: date | None = None
     carryover_active: bool = False
     schedule: dict = field(default_factory=dict)
@@ -294,6 +295,7 @@ def step_trip(trip: ActiveTrip, now: datetime, traffic: dict[str, dict]) -> Vehi
         train_number=trip.train_number,
         headsign=trip.headsign,
         car_count=max(1, int(trip.car_count)),
+        car_count_verified=trip.car_count_verified,
         car_length_m=max(1.0, float(trip.car_length_m)),
         dist_m=max(0.0, motion.dist_m),
         status=motion.status,
@@ -415,6 +417,7 @@ class ScheduleIndex:
                     train_number=t.get("train_number"),
                     headsign=t.get("headsign"),
                     car_count=int(t.get("car_count") or 1),
+                    car_count_verified=has_verified_car_count(t),
                     car_length_m=float(t.get("car_length_m") or 20.0),
                     service_day=day,
                     schedule=self.schedule_by_route.get(t["route_id"], {}),

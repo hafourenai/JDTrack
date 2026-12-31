@@ -27,3 +27,25 @@ Total 36.294 template lama dikeluarkan dari overlay aktif. Semua rute, stasiun, 
 ## Kebijakan runtime
 
 API dan simulator normal memblokir jadwal yang tidak punya bukti provenance dan rentang validitas eksplisit. Overlay KCI parsial hanya untuk tanggal pengambilan yang dipilih dan perjalanan lintas tengah malam yang sudah ditinjau. Cache kendaraan sintetis lama juga disaring dari feed publik. Rute yang tidak mempunyai jadwal terverifikasi tetap terlihat, tetapi tanpa kendaraan simulasi palsu atau arsip jadwal yang ditampilkan seolah berlaku hari ini. Rebuild overlay baru setelah mendapat bukti jadwal baru. Mode preview lokal dan tes tetap tersedia tanpa data produksi.
+
+## Reference supplied by user: trafik.live (31 December)
+
+The public source notes supplied by the user are a useful list of leads:
+GAPEKA 2026 for KRL/airport/intercity rail, dated TJ GTFS, operator MRT and
+LRT departure tables, and OSM geometries. They are not an operator timetable
+or proof our local rows match theirs. Obtain evidence from the original
+operators; verify the exact trip times and effective calendar, plus reuse
+permissions, before restoring schedule simulation. Headway-derived timestamps,
+holiday omissions and interpolated intermediate stops must not be claimed as
+exact departures. OSM attribution is needed separately for the geometry.
+
+## Physical cleanup
+
+The clean baseline now excludes all 37,127 old static trips (including the
+833 replaced Bogor/Cikarang rows) and 964,045 associated stop-time entries.
+The local PostGIS copy had 37,103 rejected trips and 963,469 stop times; these
+were removed after a verified backup. The differences reflect separate
+historical datasets. The audited overlay retains 579 KCI journeys separately.
+The local excluded bundles and database backup are outside the active
+directories. Use scripts.clean_schedule_data and the VPS runbook in
+docs/staging-deploy.md to reproduce the cleanup on the deployed instance.

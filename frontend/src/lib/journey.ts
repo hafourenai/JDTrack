@@ -1,7 +1,7 @@
 import type { PatternItem, ScheduleProvenance, StopItem, VehicleState } from '@/types/transit';
 
 export function normalizeProvenance(value?: unknown, routeId?: string): ScheduleProvenance {
-  if (value === 'verified_official' || value === 'headway_only' || value === 'gtfs_unverified') return value;
+  if (value === 'verified_official' || value === 'headway_only' || value === 'gtfs_unverified' || value === 'kci_snapshot_unverified') return value;
   return value == null && routeId?.startsWith('TJ:') ? 'gtfs_unverified' : 'synthetic_estimate';
 }
 
@@ -50,6 +50,14 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
   } else if (kind === 'headway_only') {
     notice = 'Operator hanya menerbitkan interval layanan.';
   }
+  const capturedDay = vehicle.schedule_effective_from ?? '';
+  const kciSnapshot = kind === 'kci_snapshot_unverified' && isSimulated && validDate(capturedDay) &&
+    vehicle.schedule_effective_until === capturedDay && vehicle.vehicle_id?.startsWith(capturedDay + ':kci:');
+  if (kind === 'kci_snapshot_unverified') {
+    label = 'Estimasi posisi - snapshot KCI';
+    notice = 'Snapshot parsial ' + (capturedDay || 'tanpa tanggal') + '; hari layanan belum terverifikasi, bukan GPS langsung.';
+    if (!kciSnapshot) notice += ' Nomor KA disembunyikan karena tanggal snapshot tidak cocok.';
+  }
   const kciPreview = process.env.NEXT_PUBLIC_KCI_PREVIEW === '1' && isSimulated &&
     vehicle.schedule_source_label === 'KCI timetable snapshot; pilot, not verified service day';
   if (kciPreview) {
@@ -62,7 +70,7 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
   const license = vehicle.schedule_license || (tj ? 'CC BY 4.0' : '');
   if (credit) notice += ' ' + credit + (license ? ' (' + license + ')' : '');
   return {realtime, isSimulated, scheduleVerified, label, notice,
-    trainNumber: realtime || scheduleVerified || kciPreview ? vehicle.train_number?.trim() || undefined : undefined};
+    trainNumber: realtime || scheduleVerified || kciPreview || kciSnapshot ? vehicle.train_number?.trim() || undefined : undefined};
 }
 
 export function journey(vehicle: VehicleState, pattern: PatternItem | undefined,

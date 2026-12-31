@@ -785,7 +785,7 @@ def read_gtfs(
     )
 
 
-def write_snapshots(data: Data, out: Path) -> str:
+def write_snapshots(data: Data, out: Path, *, compress_brotli: bool = True) -> str:
     out.mkdir(parents=True, exist_ok=True)
     encoded = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     version = hashlib.sha256(encoded).hexdigest()[:16]
@@ -794,18 +794,21 @@ def write_snapshots(data: Data, out: Path) -> str:
         "patterns": {"patterns": data["patterns"]},
         "rest": {k: data[k] for k in ("trips", "stop_times", "corridors", "corridor_map")},
     }
+    if "kci_departures" in data:
+        groups["kci_departures"] = data["kci_departures"]
     files = {}
     for name, obj in groups.items():
         filename = f"{name}-{version}.json"
         payload = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode()
         (out / filename).write_bytes(payload)
         (out / (filename + ".gz")).write_bytes(gzip.compress(payload, mtime=0))
-        try:
-            import brotli
-        except ImportError:
-            pass
-        else:
-            (out / (filename + ".br")).write_bytes(brotli.compress(payload))
+        if compress_brotli:
+            try:
+                import brotli
+            except ImportError:
+                pass
+            else:
+                (out / (filename + ".br")).write_bytes(brotli.compress(payload))
         files[name] = filename
     (out / "manifest.json").write_text(json.dumps({"version": version, "files": files}), encoding="utf-8")
     return version

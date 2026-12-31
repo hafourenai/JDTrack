@@ -9,7 +9,7 @@ import time
 from zoneinfo import ZoneInfo
 
 from backend.config import Settings
-from backend.schedule import vehicle_schedule
+from backend.schedule import iso_date, vehicle_schedule
 from backend.geometry import Coord, interpolate_on_pattern
 from backend.models import SOURCE_RANK, ModeCategory, VehicleState, VehicleStatus
 from backend.store import RedisError, RedisStore, Store, grid_key
@@ -334,7 +334,10 @@ class ScheduleIndex:
         for s in data["stop_times"]:
             times.setdefault(s["trip_id"], []).append(s)
         self.templates = []
+        self.fixed_service_dates = {}
         for t in data["trips"]:
+            if t.get("service_date") is not None:
+                self.fixed_service_dates[t["trip_id"]] = iso_date(t["service_date"])
             st = sorted(times.get(t["trip_id"], []), key=lambda s: s["stop_seq"])
             p = patterns[t["pattern_id"]]
             rm = route_meta.get(t["route_id"], {})
@@ -371,6 +374,9 @@ class ScheduleIndex:
                 day = now.date() - timedelta(days=offset)
                 midnight = datetime.combine(day, datetime.min.time(), WIB)
                 for t, p, weight, mode_cat, arrivals, departures in self.templates:
+                    fixed = self.fixed_service_dates.get(t["trip_id"])
+                    if fixed is not None and fixed != day:
+                        continue
                     if t["service_mask"] & (1 << day.weekday()):
                         start = midnight + timedelta(seconds=t["start_sec"])
                         self.events.append((start, day, t, p, weight, mode_cat, arrivals, departures))

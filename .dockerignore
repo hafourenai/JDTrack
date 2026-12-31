@@ -12,6 +12,8 @@ docs/
 depok_*.json
 .env*
 data/static/
+data/static-kci/
+data/openkrl/manual_snapshots/
 data/real/
 data/cctv_candidates.json
 __pycache__/

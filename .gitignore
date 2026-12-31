@@ -55,3 +55,4 @@ data/real/transjakarta/gtfs.zip
 .DS_Store
 Thumbs.db
 data/openkrl/manual_snapshots/
+data/static-kci/

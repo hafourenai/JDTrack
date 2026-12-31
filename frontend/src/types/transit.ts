@@ -14,7 +14,7 @@ export interface MetaResponse {
   server_time: string; // ISO-8601
 }
 
-export type ScheduleProvenance = 'synthetic_estimate' | 'headway_only' | 'gtfs_unverified' | 'verified_official';
+export type ScheduleProvenance = 'synthetic_estimate' | 'headway_only' | 'gtfs_unverified' | 'verified_official' | 'kci_snapshot_unverified';
 
 export interface RouteSchedule {
   schedule_provenance?: ScheduleProvenance;

@@ -572,7 +572,8 @@ test('simulation opt-in filters lists and clears hidden selections', () => {
     assert.equal(visibleSelection(v,true),v);
   }
   const shell = readFileSync(__dirname + '/../src/components/TransitShell.tsx','utf8');
-  assert.match(shell,/useState\(DEFAULT_SHOW_ESTIMATED\)/);
+  assert.match(shell,/const kciPreview = process\.env\.NEXT_PUBLIC_KCI_PREVIEW === '1'/);
+  assert.match(shell,/useState\(kciPreview \|\| DEFAULT_SHOW_ESTIMATED\)/);
   assert.match(shell,/visibleSelection\(selectedVehicleFallback, showEstimated\)/);
 });
 
@@ -637,4 +638,18 @@ test('Open-KRL panel keeps source and service limitations visible', () => {
   assert.match(panel,/tidak berafiliasi dengan KAI Commuter/i);
   assert.match(panel,/Tangkapan.*belum tersedia/);
   assert.doesNotMatch(panel,/dangerouslySetInnerHTML|backdrop-filter/);
+});
+
+test('dated KCI snapshot reveals only the captured train number, never verified ETA', () => {
+  const { telemetry, isScheduleCurrentlyEffective } = load('journey');
+  const v = {source:'schedule_sim',route_id:'KRL:BOGOR',vehicle_id:'2026-12-31:kci:2026-12-31:123',
+    schedule_provenance:'kci_snapshot_unverified',schedule_effective_from:'2026-12-31',
+    schedule_effective_until:'2026-12-31',train_number:'123'};
+  const state = telemetry(v);
+  assert.equal(state.trainNumber,'123');
+  assert.equal(state.scheduleVerified,false);
+  assert.equal(isScheduleCurrentlyEffective(v,'2026-12-31'),false);
+  assert.match(state.notice,/belum terverifikasi/);
+  assert.equal(telemetry({...v,vehicle_id:'2027-01-07:kci:2026-12-31:123'}).trainNumber,undefined);
+  assert.equal(telemetry({...v,schedule_effective_until:'2027-01-07'}).trainNumber,undefined);
 });

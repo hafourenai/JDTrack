@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from backend.schedule import (SOURCE_FIELDS, ScheduleProvenance, is_schedule_currently_effective,
+from backend.schedule import (SOURCE_FIELDS, PersistedScheduleProvenance, ScheduleProvenance, is_schedule_currently_effective,
                               route_metadata, vehicle_schedule)
 from scripts.fetch_transjakarta_gtfs import inspect_gtfs_zip
 
@@ -103,8 +103,9 @@ def test_migration_contract():
     sql_enum = sql.split("CHECK (schedule_provenance IN (")[1].split("))")[0]
     ts = Path("frontend/src/types/transit.ts").read_text(encoding="utf-8")
     ts_enum = ts.split("export type ScheduleProvenance = ")[1].split(";")[0]
-    for declaration in (sql_enum, ts_enum):
-        assert set(re.findall("'([a-z_]+)'", declaration)) == set(get_args(ScheduleProvenance))
+    assert set(re.findall("'([a-z_]+)'", sql_enum)) == set(get_args(PersistedScheduleProvenance))
+    assert set(re.findall("'([a-z_]+)'", ts_enum)) == set(get_args(ScheduleProvenance))
+    assert set(get_args(ScheduleProvenance)) - set(get_args(PersistedScheduleProvenance)) == {"kci_snapshot_unverified"}
     assert "transit_stop" not in sql and "transit_trip" not in sql
 
 

@@ -4,7 +4,8 @@ from datetime import date
 from typing import Literal, get_args
 from urllib.parse import urlsplit
 
-ScheduleProvenance = Literal["synthetic_estimate", "gtfs_unverified", "headway_only", "verified_official"]
+PersistedScheduleProvenance = Literal["synthetic_estimate", "gtfs_unverified", "headway_only", "verified_official"]
+ScheduleProvenance = Literal[PersistedScheduleProvenance, "kci_snapshot_unverified"]
 SOURCE_FIELDS = ("source_label", "source_url", "source_retrieved_at", "source_effective_from",
                  "source_effective_until", "source_sha256", "license", "attribution")
 TJ_SOURCE = {
@@ -33,10 +34,10 @@ def route_metadata(raw):
     kind = provenance(raw.get("schedule_provenance"), raw.get("route_id", ""))
     defaults = TJ_SOURCE if kind == "gtfs_unverified" and raw.get("route_id", "").startswith("TJ:") else {}
     fields = {key: raw.get(key, defaults.get(key)) for key in SOURCE_FIELDS}
-    if kind == "verified_official":
+    if kind in ("verified_official", "kci_snapshot_unverified"):
         if not all(isinstance(fields[k], str) and fields[k].strip()
                    for k in ("source_label", "source_url", "source_retrieved_at", "source_sha256")):
-            raise ValueError("Official schedule requires label, URL, retrieval date and SHA-256")
+            raise ValueError("Sourced schedule requires label, URL, retrieval date and SHA-256")
         url = urlsplit(fields["source_url"])
         if url.scheme not in ("https", "http") or not url.hostname:
             raise ValueError("Invalid official source URL")
@@ -48,6 +49,10 @@ def route_metadata(raw):
     start, end = fields["source_effective_from"], fields["source_effective_until"]
     if start and end and start > end:
         raise ValueError("Schedule effective dates reversed")
+    if kind == "kci_snapshot_unverified" and (
+        not start or start != end or start != fields["source_retrieved_at"]
+    ):
+        raise ValueError("KCI snapshot must be restricted to its capture date")
     return {"schedule_provenance": kind, **fields}
 
 

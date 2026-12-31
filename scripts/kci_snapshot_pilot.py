@@ -106,7 +106,7 @@ def build_pilot(source: dict, base: dict, capture_day: date) -> tuple[dict, dict
         })
         trips.append({
             "trip_id": tid, "route_id": rid, "pattern_id": pid,
-            # The pilot CLI allows only the captured date, not recurring service.
+            "service_date": capture_day.isoformat(),
             "service_mask": 1 << capture_day.weekday(),
             "start_sec": anchors[0], "end_sec": anchors[-1],
             "train_number": tid, "headsign": rows[-1]["station_name"],

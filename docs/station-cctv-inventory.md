@@ -64,3 +64,13 @@ HAR Chrome itu juga menyertakan pesan negosiasi MSE dan WebRTC serta frame biner
 tidak ada POST atau permintaan playlist HLS HTTP. Importer menghitung jenis pesan protokol
 yang dikenal dan jumlah frame biner tanpa mengeluarkan SDP, ICE, isi pesan, atau video.
 Kamera 102 dan 402 hanya tercatat sebagai tombol publik, belum ada bukti pemutaran pada HAR itu.
+
+## Tautan portal pada JDTrack
+
+Pemeriksaan kedua viewer publik Manggarai-302 dan Manggarai-802 pada 31 Desember
+2026 menghasilkan HTTP 200, tetapi header `X-Frame-Options: SAMEORIGIN` pada
+keduanya. Pemutaran langsung pada tab resmi menunjukkan video terdekode pada
+kedua kamera. JDTrack menambahkan kedua tautan di tab CCTV, bukan iframe lintas
+origin, proxy, atau URL sesi. Status live dan posisi fisik kamera tidak diklaim;
+belum tersedia koordinat per kamera yang diverifikasi. Tidak ada perubahan
+database maupun layanan CCTV yang ada.

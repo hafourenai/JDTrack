@@ -123,7 +123,7 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
       </div>
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold text-on-surface">{data.stops.length} stasiun</h3>
-        {focusIndex >= 0 && <button type="button" onClick={goToPosition} className="text-[10px] text-primary font-semibold px-2 py-1.5 rounded-lg border border-outline hover:bg-primary-container shrink-0">Ke posisi kereta</button>}
+        {focusIndex >= 0 && <button type="button" onClick={goToPosition} className="text-[10px] text-primary font-semibold px-2 py-1.5 rounded-lg border border-outline hover:bg-primary-container shrink-0">Lihat posisi</button>}
       </div>
       <ol ref={listRef} aria-label="Jadwal perjalanan per stasiun" className="max-h-[300px] overflow-y-auto custom-scroll rounded-xl border border-outline/70 px-2 py-1">
         {data.stops.map((stop, i) => {
@@ -159,8 +159,8 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
         })}
       </ol>
       <div className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
-        <strong className="block text-on-surface mb-0.5">KCI</strong>
-        Data didapat dari sumber resmi.
+        <strong className="block text-on-surface mb-0.5">KAI Commuter · {data.capture_date}</strong>
+        Jam tebal: jadwal resmi. ~: perkiraan tiba. Jadwal parsial; hari layanan belum dipastikan.
       </div>
     </>}
   </section>;

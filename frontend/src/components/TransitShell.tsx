@@ -923,8 +923,8 @@ export function TransitShell() {
                       activeRoute?.long_name ?? selectedVehicle.route_id
                     )}
                   </h2>
-                  <span className="font-mono text-xs text-on-surface-variant">
-                    {trust?.kciSnapshot ? 'Estimasi berdasarkan jadwal resmi' : trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
+                  <span className="text-xs text-on-surface-variant">
+                    {trust?.kciSnapshot || trust?.scheduleVerified ? 'Perkiraan posisi · bukan GPS' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>
@@ -1003,8 +1003,8 @@ export function TransitShell() {
                 />
                 <span>
                   {followVehicleId === selectedVehicle.vehicle_id
-                    ? 'Mengikuti Armada (Terkunci)'
-                    : 'Ikuti Armada'}
+                    ? 'Berhenti mengikuti'
+                    : isSelectedRail ? 'Ikuti kereta' : 'Ikuti armada'}
                 </span>
               </button>
 
@@ -1050,8 +1050,8 @@ export function TransitShell() {
                 />
                 <span>
                   {sharingVehicleId === selectedVehicle.vehicle_id
-                    ? `Berbagi Lokasi Live${sharingRiders > 0 ? ` (${sharingRiders} penumpang)` : ''} — Berhenti`
-                    : 'Saya di Armada Ini (Live)'}
+                    ? `Berbagi lokasi${sharingRiders > 0 ? ` (${sharingRiders} penumpang)` : ''} — Berhenti`
+                    : isSelectedRail ? 'Saya di kereta · bagikan lokasi' : 'Saya di armada · bagikan lokasi'}
                 </span>
               </button>}
               {!kciPreview && sharingError && (
@@ -1059,15 +1059,15 @@ export function TransitShell() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1">
-                <span className="text-[11px] text-on-surface-variant">{trust?.isSimulated ? 'Kecepatan model' : 'Kecepatan'}</span>
+            <div className={trust?.isSimulated ? "grid grid-cols-1 gap-2" : "grid grid-cols-2 gap-2"}>
+              <div className={trust?.isSimulated ? "rounded-xl bg-surface-container/75 border border-outline px-3 py-2 flex items-center justify-between gap-2" : "rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1"}>
+                <span className="text-[11px] text-on-surface-variant">{trust?.isSimulated ? 'Perkiraan kecepatan' : 'Kecepatan'}</span>
                 <span className="font-mono text-xs font-semibold tabular-nums">
                   {Math.round(selectedVehicle.speed_mps * 3.6)} km/j
                 </span>
               </div>
-              <div className="rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1">
-                <span className="text-[11px] text-on-surface-variant">{trust?.isSimulated ? 'Keyakinan model' : 'Keyakinan lokasi'}</span>
+              {!trust?.isSimulated && <div className="rounded-xl bg-surface-container/75 border border-outline p-2 flex flex-col gap-1">
+                <span className="text-[11px] text-on-surface-variant">Keyakinan lokasi</span>
                 <span className="font-mono text-xs font-semibold tabular-nums">{accuracyPct}%</span>
                 <div className="w-full h-1.5 rounded-full bg-outline overflow-hidden">
                   <div
@@ -1077,7 +1077,7 @@ export function TransitShell() {
                     style={{ width: `${Math.min(100, accuracyPct)}%` }}
                   />
                 </div>
-              </div>
+              </div>}
             </div>
 
 

@@ -99,3 +99,48 @@ def test_existing_dated_route_wins_and_preview_cannot_overwrite_it():
     assert report["dated_snapshot_routes"]==["KRL:BOGOR"]
     result=merge_qa_bundle(existing,planned)
     assert existing==original and result["trips"]==[actual]
+
+
+def test_reviewed_fallback_snapshot_precedence_expiry_and_itinerary(tmp_path):
+    from datetime import datetime
+    from backend.workers.transit_simulator import WIB
+    from backend.api.gapeka_trip import load_gapeka_details, gapeka_itinerary, gapeka_departures
+    from scripts.build_gapeka_fallback import build_fallback
+    from scripts.build_static_transit import write_snapshots
+    source,geometry=fixture()
+    source["retrieved_at"]="2026-12-31"
+    base=deepcopy(geometry)
+    actual_day=date(2026,12,31)
+    base["routes"][0].update({"schedule_provenance":"kci_snapshot_unverified","source_label":"KCI snapshot",
+        "source_url":"https://www.kci.id","source_sha256":"a"*64,"source_retrieved_at":str(actual_day),
+        "source_effective_from":str(actual_day),"source_effective_until":str(actual_day)})
+    tid="kci:2026-12-31:1000"
+    base["trips"]=[{"trip_id":tid,"route_id":"KRL:BOGOR","pattern_id":"p","start_sec":18900,"end_sec":19500,
+                   "service_date":str(actual_day),"service_mask":1<<actual_day.weekday(),"train_number":"1000"}]
+    base["stop_times"]=[{"trip_id":tid,"stop_seq":i,"arrival_sec":18900+i*200,"departure_sec":18900+i*200}
+                        for i in range(4)]
+    original=deepcopy(base)
+    merged,report=build_fallback(base,source,geometry,start=actual_day,end=date(2027,1,7),blocked={date(2027,1,1)})
+    assert base==original
+    assert report["fallback_templates"]==1
+    assert merged["trips"][0]==base["trips"][0]
+    assert merged["stop_times"][:4]==base["stop_times"]
+    def due(day):
+        return ScheduleIndex(merged,trusted_only=True).due(datetime.fromisoformat(day+"T05:20:00").replace(tzinfo=WIB))
+    assert [t.schedule["schedule_provenance"] for t in due("2026-12-31")]==["kci_snapshot_unverified"]
+    assert not due("2027-01-01")
+    planned=due("2027-01-02")
+    assert len(planned)==1 and planned[0].schedule["schedule_provenance"]=="gapeka_planned"
+    assert not due("2027-01-08")
+    write_snapshots(merged,tmp_path,compress_brotli=False)
+    index=load_gapeka_details(tmp_path)
+    data=gapeka_itinerary(index,"2027-01-02:gapeka:BOGOR:1000")
+    assert data["source"]=="gapeka_planned"
+    assert [row["time_estimated"] for row in data["stops"]]==[False,True,False]
+    assert gapeka_itinerary(index,"2026-12-31:gapeka:BOGOR:1000") is None
+    assert gapeka_itinerary(index,"2027-01-01:gapeka:BOGOR:1000") is None
+    assert gapeka_departures(index,"bogor","TEB",date(2027,1,2))[0]["time_estimated"] is True
+    assert gapeka_departures(index,"bogor","TEB",actual_day) is None
+    # Tampering the source digest never grants trust.
+    merged["trips"][-1]["gapeka_plan"]["source_sha256"]="b"*64
+    assert len(audited_schedule_data(merged)["trips"])==1

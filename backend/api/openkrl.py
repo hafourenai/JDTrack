@@ -9,9 +9,10 @@ from fastapi import APIRouter, HTTPException, Query
 
 from backend.api.kci_trip import load_trip_details
 from backend.api.lrtj_trip import load_lrtj_trip_details
+from backend.api.gapeka_trip import load_gapeka_details, gapeka_itinerary, gapeka_departures
 
 DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "openkrl" / "schedule.json"
-LINES = frozenset(("bogor", "cikarang", "rangkasbitung", "tangerang"))
+LINES = frozenset(("bogor", "cikarang", "rangkasbitung", "tangerang", "tanjungpriuk"))
 
 
 @lru_cache(maxsize=1)
@@ -72,15 +73,29 @@ def create_openkrl_router(static_dir: Path | None = None, *, allow_archived: boo
             raise HTTPException(404, "No matching dated LRT Jakarta itinerary")
         return item
 
+    @lru_cache(maxsize=1)
+    def gapeka_details():
+        if static_dir is None or not (static_dir / "manifest.json").is_file():
+            return {}
+        return load_gapeka_details(static_dir)
+
+    @router.get("/api/gapeka/trip")
+    def gapeka_trip(vehicle_id: str = Query(max_length=200)):
+        item = gapeka_itinerary(gapeka_details(), vehicle_id)
+        if item is None:
+            raise HTTPException(404, "No matching planned GAPEKA itinerary")
+        return item
+
     @router.get("/api/openkrl/{line}/{station}")
-    def schedule(line: str, station: str):
+    def schedule(line: str, station: str, service_date: date | None = None):
         line = line.strip().lower()
         station = station.strip().upper()
         if line not in LINES:
             raise HTTPException(404, "Unknown KRL line")
         # The exact dated partial snapshot wins only on its explicitly selected
         # lines. Never fill gaps with mismatched historical Open-KRL rows.
-        if snapshot is not None and line in snapshot["lines"]:
+        if (snapshot is not None and line in snapshot["lines"] and
+                (service_date is None or service_date.isoformat()==snapshot["capture_date"])):
             capture = snapshot["capture_date"]
             weekday = date.fromisoformat(capture).weekday()
             day_type = "saturday" if weekday == 5 else "sunday" if weekday == 6 else "weekday"
@@ -97,8 +112,19 @@ def create_openkrl_router(static_dir: Path | None = None, *, allow_archived: boo
                 "departures": {day: (rows or []) if day == day_type else []
                                for day in ("weekday", "saturday", "sunday")},
             }
+        if service_date is not None:
+            day_type = "saturday" if service_date.weekday()==5 else "sunday" if service_date.weekday()==6 else "weekday"
+            planned=gapeka_departures(gapeka_details(),line,station,service_date)
+            return {"metadata":{"source":"gapeka_planned" if planned is not None else "unavailable",
+                                "capture_date":service_date.isoformat(),"partial":True,
+                                "captures":{d:service_date.isoformat() if d==day_type and planned is not None else None
+                                            for d in ("weekday","saturday","sunday")}},
+                    "line":line,"station":station,"openkrl_station_id":station if planned is not None else None,
+                    "available_day_types":[day_type] if planned is not None else [],
+                    "departures":{d:planned if d==day_type and planned is not None else []
+                                  for d in ("weekday","saturday","sunday")}}
         bundle = load_bundle()
-        item = bundle["lines"][line].get(station)
+        item = bundle["lines"].get(line,{}).get(station)
         if item is None:
             raise HTTPException(404, "Unknown KRL station")
         captures = bundle["metadata"]["captures"]

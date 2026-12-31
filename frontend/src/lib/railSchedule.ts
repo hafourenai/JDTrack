@@ -1,4 +1,4 @@
-export type RailOperator = 'kci' | 'lrtj';
+export type RailOperator = 'kci' | 'lrtj' | 'gapeka';
 
 export type RailStop = {
   stop_id: string;
@@ -6,6 +6,7 @@ export type RailStop = {
   primary_seconds: number;
   arrival_seconds: number | null;
   arrival_kind: 'official' | 'estimated';
+  primary_estimated?: boolean;
 };
 
 export type RailItinerary = {
@@ -34,6 +35,16 @@ function parseStop(value: unknown, operator: RailOperator, terminal: boolean): R
         !('estimated_arrival_seconds' in value) || !nullableSeconds(value.estimated_arrival_seconds)) return null;
     return {stop_id, name, primary_seconds: value.source_seconds, arrival_seconds: value.estimated_arrival_seconds, arrival_kind: 'estimated'};
   }
+  if (operator === 'gapeka') {
+    if (!('arrival_seconds' in value) || !nullableSeconds(value.arrival_seconds) ||
+        !('departure_seconds' in value) || !nullableSeconds(value.departure_seconds) ||
+        !('time_estimated' in value) || typeof value.time_estimated !== 'boolean') return null;
+    const arrival = value.arrival_seconds, departure = value.departure_seconds;
+    const primary = terminal ? arrival : departure;
+    if (primary === null) return null;
+    return {stop_id, name, primary_seconds: primary, primary_estimated: value.time_estimated,
+      arrival_seconds: terminal ? null : arrival, arrival_kind: value.time_estimated ? 'estimated' : 'official'};
+  }
   if (!('source_arrival_seconds' in value) || !nullableSeconds(value.source_arrival_seconds) ||
       !('source_departure_seconds' in value) || !nullableSeconds(value.source_departure_seconds)) return null;
   const arrival = value.source_arrival_seconds;
@@ -52,6 +63,7 @@ export function parseRailItinerary(value: unknown, operator: RailOperator): Rail
       !('origin' in value) || typeof value.origin !== 'string' ||
       !('destination' in value) || typeof value.destination !== 'string' ||
       !('stops' in value) || !Array.isArray(value.stops) || value.stops.length < 2) return null;
+  if (operator === 'gapeka' && (!('source' in value) || value.source !== 'gapeka_planned')) return null;
   if (operator === 'lrtj' && (!('source' in value) || value.source !== 'lrtj_snapshot')) return null;
   if (operator === 'kci' && (!('train_number' in value) || typeof value.train_number !== 'string')) return null;
   const stops: RailStop[] = [];

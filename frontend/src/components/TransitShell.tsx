@@ -371,8 +371,9 @@ export function TransitShell() {
 
   const krlStops = useMemo(() => {
     const result: Record<string, typeof stops> = {};
-    for (const line of ['bogor', 'cikarang', 'rangkasbitung', 'tangerang']) {
-      const ids = new Set(patterns.filter(p => p.route_id === `KRL:${line.toUpperCase()}`)
+    for (const line of ['bogor', 'cikarang', 'rangkasbitung', 'tangerang', 'tanjungpriuk']) {
+      const routeId = line === 'rangkasbitung' ? 'RANGKAS' : line === 'tanjungpriuk' ? 'TANJUNG_PRIUK' : line.toUpperCase();
+      const ids = new Set(patterns.filter(p => p.route_id === `KRL:${routeId}`)
         .flatMap(p => (p.stops ?? []).map(s => s.stop_id)));
       result[line] = stops.filter(s => ids.has(s.stop_id) && s.stop_id.startsWith('KRL:'));
     }
@@ -926,7 +927,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="text-xs text-on-surface-variant">
-                    {trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.scheduleVerified ? 'Estimasi posisi dari jadwal resmi' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.gapekaPlanned ? 'Estimasi dari jadwal rencana GAPEKA' : trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.scheduleVerified ? 'Estimasi posisi dari jadwal resmi' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>
@@ -942,7 +943,7 @@ export function TransitShell() {
               </button>
             </header>
 
-            {(!(trust?.kciSnapshot || trust?.lrtjSnapshot) || kciPreview) && <section aria-label="Arah" className="text-xs">
+            {(!(trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.gapekaPlanned) || kciPreview) && <section aria-label="Arah" className="text-xs">
               {trust?.isSimulated && !trust.scheduleVerified && !trust.kciSnapshot && !trust.lrtjSnapshot && <p className="mb-2">Ilustrasi jalur · urutan halte perkiraan.</p>}
               {(trip.origin || trip.destination) && (
                 <div className="flex items-center gap-2 border-y border-outline py-2">
@@ -978,8 +979,8 @@ export function TransitShell() {
               </ol>
             </section>}
 
-            {(trust?.kciSnapshot || trust?.lrtjSnapshot) && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id}
-              operator={trust.lrtjSnapshot ? 'lrtj' : 'kci'}
+            {(trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.gapekaPlanned) && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id}
+              operator={trust.gapekaPlanned ? 'gapeka' : trust.lrtjSnapshot ? 'lrtj' : 'kci'}
               vehicleId={selectedVehicle.vehicle_id} routeColor={activeRoute?.color ? hexColor(activeRoute.color) : undefined}
               position={{stops: selectedPattern?.stops ?? [], distanceM: selectedVehicle.dist_m, status: selectedVehicle.status}} />}
 

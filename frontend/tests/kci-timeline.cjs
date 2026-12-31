@@ -29,7 +29,7 @@ test('timeline source times remain unbroken, and reduced motion is honored', () 
   const source = readFileSync(__dirname + '/../src/components/KciTripSchedule.tsx','utf8');
   assert.match(source,/tabular-nums whitespace-nowrap/);
   assert.match(source,/motion-reduce:transition-none/);
-  assert.match(source,/'KCI' : 'LRT Jakarta'/);
+  assert.match(source,/'KCI' : operator === 'gapeka' \? 'GAPEKA 2026' : 'LRT Jakarta'/);
   assert.match(source,/<details /);
   assert.match(source,/Data jadwal bersumber dari operator\./);
   assert.match(source,/data\.capture_date/);
@@ -74,4 +74,23 @@ test('operator schedule parser keeps LRT source arrival and departure separate',
     {stop_id:'C',name:'C',source_seconds:7400,estimated_arrival_seconds:7380},
   ]};
   assert.equal(parser.parseRailItinerary(kci,'kci').stops[1].arrival_kind,'estimated');
+});
+
+test('GAPEKA parser preserves the distinction between official printed and estimated times', () => {
+  const { outputText } = ts.transpileModule(readFileSync(__dirname + '/../src/lib/railSchedule.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  });
+  const parser = {};
+  new Function('exports',outputText)(parser);
+  const raw={vehicle_id:'2027-01-02:gapeka:BOGOR:1000',capture_date:'2026-12-31',source:'gapeka_planned',origin:'A',destination:'C',
+    stops:[
+      {stop_id:'A',name:'A',arrival_seconds:null,departure_seconds:7200,time_estimated:false},
+      {stop_id:'B',name:'B',arrival_seconds:7300,departure_seconds:7320,time_estimated:true},
+      {stop_id:'C',name:'C',arrival_seconds:7400,departure_seconds:null,time_estimated:false},
+    ]};
+  const itinerary=parser.parseRailItinerary(raw,'gapeka');
+  assert.equal(itinerary.stops[1].primary_estimated,true);
+  assert.equal(itinerary.stops[1].arrival_kind,'estimated');
+  assert.equal(itinerary.stops[2].primary_estimated,false);
+  assert.equal(parser.parseRailItinerary({...raw,source:'kci_snapshot'},'gapeka'),null);
 });

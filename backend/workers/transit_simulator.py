@@ -9,7 +9,7 @@ import time
 from zoneinfo import ZoneInfo
 
 from backend.config import Settings
-from backend.schedule import audited_schedule_data, iso_date, trusted_schedule_window, vehicle_schedule
+from backend.schedule import audited_schedule_data, iso_date, trusted_schedule_window, vehicle_schedule, planned_trip_schedule, planned_day_allowed, dated_snapshot_routes
 from backend.geometry import Coord, interpolate_on_pattern
 from backend.models import SOURCE_RANK, ModeCategory, VehicleState, VehicleStatus, has_verified_car_count
 from backend.store import RedisError, RedisStore, Store, grid_key
@@ -316,6 +316,9 @@ class ScheduleIndex:
         self.trusted_only = trusted_only
         self.windows = {rid: trusted_schedule_window(route) for rid, route in route_meta.items()} if trusted_only else {}
         self.schedule_by_route = {rid: vehicle_schedule(route) for rid, route in route_meta.items()}
+        self.dated_routes = dated_snapshot_routes(data)
+        self.schedule_by_trip = {}
+        self.routes_by_id = route_meta
         stop_names_by_id: dict[str, str] = {
             s["stop_id"]: s["name"] for s in data.get("stops", [])
         }
@@ -342,6 +345,9 @@ class ScheduleIndex:
         self.templates = []
         self.fixed_service_dates = {}
         for t in data["trips"]:
+            planned = planned_trip_schedule(route_meta.get(t["route_id"],{}), t)
+            if planned:
+                self.schedule_by_trip[t["trip_id"]] = vehicle_schedule(planned[0])
             if t.get("service_date") is not None:
                 self.fixed_service_dates[t["trip_id"]] = iso_date(t["service_date"])
             st = sorted(times.get(t["trip_id"], []), key=lambda s: s["stop_seq"])
@@ -380,7 +386,10 @@ class ScheduleIndex:
                 day = now.date() - timedelta(days=offset)
                 midnight = datetime.combine(day, datetime.min.time(), WIB)
                 for t, p, weight, mode_cat, arrivals, departures in self.templates:
-                    if self.trusted_only:
+                    if "gapeka_plan" in t:
+                        if not planned_day_allowed(self.routes_by_id.get(t["route_id"],{}),t,day,self.dated_routes):
+                            continue
+                    elif self.trusted_only:
                         window = self.windows.get(t["route_id"])
                         if not window or not window[0] <= day <= window[1]:
                             continue
@@ -420,7 +429,7 @@ class ScheduleIndex:
                     car_count_verified=has_verified_car_count(t),
                     car_length_m=float(t.get("car_length_m") or 20.0),
                     service_day=day,
-                    schedule=self.schedule_by_route.get(t["route_id"], {}),
+                    schedule=self.schedule_by_trip.get(t["trip_id"],self.schedule_by_route.get(t["route_id"], {})),
                 )
             )
         return result

@@ -24,3 +24,13 @@ Independent QA for a hypothetical 2 Jan 2027 (not a claim of actual service): 37
 The QA static bundle is deliberately **not production service**. It is generated with production trust filtering still enabled, candidate routes remain untrusted, and the existing audited trips and stop times must compare equal after trust filtering. GAPEKA is a baseline; verify the operator's actual service day/holiday exceptions before publishing a planned trip as a day's schedule. Do not activate a recurring timetable on 31 Dec/1 Jan solely from GAPEKA. Do not deploy this QA bundle to VPS or start any local web listener.
 
 Additional finding: PDF pages 1796–1803 include planned rolling-stock rotation diagrams with SF and series. Page 1804 lists aggregate fleet readiness. These can be reviewed as *planned* formations, not proof of the actual formation on a specific service day. The pilot does not set verified carriage counts.
+
+## Approved fallback rollout (31 Dec 2026)
+
+User explicitly approved planned GAPEKA fallback. Build a separate active bundle:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.build_gapeka_fallback .tmp/gapeka-2026-planned.json --base data/static-kci/2026-12-31-kci-lrtj-basoetta-audited --start 2026-12-31 --end 2027-01-07 --exclude 2027-01-01 --output data/static-kci/2026-12-31-gapeka-fallback
+```
+
+1,140 recurring planned templates with a deliberately short review window, no facultative/extra trips, no independent Jan 1 fallback. Runtime per-trip provenance `gapeka_planned` is separate from the existing route metadata and schedule-only, not GPS. Whole-line/date snapshot precedence is enforced even for a partial capture. Original 795 dated templates are kept exactly. GAPEKA itinerary and station board identify planned times and mark untimed stations with ~. An expired or excluded day cannot unlock a new planned departure; legitimate midnight continuation from previous service day remains possible. Rebuild with updated official evidence before extending the window.

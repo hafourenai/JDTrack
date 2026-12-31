@@ -1,7 +1,7 @@
 import type { PatternItem, ScheduleProvenance, StopItem, VehicleState } from '@/types/transit';
 
 export function normalizeProvenance(value?: unknown, routeId?: string): ScheduleProvenance {
-  if (value === 'verified_official' || value === 'headway_only' || value === 'gtfs_unverified' || value === 'kci_snapshot_unverified' || value === 'lrtj_snapshot_unverified') return value;
+  if (value === 'verified_official' || value === 'headway_only' || value === 'gtfs_unverified' || value === 'kci_snapshot_unverified' || value === 'lrtj_snapshot_unverified' || value === 'gapeka_planned') return value;
   return value == null && routeId?.startsWith('TJ:') ? 'gtfs_unverified' : 'synthetic_estimate';
 }
 
@@ -64,20 +64,29 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
     label = 'Perkiraan posisi dari jadwal LRT Jakarta';
     notice = 'Jadwal operator ditangkap ' + (capturedDay || 'tanpa tanggal') + '; hari layanan belum dipastikan. Bukan GPS.';
   }
+  const planDay = vehicle.vehicle_id?.split(':')[0] ?? '';
+  const planEnd = vehicle.schedule_effective_until ?? '';
+  const gapekaPlanned = kind === 'gapeka_planned' && isSimulated && validDate(planDay) &&
+    validDate(capturedDay) && validDate(planEnd) && capturedDay <= planDay && planDay <= planEnd &&
+    vehicle.vehicle_id?.startsWith(planDay + ':gapeka:');
+  if (kind === 'gapeka_planned') {
+    label = 'Estimasi dari jadwal rencana GAPEKA';
+    notice = 'Jadwal resmi GAPEKA 2026; layanan hari ini belum dikonfirmasi. Posisi dan jam di stasiun tanpa waktu tercetak adalah perkiraan, bukan GPS.';
+  }
   const kciPreview = process.env.NEXT_PUBLIC_KCI_PREVIEW === '1' && isSimulated &&
     vehicle.schedule_source_label === 'KCI timetable snapshot; pilot, not verified service day';
   if (kciPreview) {
     label = 'Preview lokal - snapshot jadwal KCI';
     notice = 'Nomor KA dari snapshot; layanan tanggal ini belum terverifikasi. Posisi, waktu berhenti, dan kecepatan merupakan estimasi.';
   }
-  if (kciSnapshot || lrtjSnapshot) notice += ' Rincian jadwal tersedia; ETA langsung tidak tersedia.';
+  if (kciSnapshot || lrtjSnapshot || gapekaPlanned) notice += ' Rincian jadwal tersedia; ETA langsung tidak tersedia.';
   else if (isSimulated && !scheduleVerified) notice += ' Jam tiba dan ETA disembunyikan.';
   const tj = kind === 'gtfs_unverified' && vehicle.route_id?.startsWith('TJ:');
   const credit = vehicle.schedule_attribution || (tj ? 'PT Transportasi Jakarta' : '');
   const license = vehicle.schedule_license || (tj ? 'CC BY 4.0' : '');
   if (credit) notice += ' ' + credit + (license ? ' (' + license + ')' : '');
-  return {realtime, isSimulated, scheduleVerified, kciSnapshot: Boolean(kciSnapshot || kciPreview), lrtjSnapshot: Boolean(lrtjSnapshot), label, notice,
-    trainNumber: realtime || scheduleVerified || kciPreview || kciSnapshot ? vehicle.train_number?.trim() || undefined : undefined};
+  return {realtime, isSimulated, scheduleVerified, kciSnapshot: Boolean(kciSnapshot || kciPreview), lrtjSnapshot: Boolean(lrtjSnapshot), gapekaPlanned: Boolean(gapekaPlanned), label, notice,
+    trainNumber: realtime || scheduleVerified || kciPreview || kciSnapshot || gapekaPlanned ? vehicle.train_number?.trim() || undefined : undefined};
 }
 
 export function journey(vehicle: VehicleState, pattern: PatternItem | undefined,

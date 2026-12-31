@@ -105,7 +105,7 @@ def test_migration_contract():
     ts_enum = ts.split("export type ScheduleProvenance = ")[1].split(";")[0]
     assert set(re.findall("'([a-z_]+)'", sql_enum)) == set(get_args(PersistedScheduleProvenance))
     assert set(re.findall("'([a-z_]+)'", ts_enum)) == set(get_args(ScheduleProvenance))
-    assert set(get_args(ScheduleProvenance)) - set(get_args(PersistedScheduleProvenance)) == {"kci_snapshot_unverified", "lrtj_snapshot_unverified"}
+    assert set(get_args(ScheduleProvenance)) - set(get_args(PersistedScheduleProvenance)) == {"kci_snapshot_unverified", "lrtj_snapshot_unverified", "gapeka_planned"}
     assert "transit_stop" not in sql and "transit_trip" not in sql
 
 

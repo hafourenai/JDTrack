@@ -8,6 +8,7 @@ import re
 from fastapi import APIRouter, HTTPException, Query
 
 from backend.api.kci_trip import load_trip_details
+from backend.api.lrtj_trip import load_lrtj_trip_details
 
 DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "openkrl" / "schedule.json"
 LINES = frozenset(("bogor", "cikarang", "rangkasbitung", "tangerang"))
@@ -56,6 +57,19 @@ def create_openkrl_router(static_dir: Path | None = None, *, allow_archived: boo
         item = trip_details().get(vehicle_id)
         if item is None:
             raise HTTPException(404, "No matching dated KCI itinerary")
+        return item
+
+    @lru_cache(maxsize=1)
+    def lrtj_details():
+        if static_dir is None or not (static_dir / "manifest.json").is_file():
+            return {}
+        return load_lrtj_trip_details(static_dir)
+
+    @router.get("/api/lrtj/trip")
+    def lrtj_trip(vehicle_id: str = Query(max_length=200)):
+        item = lrtj_details().get(vehicle_id)
+        if item is None:
+            raise HTTPException(404, "No matching dated LRT Jakarta itinerary")
         return item
 
     @router.get("/api/openkrl/{line}/{station}")

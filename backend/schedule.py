@@ -5,7 +5,8 @@ from typing import Literal, get_args
 from urllib.parse import urlsplit
 
 PersistedScheduleProvenance = Literal["synthetic_estimate", "gtfs_unverified", "headway_only", "verified_official"]
-ScheduleProvenance = Literal[PersistedScheduleProvenance, "kci_snapshot_unverified"]
+ScheduleProvenance = Literal[PersistedScheduleProvenance, "kci_snapshot_unverified", "lrtj_snapshot_unverified"]
+SNAPSHOT_PREFIXES = {"kci_snapshot_unverified": "kci", "lrtj_snapshot_unverified": "lrtj"}
 SOURCE_FIELDS = ("source_label", "source_url", "source_retrieved_at", "source_effective_from",
                  "source_effective_until", "source_sha256", "license", "attribution")
 TJ_SOURCE = {
@@ -34,7 +35,7 @@ def route_metadata(raw):
     kind = provenance(raw.get("schedule_provenance"), raw.get("route_id", ""))
     defaults = TJ_SOURCE if kind == "gtfs_unverified" and raw.get("route_id", "").startswith("TJ:") else {}
     fields = {key: raw.get(key, defaults.get(key)) for key in SOURCE_FIELDS}
-    if kind in ("verified_official", "kci_snapshot_unverified"):
+    if kind == "verified_official" or kind in SNAPSHOT_PREFIXES:
         if not all(isinstance(fields[k], str) and fields[k].strip()
                    for k in ("source_label", "source_url", "source_retrieved_at", "source_sha256")):
             raise ValueError("Sourced schedule requires label, URL, retrieval date and SHA-256")
@@ -49,10 +50,10 @@ def route_metadata(raw):
     start, end = fields["source_effective_from"], fields["source_effective_until"]
     if start and end and start > end:
         raise ValueError("Schedule effective dates reversed")
-    if kind == "kci_snapshot_unverified" and (
+    if kind in SNAPSHOT_PREFIXES and (
         not start or start != end or start != fields["source_retrieved_at"]
     ):
-        raise ValueError("KCI snapshot must be restricted to its capture date")
+        raise ValueError("Schedule snapshot must be restricted to its capture date")
     return {"schedule_provenance": kind, **fields}
 
 
@@ -87,7 +88,7 @@ def trusted_schedule_window(route) -> tuple[date, date] | None:
     """Public tracking requires a bounded, reviewed timetable or dated KCI capture."""
     try:
         meta = route_metadata(route)
-        if meta["schedule_provenance"] not in ("verified_official", "kci_snapshot_unverified"):
+        if meta["schedule_provenance"] != "verified_official" and meta["schedule_provenance"] not in SNAPSHOT_PREFIXES:
             return None
         start = iso_date(meta["source_effective_from"])
         end = iso_date(meta["source_effective_until"])
@@ -100,9 +101,10 @@ def trusted_trip(route, trip) -> bool:
     window = trusted_schedule_window(route)
     if window is None:
         return False
-    if route.get("schedule_provenance") == "kci_snapshot_unverified":
+    prefix = SNAPSHOT_PREFIXES.get(route.get("schedule_provenance"))
+    if prefix:
         day = window[0].isoformat()
-        return trip.get("service_date") == day and str(trip.get("trip_id", "")).startswith(f"kci:{day}:")
+        return trip.get("service_date") == day and str(trip.get("trip_id", "")).startswith(f"{prefix}:{day}:")
     return True
 
 
@@ -118,7 +120,7 @@ def trusted_vehicle_state(state) -> bool:
     """Guard public API against stale/ineligible scheduler output; never hide GPS/crowd."""
     if state.source in ("live_gps", "crowd"):
         return True
-    if state.schedule_provenance not in ("verified_official", "kci_snapshot_unverified"):
+    if state.schedule_provenance != "verified_official" and state.schedule_provenance not in SNAPSHOT_PREFIXES:
         return False
     try:
         day = iso_date(state.vehicle_id.split(":", 1)[0])
@@ -126,8 +128,9 @@ def trusted_vehicle_state(state) -> bool:
         end = iso_date(state.schedule_effective_until)
         if not (start <= day <= end and state.schedule_source_label):
             return False
-        if state.schedule_provenance == "kci_snapshot_unverified":
-            return start == end == day and state.vehicle_id.startswith(f"{day}:kci:{day}:")
+        prefix = SNAPSHOT_PREFIXES.get(state.schedule_provenance)
+        if prefix:
+            return start == end == day and state.vehicle_id.startswith(f"{day}:{prefix}:{day}:")
         return True
     except (ValueError, TypeError, AttributeError):
         return False

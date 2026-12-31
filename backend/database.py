@@ -6,7 +6,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from backend.schedule import SOURCE_FIELDS, route_metadata
+from backend.schedule import SNAPSHOT_PREFIXES, SOURCE_FIELDS, route_metadata
 
 
 def line(coords: list) -> str:
@@ -20,9 +20,9 @@ def point(lon: float, lat: float) -> str:
 def import_data(url: str, data: dict[str, Any]) -> None:
     """Insert a fixture/feed in one transaction. IDs must be unique across imports."""
     if any(t.get("service_date") is not None for t in data["trips"]) or any(
-        r.get("schedule_provenance") == "kci_snapshot_unverified" for r in data["routes"]
+        r.get("schedule_provenance") in SNAPSHOT_PREFIXES for r in data["routes"]
     ):
-        raise ValueError("Date-specific KCI overlays require snapshot mode; DB import is not supported")
+        raise ValueError("Date-specific schedule overlays require snapshot mode; DB import is not supported")
     with psycopg.connect(url) as conn, conn.cursor() as cur:
         columns = ("route_id", "operator_code", "short_name", "long_name", "mode_category",
                    "traffic_weight", "color_hex", "schedule_provenance", *SOURCE_FIELDS)

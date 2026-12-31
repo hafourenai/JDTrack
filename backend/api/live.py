@@ -9,7 +9,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from backend.models import VehicleState, ViewMessage
-from backend.schedule import trusted_vehicle_state
+from backend.schedule import SNAPSHOT_PREFIXES, trusted_vehicle_state
 from backend.store import GRID, RedisError, Store
 
 log = logging.getLogger(__name__)
@@ -119,15 +119,15 @@ def signature(s: VehicleState) -> dict:
 
 
 def limit_vehicle_states(states: list[VehicleState]) -> list[VehicleState]:
-    """On an overfull KCI viewport, keep live telemetry and dated trains visible."""
+    """On an overfull dated-schedule viewport, keep live telemetry and dated trains visible."""
     if len(states) <= MAX_VEHICLES or not any(
-        state.schedule_provenance == "kci_snapshot_unverified" for state in states
+        state.schedule_provenance in SNAPSHOT_PREFIXES for state in states
     ):
         return states[:MAX_VEHICLES]
     def priority(state: VehicleState) -> tuple[int, str]:
         if state.source in ("live_gps", "crowd"):
             return 0, state.vehicle_id
-        if state.schedule_provenance == "kci_snapshot_unverified":
+        if state.schedule_provenance in SNAPSHOT_PREFIXES:
             return 1, state.vehicle_id
         return 2, state.vehicle_id
     return sorted(states, key=priority)[:MAX_VEHICLES]

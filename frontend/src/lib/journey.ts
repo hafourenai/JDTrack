@@ -104,7 +104,7 @@ export function journey(vehicle: VehicleState, pattern: PatternItem | undefined,
 }
 
 
-export const DEFAULT_SHOW_ESTIMATED = false;
+export const DEFAULT_SHOW_ESTIMATED = true;
 export function visibleVehicle(vehicle: Pick<VehicleState, 'source'>, showEstimated: boolean) {
   return showEstimated || !telemetry(vehicle).isSimulated;
 }

@@ -99,17 +99,17 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
   const routeStyle = { '--trip-route': routeColor || 'rgb(var(--primary))' } as CSSProperties;
   return <section aria-label="Rincian jadwal KCI" style={routeStyle} className="min-w-0 text-xs space-y-3">
     {state.kind === 'loading' && <p role="status" className="rounded-xl p-3 bg-surface-container">Memuat jadwal kereta...</p>}
-    {state.kind === 'failed' && <p role="status" className="rounded-xl p-3 bg-surface-container">Rincian snapshot belum tersedia. <button type="button" className="underline text-primary" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></p>}
+    {state.kind === 'failed' && <p role="status" className="rounded-xl p-3 bg-surface-container">Jadwal belum tersedia. <button type="button" className="underline text-primary" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></p>}
     {data && <>
       <div className="rounded-xl border border-outline bg-surface-container/40 px-3 py-3">
         <div className="flex items-center justify-between gap-2 text-[10px] text-on-surface-variant mb-2">
-          <span className="font-semibold uppercase tracking-wider">Rute perjalanan</span>
+          <span className="font-semibold uppercase tracking-wider">Perjalanan</span>
           <span className="whitespace-nowrap">WIB</span>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-center gap-2">
           <div className="min-w-0"><span className="text-[10px] text-on-surface-variant">Asal</span><strong className="block text-sm leading-tight break-words">{data.origin}</strong><span className="block mt-1"><Clock seconds={data.stops[0].source_seconds} /></span></div>
           <div aria-hidden="true" className="flex items-center gap-1"><span className="h-2 w-2 rounded-full shrink-0 border-2" style={{borderColor:'var(--trip-route)'}}/><span className="h-px flex-1 bg-outline"/><span className="h-2 w-2 rounded-full shrink-0" style={{background:'var(--trip-route)'}}/></div>
-          <div className="text-right min-w-0"><span className="text-[10px] text-on-surface-variant">Tujuan akhir</span><strong className="block text-sm leading-tight break-words">{data.destination}</strong><span className="block mt-1"><Clock seconds={data.stops[data.stops.length - 1].source_seconds} /></span></div>
+          <div className="text-right min-w-0"><span className="text-[10px] text-on-surface-variant">Tujuan</span><strong className="block text-sm leading-tight break-words">{data.destination}</strong><span className="block mt-1"><Clock seconds={data.stops[data.stops.length - 1].source_seconds} /></span></div>
         </div>
         {progress.kind !== 'unknown' && progressIndex !== null && <div className="border-t border-outline/70 pt-3 mt-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -119,11 +119,10 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
           <div aria-label="Kemajuan estimasi perjalanan" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100*progressIndex/(data.stops.length-1))} className="h-1.5 overflow-hidden rounded-full bg-outline/50">
             <div className="h-full rounded-full transition-[width] duration-700 ease-linear motion-reduce:transition-none" style={{width:`${100*progressIndex/(data.stops.length-1)}%`,background:'var(--trip-route)'}}/>
           </div>
-          <p className="text-[10px] text-on-surface-variant">Posisi model berdasarkan jadwal</p>
         </div>}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <div><h3 className="font-semibold text-on-surface">Urutan stasiun</h3><p className="text-[10px] text-on-surface-variant mt-0.5">{data.stops.length} stasiun / Waktu KCI (WIB)</p></div>
+        <h3 className="font-semibold text-on-surface">{data.stops.length} stasiun</h3>
         {focusIndex >= 0 && <button type="button" onClick={goToPosition} className="text-[10px] text-primary font-semibold px-2 py-1.5 rounded-lg border border-outline hover:bg-primary-container shrink-0">Ke posisi kereta</button>}
       </div>
       <ol ref={listRef} aria-label="Jadwal perjalanan per stasiun" className="max-h-[300px] overflow-y-auto custom-scroll rounded-xl border border-outline/70 px-2 py-1">
@@ -147,9 +146,10 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
             </div>
             <div className="min-w-0">
               <div className={`text-[12px] leading-snug break-words ${active || next ? 'font-semibold' : passed ? 'text-on-surface-variant' : 'font-medium'}`}>{stop.name}</div>
-              <div className="text-[10px] mt-0.5 text-on-surface-variant">
-                {active ? 'DI STASIUN (EST.)' : next ? 'BERIKUTNYA' : passed ? 'TERLEWATI (EST.)' : i === 0 ? 'ASAL' : i === data.stops.length-1 ? 'TUJUAN' : `Stasiun ${i+1}`}
-              </div>
+              {passed && <span className="sr-only">Terlewati (estimasi)</span>}
+              {(active || next || (!passed && (i === 0 || i === data.stops.length-1))) && <div className="text-[10px] mt-0.5 text-on-surface-variant uppercase">
+                {active ? 'Di stasiun' : next ? 'Berikutnya' : i === 0 ? 'Asal' : 'Tujuan'}
+              </div>}
             </div>
             <div className="text-right min-w-[76px]">
               <div className="text-[12px] font-semibold"><Clock seconds={stop.source_seconds}/></div>
@@ -159,8 +159,8 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
         })}
       </ol>
       <div className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
-        <strong className="block text-on-surface mb-0.5">Snapshot KCI {data.capture_date}</strong>
-        Waktu tebal dari sumber; ~ perkiraan tiba. Snapshot parsial, tanggal layanan belum terverifikasi. Bukan GPS langsung.
+        <strong className="block text-on-surface mb-0.5">KCI · {data.capture_date}</strong>
+        Jam tebal: jadwal. ~: estimasi tiba. Cakupan parsial; hari layanan belum terverifikasi.
       </div>
     </>}
   </section>;

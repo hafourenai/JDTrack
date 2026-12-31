@@ -29,7 +29,9 @@ test('timeline source times remain unbroken, and reduced motion is honored', () 
   const source = readFileSync(__dirname + '/../src/components/KciTripSchedule.tsx','utf8');
   assert.match(source,/tabular-nums whitespace-nowrap/);
   assert.match(source,/motion-reduce:transition-none/);
-  assert.match(source,/Waktu tebal dari sumber/);
+  assert.match(source,/Jam tebal: jadwal/);
+  assert.match(source,/hari layanan belum terverifikasi/);
+  assert.doesNotMatch(source,/Posisi model berdasarkan jadwal|Snapshot KCI|TERLEWATI \(EST\.\)/);
   assert.match(source,/Ke posisi kereta/);
 });
 

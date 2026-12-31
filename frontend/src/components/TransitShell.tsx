@@ -161,7 +161,7 @@ export function TransitShell() {
   const kciPreview = process.env.NEXT_PUBLIC_KCI_PREVIEW === '1';
   const [showCctv, setShowCctv] = useState(!kciPreview);
   const [showTraffic, setShowTraffic] = useState(!kciPreview);
-  const [showEstimated, setShowEstimated] = useState(kciPreview || DEFAULT_SHOW_ESTIMATED);
+  const [showEstimated, setShowEstimated] = useState<boolean>(DEFAULT_SHOW_ESTIMATED);
   const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
 
   // Tahap 4: Crowdsourced live tracking state
@@ -293,15 +293,10 @@ export function TransitShell() {
       ))}
     </div>
   );
-  const streamLabel = !isStreamActive
-    ? 'Terputus'
-    : meta?.connected && counts.live_gps
-      ? 'Live GPS'
-      : counts.crowd
-        ? 'Komunitas'
-        : counts.schedule_traffic_sim
-          ? 'Simulasi'
-          : 'Aktif (Estimasi)';
+  const liveCount = (counts.live_gps ?? 0) + (counts.crowd ?? 0);
+  const estimatedCount = showEstimated ? (counts.schedule_sim ?? 0) + (counts.schedule_traffic_sim ?? 0) : 0;
+  const streamLabel = !isStreamActive ? 'Terputus' :
+    `${liveCount} GPS / laporan, ${estimatedCount} estimasi jadwal (bukan GPS)`;
 
   // Live-update the inspected vehicle whenever a WS delta arrives
   const selectedVehicle = useMemo(() => {
@@ -525,8 +520,7 @@ export function TransitShell() {
             <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
               {filteredRoutes.length === 0 ? (
                 <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
-                  {!showEstimated ? 'Belum ada armada GPS langsung. Aktifkan Simulasi armada di Lapisan untuk ilustrasi jalur.' : 'Tidak ada armada yang cocok dengan filter saat ini.'}
-                  {!showEstimated && <button type="button" className="block mx-auto mt-3 text-primary" onClick={() => setShowEstimated(true)}>Aktifkan Simulasi armada</button>}
+                  Tidak ada armada yang cocok dengan filter saat ini.
                 </div>
               ) : (
                 filteredRoutes.slice(0, rowLimit).map((r) => {
@@ -725,11 +719,12 @@ export function TransitShell() {
           <span className="font-headline text-base font-bold tracking-tight">JDTrack</span>
           {kciPreview && <span className="rounded bg-warning-container px-2 py-1 text-xs font-semibold text-on-warning-container" title="Replay jadwal KCI lokal; bukan posisi GPS atau layanan terverifikasi">PREVIEW KCI</span>}
         </div>
-        <div role="status" className="connection" title={showEstimated ? streamLabel : counts.live_gps ? 'GPS langsung' : counts.crowd ? 'Laporan pengguna' : 'GPS belum terhubung'}>
+        <div role="status" className="connection" title={streamLabel}>
           <span className={isStreamActive ? 'bg-primary' : 'bg-warning'} />
           <span className="sr-only">Koneksi data: </span>
-          {isStreamActive ? (counts.live_gps ? 'GPS' : counts.crowd ? 'Laporan' : 'Simulasi') : !API_BASE || meta?.static_version === 'offline' ? 'Offline' : 'Reconnect'}
-          <b className="hidden xl:inline">{(counts.live_gps ?? 0) + (counts.crowd ?? 0)} GPS / Laporan · Simulasi {showEstimated ? (counts.schedule_sim ?? 0) + (counts.schedule_traffic_sim ?? 0) : 'nonaktif'}<span className="sr-only"> armada</span></b>
+          {isStreamActive ? 'Aktif' : !API_BASE || meta?.static_version === 'offline' ? 'Offline' : 'Reconnect'}
+          {isStreamActive && meta?.counts_by_source && <b className="hidden xl:inline">{liveCount + estimatedCount} armada</b>}
+          {isStreamActive && estimatedCount > 0 && <span className="sr-only">{estimatedCount} posisi estimasi, bukan GPS.</span>}
         </div>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
         {themeReady && <MapTools panel={tool} selectPanel={selectPanel} counts={{ ...counts, schedule_sim: showEstimated ? counts.schedule_sim : 0, schedule_traffic_sim: showEstimated ? counts.schedule_traffic_sim : 0 }}
@@ -737,7 +732,7 @@ export function TransitShell() {
           <details className="border-y border-outline py-1">
             <summary className="cursor-pointer font-semibold py-3">Peta & Lalu Lintas</summary>
             {([['Lalu lintas',showTraffic,setShowTraffic],['Kamera CCTV',showCctv,setShowCctv],
-              ['Simulasi armada',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
+              ['Armada estimasi',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
               <label key={label} className="flex gap-2 items-center min-h-9">
                 <input type="checkbox" checked={checked} onChange={e => set(e.target.checked)} />{label}
               </label>)}
@@ -750,7 +745,7 @@ export function TransitShell() {
                 </div>
               ))}
             </details>
-            <p className="text-on-surface-variant">{counts.live_gps ? 'Telemetri GPS tersedia.' : 'Feed GPS operator belum terhubung.'} Simulasi hanya ilustrasi jalur.</p>
+            <p className="text-on-surface-variant">{counts.live_gps ? 'Telemetri GPS tersedia.' : 'Feed GPS operator belum terhubung.'} Posisi estimasi bukan GPS.</p>
             {showTraffic && <p className="text-on-surface-variant">Hijau lancar · Jingga padat · Merah macet
               {trafficCorridors.some(c => c.source === 'historical_mock') && ' · Termasuk ilustrasi historis'}
               {trafficCorridors.some(c => c.source === 'tomtom') && ' · TomTom'}
@@ -929,7 +924,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="font-mono text-xs text-on-surface-variant">
-                    {trust?.kciSnapshot ? 'Estimasi snapshot KCI' : trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.kciSnapshot ? 'Estimasi · bukan GPS' : trust?.scheduleVerified ? 'Posisi perkiraan' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>

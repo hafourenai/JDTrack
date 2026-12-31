@@ -562,9 +562,9 @@ test('official schedules unlock within their inclusive WIB date window', () => {
   assert.equal(telemetry({...v,source:'crowd'}).trainNumber, undefined);
 });
 
-test('simulation opt-in filters lists and clears hidden selections', () => {
+test('estimated vehicles appear by default and hidden selections still clear', () => {
   const { DEFAULT_SHOW_ESTIMATED, visibleVehicle, visibleSelection } = load('journey');
-  assert.equal(DEFAULT_SHOW_ESTIMATED,false);
+  assert.equal(DEFAULT_SHOW_ESTIMATED,true);
   const vehicles = ['live_gps','crowd','schedule_sim','schedule_traffic_sim'].map(source => ({source}));
   assert.deepEqual(vehicles.filter(v => visibleVehicle(v,false)), vehicles.slice(0,2));
   for (const v of vehicles) {
@@ -573,7 +573,12 @@ test('simulation opt-in filters lists and clears hidden selections', () => {
   }
   const shell = readFileSync(__dirname + '/../src/components/TransitShell.tsx','utf8');
   assert.match(shell,/const kciPreview = process\.env\.NEXT_PUBLIC_KCI_PREVIEW === '1'/);
-  assert.match(shell,/useState\(kciPreview \|\| DEFAULT_SHOW_ESTIMATED\)/);
+  assert.match(shell,/useState<boolean>\(DEFAULT_SHOW_ESTIMATED\)/);
+  assert.doesNotMatch(shell,/Aktifkan Simulasi armada/);
+  const header = shell.split('<header className="app-bar">')[1].split('</header>')[0];
+  assert.doesNotMatch(header,/Simulasi/);
+  assert.match(header,/liveCount \+ estimatedCount/);
+  assert.match(shell,/Armada estimasi',showEstimated,setShowEstimated/);
   assert.match(shell,/visibleSelection\(selectedVehicleFallback, showEstimated\)/);
 });
 

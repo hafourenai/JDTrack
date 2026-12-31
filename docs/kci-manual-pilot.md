@@ -82,7 +82,7 @@ with +1 day markers for overnight service). Intermediate arrivals labelled
 published KCI arrival time or GPS-based ETA.
 
 The 31 December KCI snapshot does not contain the actual number of cars.
-The former ten-car placeholder is not evidence. The map uses a compact
+The former ten-car placeholder is not evidence. The map uses an elongated, zoom-responsive
 unsegmented train symbol for unverified formations and distinct separated
 car shapes when a future trip has an explicitly verified car_count. Do not
 assign a count by train number, route or educated guess.

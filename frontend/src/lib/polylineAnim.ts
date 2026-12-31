@@ -203,9 +203,11 @@ export function trainFormation(
   const detailed = count !== null && zoom >= 13.5;
   const met = formation.car_length_m;
   const carriageMeters = typeof met === 'number' && Number.isFinite(met) && met > 0 ? met : 20;
+  // Unknown formations use a readable, stylized silhouette, not an inferred length in meters.
+  const neutralPixels = Math.max(28, Math.min(56, 28 + (zoom - 11) * 5.6));
   const bounds: readonly [number, number] = count === null
-    ? [17, 17] : detailed ? [6.8 * count, 11 * count] : [2.5 * count, 4 * count];
-  const meters = count === null ? 17 * scale : count * carriageMeters;
+    ? [neutralPixels, neutralPixels] : detailed ? [6.8 * count, 11 * count] : [2.5 * count, 4 * count];
+  const meters = count === null ? neutralPixels * scale : count * carriageMeters;
   const {rear, front} = trainExtent(head, pts, meters, zoom, bounds);
   const coordinates = slicePatternSegment(pts, rear, front);
 

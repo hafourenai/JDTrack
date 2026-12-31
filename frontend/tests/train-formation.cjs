@@ -45,3 +45,17 @@ test('low zoom keeps a compact silhouette, and invalid counts are neutral', () =
   assert.deepEqual(form(99), lib.trainFormation(1300, pts, {}, 11));
   assert.deepEqual(form(8.5), lib.trainFormation(1300, pts, {}, 11));
 });
+
+
+test('unverified train silhouettes get longer and stay unsegmented as map zoom increases', () => {
+  const longTrack = [{lon:106.8,lat:-6.2,cum_dist_m:0},{lon:106.9,lat:-6.2,cum_dist_m:10000},{lon:107,lat:-6.2,cum_dist_m:20000}];
+  const formation = {car_count:10,car_count_verified:false,car_length_m:20};
+  const visualAt = zoom => {
+    const v = lib.trainFormation(13000,longTrack,formation,zoom);
+    assert.equal(v.cars.length,0);
+    return (v.front - v.rear) / (77_800 / 2 ** zoom);
+  };
+  assert.ok(visualAt(11) >= 28 - 1e-6);
+  assert.ok(visualAt(15) >= 50);
+  assert.ok(visualAt(18) <= 56 + 1e-6);
+});

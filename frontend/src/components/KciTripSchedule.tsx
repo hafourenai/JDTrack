@@ -134,14 +134,16 @@ export function KciTripSchedule({ vehicleId, position, routeColor }: {
           const segment = progress.kind === 'between' && i === progress.from ? progress.fraction : passed ? 1 : 0;
           return <li key={`${i}:${stop.stop_id}`} ref={i === focusIndex ? focusRef : undefined}
             aria-current={active || next ? 'step' : undefined} className={`relative grid grid-cols-[18px_minmax(0,1fr)_auto] gap-x-2 px-1.5 py-2.5 min-h-[52px] rounded-lg transition-colors duration-300 motion-reduce:transition-none ${active || next ? 'bg-primary-container/50' : ''}`}>
-            <div aria-hidden="true" className="relative flex justify-center items-start pt-[3px]">
-              {i < data.stops.length - 1 && <div className="absolute top-3 bottom-[-14px] w-[2px] rounded-full bg-outline/60 overflow-hidden">
+            {/* Rail and stop share a row-relative anchor. Each segment reaches the next stop's center,
+                even when a station name wraps and changes the height of the row. */}
+            <div aria-hidden="true" className="pointer-events-none">
+              {i < data.stops.length - 1 && <div data-timeline-rail className="absolute z-[1] left-[15px] top-[21px] bottom-[-21px] w-[2px] -translate-x-1/2 bg-outline/60">
                 <div className="w-full transition-[height] duration-700 ease-linear motion-reduce:transition-none" style={{height:`${segment*100}%`,background:'var(--trip-route)'}}/>
+                {progress.kind === 'between' && i === progress.from && <span className="absolute z-20 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-3.5 rounded-full bg-surface border-2 transition-[top] duration-700 ease-linear motion-reduce:transition-none shadow-sm"
+                  style={{top:`${progress.fraction * 100}%`,borderColor:'var(--trip-route)'}}/>}
               </div>}
-              <span className={`z-10 mt-0.5 flex items-center justify-center h-3 w-3 rounded-full border-2 bg-surface shrink-0 ${active || next ? 'ring-4 ring-primary-container' : ''}`}
+              <span data-timeline-stop className={`absolute z-10 left-[15px] top-[21px] -translate-x-1/2 -translate-y-1/2 h-3 w-3 rounded-full border-2 bg-surface ${active || next ? 'ring-4 ring-primary-container' : ''}`}
                 style={{borderColor:passed || active || next ? 'var(--trip-route)' : 'rgb(var(--outline-variant))',backgroundColor:passed || active ? 'var(--trip-route)' : undefined}}/>
-              {progress.kind === 'between' && i === progress.from && <span className="absolute z-20 left-1/2 -translate-x-1/2 w-2.5 h-3.5 rounded-full bg-surface border-2 transition-[top] duration-700 ease-linear motion-reduce:transition-none shadow-sm"
-                style={{top:`calc(8px + ${progress.fraction * 100}% - ${progress.fraction * 2}px)`,borderColor:'var(--trip-route)'}}/>}
             </div>
             <div className="min-w-0">
               <div className={`text-[12px] leading-snug break-words ${active || next ? 'font-semibold' : passed ? 'text-on-surface-variant' : 'font-medium'}`}>{stop.name}</div>

@@ -32,3 +32,12 @@ test('timeline source times remain unbroken, and reduced motion is honored', () 
   assert.match(source,/Waktu tebal dari sumber/);
   assert.match(source,/Ke posisi kereta/);
 });
+
+
+test('every rail segment connects the center of consecutive station dots', () => {
+  const source = readFileSync(__dirname + '/../src/components/KciTripSchedule.tsx','utf8');
+  const lines = source.split(String.fromCharCode(10));
+  assert.ok(lines.find(line => line.includes('data-timeline-rail') && line.includes('left-[15px] top-[21px] bottom-[-21px]')));
+  assert.ok(lines.find(line => line.includes('data-timeline-stop') && line.includes('left-[15px] top-[21px]')));
+  assert.ok(source.includes('i < data.stops.length - 1'));
+});

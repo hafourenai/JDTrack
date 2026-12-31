@@ -27,6 +27,7 @@ class PatternData:
     stop_distances: list[float]
     corridors: list[tuple[float, float, str]]
     stop_names: list[str] = field(default_factory=list)
+    max_estimated_speed_mps: float | None = None
 
 
 @dataclass
@@ -63,7 +64,8 @@ class MotionState:
     next_arrival_sec: int | None
 
 
-def trapezoid_profile(u: float, span_sec: float) -> tuple[float, float]:
+def trapezoid_profile(u: float, span_sec: float, *,
+                      max_speed_multiplier: float | None = None) -> tuple[float, float]:
     """C2-smooth sinusoidal acceleration-cruise-deceleration S-curve.
 
     Returns (position_fraction in [0, 1], speed_multiplier >= 0).
@@ -74,6 +76,12 @@ def trapezoid_profile(u: float, span_sec: float) -> tuple[float, float]:
         return 1.0, 0.0
 
     r = min(0.35, max(0.15, 24.0 / max(span_sec, 1.0)))
+    if max_speed_multiplier is not None:
+        if max_speed_multiplier < 1.0 - 1e-9:
+            raise ValueError("Scheduled segment exceeds estimated speed envelope")
+        r = min(r, max(0.0, 1.0 - 1.0 / max(1.0, max_speed_multiplier)))
+        if r < 1e-8:
+            return u, 1.0
     w_max = 1.0 / (1.0 - r)
 
     if u < r:
@@ -89,6 +97,14 @@ def trapezoid_profile(u: float, span_sec: float) -> tuple[float, float]:
     w = 0.5 * w_max * (1.0 - cos(angle))
     p = 1.0 - 0.5 * w_max * (v - (r / pi) * sin(angle))
     return p, w
+
+
+def segment_profile(pattern: PatternData, distance_m: float, span_sec: float,
+                    u: float) -> tuple[float, float]:
+    """Reduce the ramp for opted-in visual estimates, preserving timetable anchors."""
+    cap = pattern.max_estimated_speed_mps
+    limit = cap * span_sec / distance_m if cap is not None and distance_m > 0 else None
+    return trapezoid_profile(u, span_sec, max_speed_multiplier=limit)
 
 
 def motion_details(trip: ActiveTrip) -> MotionState:
@@ -150,8 +166,8 @@ def motion_details(trip: ActiveTrip) -> MotionState:
         )
 
     u = max(0.0, min(1.0, (eff_sec - trip.departures[i]) / span))
-    pos_frac, speed_mult = trapezoid_profile(u, span)
     seg_dist = max(0.0, dists[i + 1] - dists[i])
+    pos_frac, speed_mult = segment_profile(trip.pattern, seg_dist, span, u)
     return MotionState(
         dist_m=dists[i] + pos_frac * seg_dist,
         speed_mps=(seg_dist / span) * speed_mult,
@@ -189,7 +205,7 @@ def progress_for_dist(trip: ActiveTrip, dist_m: float) -> float:
             lo, hi = 0.0, 1.0
             for _ in range(20):
                 mid = 0.5 * (lo + hi)
-                pos_frac, _ = trapezoid_profile(mid, span)
+                pos_frac, _ = segment_profile(trip.pattern, seg_dist, span, mid)
                 if pos_frac < target_frac:
                     lo = mid
                 else:
@@ -310,6 +326,7 @@ class ScheduleIndex:
                 [s["stop_dist_m"] for s in p["stops"]],
                 maps.get(p["pattern_id"], []),
                 [stop_names_by_id.get(s["stop_id"], s["stop_id"]) for s in p["stops"]],
+                p.get("max_estimated_speed_mps"),
             )
             for p in data["patterns"]
         }

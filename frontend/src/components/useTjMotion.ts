@@ -62,41 +62,79 @@ export function busCard({bus,pos}:Row,names:Map<string,string>,detail:boolean) {
   const color=routePaint(route);
   const name=(i:number)=>names.get(refs[i].stop_id)??refs[i].stop_id;
   const card=document.createElement('section');
-  card.style.cssText='font:13px/1.45 system-ui;color:#14263c;background:white;border-radius:10px;padding:12px;width:min(254px,72vw);box-shadow:0 5px 20px #10263824';
-  const line=(text:string,style='')=>{
-    const el=document.createElement('div');
-    el.textContent=text; el.style.cssText=style; card.append(el);
+  card.className='tj-journey';
+  card.style.setProperty('--trip-route',color);
+  const add=(parent:HTMLElement,tag:string,text='',cls='')=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    el.className=cls;
+    parent.append(el);
     return el;
   };
-  const code=line(route.short_name,'display:inline-block;padding:3px 9px;border-radius:6px;font-weight:800;margin-right:8px');
-  code.style.backgroundColor=color; code.style.color=ink(color);
-  const id=route.short_name+'-'+bus.rank.toString(36).toUpperCase().padStart(7,'0');
-  line('ID model '+id,'display:inline;font-size:10px;color:#506279');
-  line(name(0)+' → '+(track.destination||name(refs.length-1)),'font-weight:700;font-size:14px;margin:9px 0');
-  const next=pos.index;
-  if(pos.stopped) line('Di '+name(next));
-  const i=pos.stopped?next+1:next;
-  line('Menuju '+name(i),'color:#526276');
-  line('Prediksi tiba '+time(start+offsets[i][0])+' WIB','font-weight:700;margin-bottom:8px');
-  const w=bus.window;
-  const spacing=[Math.floor(interval/60)+' menit',interval%60?interval%60+' detik':''].join(' ').trim();
-  line('Interval resmi TJ · '+spacing,'border-top:1px solid #e2e8f0;padding-top:7px;font-weight:600');
-  line(w.start+' – '+w.end+' WIB','color:#51617b;font-variant-numeric:tabular-nums');
+  const header=add(card,'header');
+  const badge=add(header,'strong',route.short_name,'tj-badge');
+  badge.style.color=ink(color);
+  const title=add(header,'div');
+  add(title,'strong',route.long_name||route.short_name);
+  add(title,'small','ID model '+route.short_name+'-'+bus.rank.toString(36).toUpperCase().padStart(7,'0'));
+  const panel=add(card,'div','','tj-panel');
+  const spacing=Math.floor(interval/60)+' menit'+(interval%60?' '+interval%60+' detik':'');
+  const source=add(panel,'div','','tj-pair');
+  add(source,'b','Interval resmi TJ','tj-source');
+  add(source,'strong',spacing);
+  add(panel,'small',bus.window.start+' – '+bus.window.end+' WIB');
+  const ends=add(panel,'div','','tj-ends');
+  const origin=add(ends,'div');
+  add(origin,'small','Asal');
+  add(origin,'strong',name(0));
+  add(ends,'span','','tj-link');
+  const end=add(ends,'div');
+  const terminal=name(refs.length-1);
+  add(end,'small',terminal===name(0)?'Kembali ke':'Tujuan');
+  add(end,'strong',terminal);
+  const i=pos.stopped?pos.index+1:pos.index;
+  const status=add(panel,'div','','tj-pair tj-status');
+  add(status,'strong',pos.stopped?'Di '+name(pos.index):'Menuju '+name(i));
+  add(status,'small',(pos.index+(pos.stopped?1:0))+'/'+refs.length);
+  const summary=add(panel,'div','','arrival-summary');
+  add(summary,'div','Prediksi tiba · '+name(i));
+  const arrival=start+offsets[i][0];
+  const day=Math.floor((arrival+25200)/86400)-Math.floor((start+25200)/86400);
+  add(summary,'strong',time(arrival)+' WIB'+(day?' (+1 hari)':''));
+  add(summary,'span','','tj-remaining');
+  const bar=add(panel,'div','','tj-progress');
+  add(bar,'div');
   if(detail) {
-    const list=line('','overflow:auto;max-height:min(24vh,190px);margin-top:10px');
+    add(card,'strong',refs.length+' halte · Prediksi tiba (WIB)','tj-list-title');
+    const list=add(card,'ol','','tj-timeline');
     list.tabIndex=0;
     list.setAttribute('aria-label','Urutan halte dan prediksi tiba WIB');
     for(const [j,ref] of refs.entries()) {
-      const item=document.createElement('div');
-      item.textContent=(j<i?'✓ ':time(start+offsets[j][0])+'  ')+name(j)+(ref.dropoff===false?' · naik saja':ref.pickup===false?' · turun saja':'');
-      item.style.cssText='padding:5px 8px;font-size:12px;border-left:3px solid '+color+';'+
-        (j<i?'color:#637182':j===i?'font-weight:700;background:#eef5fa':'');
-      list.append(item);
+      const item=add(list,'li','',j===i?'tj-next':'');
+      if(j===i) item.setAttribute('aria-current','step');
+      const label=add(item,'div',name(j));
+      const status=j===i?'Berikutnya':j===pos.index && pos.stopped?'Di halte':j<i?'Terlewati':j===refs.length-1?'Tujuan':'';
+      const access=ref.dropoff===false?'Naik saja':ref.pickup===false?'Turun saja':'';
+      if(status || access) add(label,'small',[status,access].filter(Boolean).join(' · '));
+      if(j>=i) add(item,'strong',time(start+offsets[j][0]));
     }
     list.dataset.index=String(i);
   }
   return card;
 }
+
+function updateBusProgress(card:HTMLElement,row:Row,now:number) {
+  const {pos,bus}=row;
+  const refs=bus.track.path.stops!;
+  const target=bus.start+bus.track.offsets[pos.index+(pos.stopped?1:0)][0];
+  const minutes=Math.ceil((target-now)/60);
+  const remaining=target-now<60?'<1 mnt':minutes+' mnt';
+  const text=card.querySelector<HTMLElement>('.tj-remaining')!;
+  if(text.textContent!==remaining) text.textContent=remaining;
+  const fraction=(pos.distance-refs[0].stop_dist_m)/(refs[refs.length-1].stop_dist_m-refs[0].stop_dist_m);
+  card.querySelector<HTMLElement>('.tj-progress div')!.style.width=(fraction*100)+'%';
+}
+
 export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: RouteItem[],
   paths: PatternItem[], stops: StopItem[], selected: string|null, mode: string,
   enabled: boolean, count: (n:number)=>void, setFocused:(on:boolean)=>void) {
@@ -185,7 +223,8 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
         }
         if(pinned) {
           const list=card.querySelector<HTMLElement>('[data-index]')!;
-          list.scrollTop=Math.max(0,(Number(list.dataset.index)-1)*27);
+          const upcoming=list.querySelector<HTMLElement>('[aria-current]')!;
+          list.scrollTop=upcoming.getBoundingClientRect().top-list.getBoundingClientRect().top-6;
           const {path,route}=bus.track;
           const properties={color:routePaint(route)};
           const points=new Map(stops.map(s=>[s.stop_id,s]));
@@ -201,6 +240,7 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
         }
         previous=key;
       }
+      updateBusProgress(popup.getElement(),row,now);
       if(pinned) {
         const screen=map.project([pos.lon,pos.lat]);
         const el=popup.getElement();

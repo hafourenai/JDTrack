@@ -80,6 +80,32 @@ test('bus livery and foreground meet WCAG text contrast',()=>{
   }
 });
 
+test('journey card preserves official intervals, model identity and stop order',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'../src/components/useTjMotion.ts'),'utf8');
+  const doc={createElement:tag=>({tag,style:{setProperty(){}},children:[],dataset:{},
+    append(child){this.children.push(child)},setAttribute(){}})};
+  const out={};
+  new Function('exports','require','document',ts.transpileModule(src,{compilerOptions:{
+    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS
+  }}).outputText)(out,id=>id.startsWith('@/lib/')?load(id.split('/').at(-1)):{},doc);
+  const [bus]=at(make([band]),t);
+  bus.track.route.short_name='P11';
+  bus.track.route.long_name='Lintasan uji';
+  const names=new Map([['0','Awal'],['1','Tengah'],['2','Awal']]);
+  const flatten=el=>[el.textContent,...el.children.flatMap(flatten)];
+  for(const detail of [true,false]){
+    const card=out.busCard({bus,pos:sampleTJ(bus,t+55)},names,detail);
+    const words=flatten(card).join(' ');
+    assert.match(words,/Interval resmi TJ/);
+    assert.match(words,/ID model P11-/);
+    assert.match(words,/Di Tengah/);
+    assert.match(words,/Kembali ke Awal/);
+    assert.match(words,/Prediksi tiba .* Awal 00:02 WIB/);
+    assert.equal(words.includes('3 halte'),detail);
+    assert.doesNotMatch(words,/Sim TJ|GPS|LIVE/);
+  }
+});
+
 test('map hook emits moving simulation features and clears the layer',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../src/components/useTjMotion.ts'),'utf8');
   const out={};

@@ -12,7 +12,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainDrawing, trainWidth, trainRoof, railWake, sampleBus,
+  trainDrawing, railSize, trainRoof, railWake, sampleBus,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -54,7 +54,7 @@ export function useWarningLayers(ref: React.MutableRefObject<MapLibreMap | null>
     const click = (e: maplibregl.MapMouseEvent) => {
       if (!map.getLayer('jd-bmkg-cap-fill')) return;
       // Prefer transit, CCTV, station and weather interactions at overlapping pixels.
-      const foreground = ['tj-motion','tj-hit','buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
+      const foreground = ['tj-motion','tj-hit','buses-dot','trains-body','trains-coaches','trains-casing','trains-hit','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
         .filter(id=>map.getLayer(id));
       if (foreground.length && map.queryRenderedFeatures(e.point,{layers:foreground}).length) return;
       const hit = map.queryRenderedFeatures(e.point,{layers:['jd-bmkg-cap-fill']})[0];
@@ -606,10 +606,16 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': 0.18,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(23.04), 13, trainWidth(26.4), 16, trainWidth(32.64), 19, trainWidth(48.0)],
+          'line-width': railSize(32.64, 48.0),
         },
       });
 
+      map.addLayer({
+        id: 'trains-hit', type:'line', source:'trains-src', maxzoom:17,
+        filter:['all',['has','vehicle_id'],['!=',['get','formation_part'],'coach']],
+        layout:{'line-cap':'round','line-join':'round'},
+        paint:{'line-width':20,'line-opacity':0}
+      });
       map.addLayer({
         id: 'trains-casing',
         type: 'line',
@@ -618,7 +624,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#101827' : '#FFFFFF',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(14.4), 13, trainWidth(16.5), 16, trainWidth(20.4), 19, trainWidth(30.0)],
+          'line-width': railSize(20.4, 30.0),
           'line-opacity': 0.95,
         },
       });
@@ -632,7 +638,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(12.48), 13, trainWidth(14.3), 16, trainWidth(17.68), 19, trainWidth(26.0)],
+          'line-width': railSize(17.68, 26.0),
         },
       });
       map.addLayer({
@@ -644,7 +650,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(12.48), 13, trainWidth(14.3), 16, trainWidth(17.68), 19, trainWidth(26.0)],
+          'line-width': railSize(17.68, 26.0),
         },
       });
       // The silver roof overlays the route-colored side band; the dark front
@@ -655,7 +661,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': trainRoof,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(8.64), 13, trainWidth(9.9), 16, trainWidth(12.24), 19, trainWidth(18.0)],
+          'line-width': railSize(12.24, 18.0),
         },
       });
       map.addLayer({
@@ -664,7 +670,7 @@ export function TransitMap({
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': trainRoof,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(8.64), 13, trainWidth(9.9), 16, trainWidth(12.24), 19, trainWidth(18.0)],
+          'line-width': railSize(12.24, 18.0),
         },
       });
       for (const side of [-1, 1]) {
@@ -675,8 +681,8 @@ export function TransitMap({
           paint: {
             'line-color': '#354255',
             'line-opacity': 0.86,
-            'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(1.34), 13, trainWidth(1.54), 16, trainWidth(1.9), 19, trainWidth(2.8)],
-            'line-offset': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(side * 5.04), 13, trainWidth(side * 5.78), 16, trainWidth(side * 7.14), 19, trainWidth(side * 10.5)],
+            'line-width': railSize(1.9, 2.8),
+            'line-offset': railSize(side * 7.14, side * 10.5),
             'line-dasharray': [2.5, 2],
           },
         });
@@ -687,7 +693,7 @@ export function TransitMap({
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': '#657d94',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(5.28), 13, trainWidth(6.05), 16, trainWidth(7.48), 19, trainWidth(11.0)],
+          'line-width': railSize(7.48, 11.0),
         },
       });
       // Narrow panel seams are roof texture, independent of verified coach count.
@@ -695,14 +701,14 @@ export function TransitMap({
         id:'trains-panels',type:'line',source:'trains-src',
         filter:['==',['get','formation_part'],'silhouette'],
         paint:{'line-color':'#596e85','line-opacity':.58,
-          'line-width':['interpolate',['linear'],['zoom'],10,9,13,10.5,16,13,19,19],
+          'line-width':railSize(13, 19, false),
           'line-dasharray':[.12,2.3]}
       });
       map.addLayer({
         id:'trains-vent-fins',type:'line',source:'trains-src',
         filter:['==',['get','roof_detail'],'vent'],
         paint:{'line-color':'#edf4fa','line-dasharray':[.22,.29],
-          'line-width':['interpolate',['linear'],['zoom'],10,3.4,13,3.9,16,4.8,19,7]}
+          'line-width':railSize(4.8, 7, false)}
       });
       map.addLayer({
         id:'trains-cab',type:'line',source:'trains-src',
@@ -710,7 +716,7 @@ export function TransitMap({
         layout:{'line-cap':'round'},
         paint:{
           'line-color':['get','color'],
-          'line-width':['interpolate',['linear'],['zoom'],10, trainWidth(12.0), 13, trainWidth(13.75), 16, trainWidth(17.0), 19, trainWidth(25.0)]
+          'line-width':railSize(17.0, 25.0)
         }
       });
       map.addLayer({
@@ -719,14 +725,14 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#172e46',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(7.68), 13, trainWidth(8.8), 16, trainWidth(10.88), 19, trainWidth(16.0)],
+          'line-width': railSize(10.88, 16.0),
         },
       });
       map.addLayer({
         id: 'trains-headlight', type: 'line', source: 'trains-src',
         filter: ['==', ['get', 'roof_detail'], 'headlight'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#FFF1B8', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.1, 16, 3, 19, 4.5] },
+        paint: { 'line-color': '#FFF1B8', 'line-width': railSize(3, 4.5, false) },
       });
       map.addLayer({
         id: 'trains-label', type: 'symbol', source: 'trains-src', minzoom: 11.2,
@@ -803,7 +809,7 @@ export function TransitMap({
       if (entry) onSelectVehicleRef.current(entry.state);
     };
 
-    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-coaches', 'trains-casing', 'trains-label'];
+    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-coaches', 'trains-casing', 'trains-hit', 'trains-label'];
     for (const layerId of interactiveVehicleLayers) {
       map.on('click', layerId, handleVehicleClick);
     }

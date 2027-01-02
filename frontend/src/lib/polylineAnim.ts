@@ -292,6 +292,17 @@ export function trainRoofDetails(
   return details;
 }
 
+// The body uses projected metres and MapLibre paints use CSS pixels.
+// Apply the same exponential scale to both, anchored at the close view.
+const zoomBase=1.26;
+export const trainScale=(zoom:number)=>zoomBase**(Math.max(8,zoom)-18.5);
+export function railSize(at16:number,at19:number,mode=true):ExpressionSpecification {
+  const size=(px:number)=>mode?trainWidth(px):px;
+  const close=(at16+5*at19)/6;
+  return ['interpolate',['exponential',zoomBase],['zoom'],
+    8,size(close*trainScale(8)),18.5,size(close),19,size(at19)];
+}
+
 // Keep the same carriage, glazing and roof geometry at every map scale.
 // A distant marker spans far more track than a train. Use the local heading
 // around its actual position, then blend back onto the rails as we zoom in.
@@ -304,7 +315,6 @@ export function trainDrawing(head:number, pts:PatternPoint[],
   const anchor=pointAtDistance(pts,head);
   const angle=anchor.bearing*DEG_TO_RAD;
   const blend=Math.min(1,Math.max(0,(zoom-16)/2.5));
-  const px=zoom<=11?68:zoom<=16?68+(zoom-11)*6:98+(zoom-16)*16.4;
   const metersPerPixel=77800/2**zoom;
   const unit=77800/2**18.5;
   const axis=[{lon:0,lat:0,cum_dist_m:0},{lon:1,lat:0,cum_dist_m:1000}];
@@ -312,7 +322,7 @@ export function trainDrawing(head:number, pts:PatternPoint[],
   const details=trainRoofDetails(axis,shape,18.5);
   const end=pts[pts.length-1].cum_dist_m;
   const span=shape.front-shape.rear;
-  const length=span/unit*px/161*metersPerPixel;
+  const length=span/unit*trainScale(zoom)*metersPerPixel;
   const rear=Math.max(head/3,head-length);
   const factor=length/span;
   const cos=Math.cos(anchor.lat*DEG_TO_RAD);

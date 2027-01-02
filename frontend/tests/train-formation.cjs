@@ -144,9 +144,28 @@ test('same textured geometry survives far zoom, bends and verified counts',()=>{
     assert.equal(shape.cars.length,0);
     assert.deepEqual(shape.details.map(d=>d.kind),['windscreen','headlight','vent','vent','vent','vent']);
     assert.ok(shape.details.every(d=>d.coordinates.every(p=>p.every(Number.isFinite))));
-    assert.ok((shape.front-shape.rear)/(77800/2**zoom)>=67);
+    assert.ok((shape.front-shape.rear)/(77800/2**zoom)>12);
     if(zoom<=16) assert.equal(shape.coordinates.length,2);
     const verified=lib.trainDrawing(1300,pts,{car_count:8,car_count_verified:true},zoom);
     assert.equal(verified.cars.length,8);
+  }
+});
+
+test('projected train dimensions grow smoothly across fractional camera zoom',()=>{
+  const {createPropertyExpression,latest}=require('@maplibre/maplibre-gl-style-spec');
+  const width=createPropertyExpression(lib.railSize(20.4,30),latest.paint_line['line-width']);
+  assert.equal(width.result,'success');
+  const track=[{lon:106,lat:-6,cum_dist_m:0},{lon:107,lat:-6,cum_dist_m:110000}];
+  let last=0,priorWidth=0;
+  for(let i=160;i<=380;i++){
+    const zoom=i/20;
+    const train=lib.trainDrawing(55000,track,{},zoom);
+    const px=(train.front-train.rear)/(77800/2**zoom);
+    const w=width.value.evaluate({zoom},{type:'LineString',properties:{train_style:'commuter'}});
+    assert.ok(px>last && w>priorWidth);
+    if(last) assert.ok(px/last<1.03 && w/priorWidth<1.03);
+    if(zoom===10) assert.ok(px<25 && w<5);
+    if(zoom===18.5) assert.ok(Math.abs(px-161)<.01 && Math.abs(w-28.4)<.01);
+    last=px; priorWidth=w;
   }
 });

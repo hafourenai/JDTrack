@@ -33,8 +33,18 @@ export function railPrediction(vehicleId:string,stops:readonly {name:string}[],
   const target=start+predicted*1000;
   if(!Number.isFinite(target+updated+nowMs) || predicted<0 ||
      Math.abs(target-updated-eta*1000)>1500 || nowMs-updated>60000 ||
-     updated-nowMs>30000 || nowMs>target+1000) return null;
-  return {station,seconds:predicted,remaining:Math.max(0,Math.ceil((target-nowMs)/1000))};
+     updated-nowMs>30000 || nowMs>=target) return null;
+  return {index:next,station,seconds:predicted,remaining:Math.max(0,Math.ceil((target-nowMs)/1000))};
+}
+
+// Only project actual arrival offsets supplied by the model, never departures.
+export function timelineEta(prediction: ReturnType<typeof railPrediction>, index: number,
+  modelArrival: number | null, delay?: number) {
+  if (!prediction || index < prediction.index) return null;
+  if (index === prediction.index) return prediction.seconds;
+  if (modelArrival == null || delay == null || !Number.isFinite(delay)) return null;
+  const seconds = Math.round(modelArrival + delay);
+  return seconds > prediction.seconds ? seconds : null;
 }
 
 // The dated itinerary and vehicle pattern must have the same ordered stops.

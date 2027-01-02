@@ -26,13 +26,21 @@ test('dated rail prediction uses the backend model for travel, dwell and midnigh
   const names=[{name:'Manggarai'},{name:'Cawang'}];
   const leg={kind:'between',from:0,to:1,fraction:.3};
   const at=(s,progress=leg,t=Date.parse(s.updated_at))=>lib.railPrediction(id,names,progress,s,t);
-  assert.deepEqual(at(sample),{station:'Cawang',seconds:58020,remaining:149});
+  assert.deepEqual(at(sample),{index:1,station:'Cawang',seconds:58020,remaining:149});
   assert.deepEqual(at(sample,{kind:'at-stop',index:0}),at(sample));
   assert.equal(at(sample,{kind:'at-stop',index:1}),null);
   assert.equal(at(sample,{kind:'unknown'}),null);
   assert.equal(at(sample,leg,Date.parse(sample.updated_at)+61000),null);
+  assert.deepEqual(at({...sample,delay_sec:60,eta_next_stop_sec:209}),
+    {index:1,station:'Cawang',seconds:58080,remaining:209});
+  assert.equal(at({...sample,eta_next_stop_sec:0,updated_at:'2027-01-02T16:07:00+07:00'}),null);
+  assert.equal(lib.timelineEta(at(sample),0,58020,0),null);
+  assert.equal(lib.timelineEta(at(sample),1,null,0),58020);
+  assert.equal(lib.timelineEta(at(sample),2,null,0),null);
+  assert.equal(lib.timelineEta(at(sample),2,58320,15),58335);
+  assert.equal(lib.timelineEta(at(sample),2,58010,0),null);
   const overnight={...sample,updated_at:'2027-01-02T23:59:30+07:00',next_arrival_sec:86430,delay_sec:10,eta_next_stop_sec:70};
-  assert.deepEqual(at(overnight),{station:'Cawang',seconds:86440,remaining:70});
+  assert.deepEqual(at(overnight),{index:1,station:'Cawang',seconds:86440,remaining:70});
   for(const change of [{eta_next_stop_sec:null},{next_arrival_sec:null},{next_stop_name:'X'},
     {vehicle_id:'wrong'},{updated_at:'bad'},{source:'live_gps'},{delay_sec:150}])
     assert.equal(at({...sample,...change}),null);
@@ -53,7 +61,7 @@ test('timeline source times remain unbroken, and reduced motion is honored', () 
   assert.match(source,/<details /);
   assert.match(source,/Data jadwal bersumber dari operator\./);
   assert.match(source,/data\.capture_date/);
-  assert.match(source,/Jam tebal: jadwal resmi\. ~: perkiraan tiba\./);
+  assert.match(source,/Jam tebal menunjukkan jadwal resmi\. Tiba menunjukkan prediksi model/);
   assert.match(source,/hari layanan belum dipastikan/);
   assert.doesNotMatch(source,/Posisi model berdasarkan jadwal|Snapshot KCI|TERLEWATI \(EST\.\)/);
   assert.match(source,/Lihat posisi/);

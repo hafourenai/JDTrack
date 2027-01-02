@@ -12,7 +12,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainFormation, trainRoofDetails, trainWidth, trainRoof, railWake, sampleBus,
+  trainFormation, trainRoofDetails, slicePatternSegment, trainWidth, trainRoof, railWake, sampleBus,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -686,16 +686,41 @@ export function TransitMap({
         filter: ['==', ['get', 'roof_detail'], 'vent'],
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
-          'line-color': '#8796A5',
+          'line-color': '#657d94',
           'line-width': ['interpolate', ['linear'], ['zoom'], 13.2, trainWidth(2.7), 16, trainWidth(4.7), 19, trainWidth(11)],
         },
       });
+      // Narrow panel seams are roof texture, independent of verified coach count.
       map.addLayer({
-        id: 'trains-windscreen', type: 'line', source: 'trains-src', minzoom: 11.5,
+        id:'trains-panels',type:'line',source:'trains-src',minzoom:13.5,
+        filter:['==',['get','formation_part'],'silhouette'],
+        paint:{'line-color':'#596e85','line-opacity':.58,
+          'line-width':['interpolate',['linear'],['zoom'],13.5,6,16,9,19,19],
+          'line-dasharray':[.12,2.3]}
+      });
+      map.addLayer({
+        id:'trains-vent-fins',type:'line',source:'trains-src',minzoom:16,
+        filter:['==',['get','roof_detail'],'vent'],
+        paint:{'line-color':'#edf4fa','line-dasharray':[.22,.29],
+          'line-width':['interpolate',['linear'],['zoom'],16,2.6,19,7]}
+      });
+      map.addLayer({
+        id:'trains-cab',type:'line',source:'trains-src',
+        filter:['==',['get','roof_detail'],'windscreen'],
+        layout:{'line-cap':'round'},
+        paint:{
+          'line-color':['match',['get','train_style'],'airport','#12649d','mrt','#154985',
+            'lrt','#ef722f','lrtj','#c72f52','#d92d40'],
+          'line-width':['interpolate',['linear'],['zoom'],11.5,trainWidth(6),13,trainWidth(8.4),
+            16,trainWidth(12),19,trainWidth(25)]
+        }
+      });
+      map.addLayer({
+        id: 'trains-windscreen', type: 'line', source: 'trains-src',
         filter: ['==', ['get', 'roof_detail'], 'windscreen'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#263449',
+          'line-color': '#172e46',
           'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, trainWidth(3.1), 13, trainWidth(4.1), 16, trainWidth(6.5), 19, trainWidth(16)],
         },
       });
@@ -711,12 +736,12 @@ export function TransitMap({
         layout: {
           'symbol-placement': 'line-center', 'text-rotation-alignment': 'viewport',
           'text-field': ['get', 'train_label'], 'text-font': TEXT_FONT,
-          'text-size': 10.5, 'text-anchor': 'bottom-left', 'text-offset': [1.6, -1.3],
+          'text-size': 11.5, 'text-anchor': 'bottom-left', 'text-offset': [1.6, -1.3],
           'text-allow-overlap': false, 'text-ignore-placement': false, 'text-padding': 4,
         },
         paint: {
-          'text-color': ['get', 'color'],
-          'text-halo-color': isDark ? '#11192C' : '#FFFFFF', 'text-halo-width': 1.5,
+          'text-color': '#132e4a',
+          'text-halo-color': '#FFFFFF', 'text-halo-width': 2,
         },
       });
     }
@@ -1000,7 +1025,13 @@ export function TransitMap({
                 properties: { ...properties, formation_part: 'coach', train_style: formation.style },
               });
             }
-            for (const detail of trainRoofDetails(pts, formation, zoom)) {
+            const details=trainRoofDetails(pts,formation,zoom);
+            if(zoom<11.5) {
+              const unit=(formation.front-rear)/10;
+              const glass=slicePatternSegment(pts,rear+unit*8,rear+unit*9.4);
+              if(glass.length>1) details.push({kind:'windscreen',coordinates:glass});
+            }
+            for (const detail of details) {
               trainFeatures.push({
                 type: 'Feature',
                 geometry: { type: 'LineString', coordinates: detail.coordinates },

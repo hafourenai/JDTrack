@@ -15,6 +15,13 @@ const pts = [
   [106.81, -6.21, 2000],
 ].map(([lon, lat, cum_dist_m]) => ({lon,lat,cum_dist_m}));
 
+test('airport livery and extra near roof details do not imply a consist',()=>{
+  const airport=lib.trainFormation(1300,pts,{route_id:'KRL:BASOETTA'},18);
+  assert.equal(airport.style,'airport');
+  assert.equal(airport.cars.length,0);
+  assert.equal(lib.trainRoofDetails(pts,airport,18).filter(d=>d.kind==='vent').length,4);
+});
+
 test('unknown counts use one neutral train marker, never invented coaches', () => {
   const unknown = count => lib.trainFormation(1300, pts, {car_count: count, car_length_m: 20}, 15);
   assert.deepEqual(unknown(8), unknown(12));

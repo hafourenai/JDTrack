@@ -195,7 +195,7 @@ export function trainExtent(
 export const trainWidth = (width: number): ExpressionSpecification =>
   ['case', ['==', ['get', 'train_style'], 'lrtj'], width * 0.8, width];
 export const trainRoof: ExpressionSpecification =
-  ['case', ['==', ['get', 'train_style'], 'lrtj'], '#F5F4F0', '#DCE2E8'];
+  ['match', ['get', 'train_style'], 'lrtj','#fff4e6','lrt','#ffedd0','airport','#caecff','mrt','#dceeff','#dce2e8'];
 
 export function trainFormation(
   head: number, pts: PatternPoint[],
@@ -204,7 +204,8 @@ export function trainFormation(
 ) {
   const style = formation.route_id?.startsWith('LRTJ:') ? 'lrtj'
     : formation.route_id?.startsWith('MRT:') ? 'mrt'
-    : formation.route_id?.startsWith('LRT:') ? 'lrt' : 'commuter';
+    : formation.route_id?.startsWith('LRT:') ? 'lrt'
+    : formation.route_id==='KRL:BASOETTA' ? 'airport' : 'commuter';
   const raw = formation.car_count;
   const confirmedCount = formation.car_count_verified === true && typeof raw === 'number' &&
     Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw : null;
@@ -221,7 +222,7 @@ export function trainFormation(
     : typeof met === 'number' && Number.isFinite(met) && met > 0 ? met : 20;
   // Unknown formations use a readable, stylized silhouette, not an inferred length in meters.
   const lengthFactor = style === 'mrt' ? 0.76 : style === 'lrt' ? 0.66 : 1;
-  const neutralPixels = (Math.max(28, Math.min(56, 28 + (zoom - 11) * 5.6))
+  const neutralPixels = (Math.max(28, Math.min(56, 28 + (zoom - 11) * 6.4))
     + Math.max(0, Math.min(124, (zoom - 16) * 42))) * lengthFactor;
   const detailScale = Math.max(1, Math.min(2.2, 1 + (zoom - 16) * 0.4));
   const bounds: readonly [number, number] = count === null
@@ -276,7 +277,7 @@ export function trainRoofDetails(
   if (zoom < 13.2) return details;
   if (!cars.length) {
     // Roof equipment on the symbolic silhouette does not encode carriage count.
-    for (const fraction of [0.30, 0.60]) {
+    for (const fraction of zoom>=17 ? [0.1,0.34,0.57,0.8] : [0.30, 0.60]) {
       const center = rear + length * fraction;
       const half = Math.min(3.2 * detailScale * scale, length * 0.07);
       add('vent', center - half, center + half);

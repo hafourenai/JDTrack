@@ -137,6 +137,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("feed","base","output"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("--simulate-tj", action="store_true", help="Export validated bus timing offsets")
     args = parser.parse_args()
     if args.output.exists() or args.base.resolve() in args.output.resolve().parents:
         parser.error("Use a new output outside the original bundle")
@@ -144,7 +145,11 @@ def main():
     base = load_snapshots(str(args.base))
     if board:
         base["kci_departures"] = board
-    overlay, rejected = layer(read_feed(args.feed))
+    feed = read_feed(args.feed)
+    overlay, rejected = layer(feed)
+    if args.simulate_tj:
+        from scripts.tj_motion import add_motion
+        rejected.update(add_motion(overlay, group(feed["stop_times"], "trip_id")))
     data = merge(base,overlay)
     args.output.mkdir(parents=True,exist_ok=False)
     version = write_snapshots(data,args.output,compress_brotli=False)

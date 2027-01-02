@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import re
 
-from backend.schedule import dated_snapshot_routes, planned_day_allowed
+from backend.schedule import official_kci, dated_snapshot_routes, planned_day_allowed
 from backend.workers.transit_simulator import load_snapshots
 
 
@@ -35,7 +35,7 @@ def load_gapeka_details(root: Path):
             continue
         results[t["trip_id"]]=(t,route,dated,[
             {"stop_id":s["stop_id"],"name":names[s["stop_id"]],
-             "arrival_seconds":r["arrival_sec"] if i else None,
+             "arrival_seconds":r["arrival_sec"] if i and (i == len(rows)-1 or not official_kci(t["gapeka_plan"])) else None,
              "departure_seconds":r["departure_sec"] if i<len(rows)-1 else None,
              "time_estimated":r.get("time_estimated") is True}
             for i,(s,r) in enumerate(zip(refs,rows))])
@@ -54,12 +54,16 @@ def gapeka_itinerary(index, vehicle_id):
     trip,route,dated,stops=index[tid]
     if not planned_day_allowed(route,trip,day,dated):
         return None
+    row = trip.get("kci_row", {})
     return {"vehicle_id":vehicle_id,"train_number":trip["train_number"],"route_id":trip["route_id"],
             "capture_date":trip["gapeka_plan"]["source_retrieved_at"],"service_date":day_text,
-            "source":"gapeka_planned","partial":True,"origin":stops[0]["name"],
+            "source":"gapeka_planned","source_label":trip["gapeka_plan"]["source_label"],
+            "continues_as":row.get("continues_as") if (day,row.get("continuation_route")) not in dated else None,
+            "previous_train":row.get("previous_train") if (day,row.get("previous_route")) not in dated else None,
+            "partial":not official_kci(trip["gapeka_plan"]),"origin":stops[0]["name"],
             "destination":stops[-1]["name"],"stops":stops}
 
-def gapeka_departures(index, line, station, day):
+def gapeka_departures(index, line, station, day, metadata=None):
     route_id="KRL:"+{"rangkasbitung":"RANGKAS","tanjungpriuk":"TANJUNG_PRIUK"}.get(line,line.upper())
     rows=[]
     eligible=False
@@ -67,6 +71,9 @@ def gapeka_departures(index, line, station, day):
         if trip["route_id"]!=route_id or not planned_day_allowed(route,trip,day,dated):
             continue
         eligible=True
+        if metadata is not None:
+            metadata.update(source_label=trip["gapeka_plan"]["source_label"],
+                            partial=not official_kci(trip["gapeka_plan"]))
         for stop in stops:
             sec=stop["departure_seconds"]
             if stop["stop_id"]!="KRL:"+station or sec is None:

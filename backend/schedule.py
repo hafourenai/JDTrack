@@ -7,6 +7,16 @@ from urllib.parse import urlsplit
 PersistedScheduleProvenance = Literal["synthetic_estimate", "gtfs_unverified", "headway_only", "verified_official"]
 ScheduleProvenance = Literal[PersistedScheduleProvenance, "kci_snapshot_unverified", "lrtj_snapshot_unverified", "gapeka_planned"]
 GAPEKA_PLANNED = "gapeka_planned"
+KCI_SHA = "cfd2a9cc45c80e31c68aa0483d57218e989dfa3cb41bf614cb76116daa8cd293"
+KCI_URI = "urn:sha256:" + KCI_SHA
+KCI_LABEL = "Jadwal resmi KCI"
+
+
+def official_kci(plan):
+    return (plan.get("source_sha256") == KCI_SHA and plan.get("source_url") == KCI_URI
+            and plan.get("source_label") == KCI_LABEL and plan.get("source_retrieved_at") == "2027-01-02")
+
+
 GAPEKA_SHA = "5149c60ca7a739081bf32e13779bd574f89f2e4665fb5e2b1dcda247899710a4"
 GAPEKA_URL = "https://djka.kemenhub.go.id/uploads/202611/KP%20DJKA%20116%20TAHUN%202026%20GAPEKA%20JAWA.pdf"
 SNAPSHOT_PREFIXES = {"kci_snapshot_unverified": "kci", "lrtj_snapshot_unverified": "lrtj"}
@@ -43,7 +53,7 @@ def route_metadata(raw):
                    for k in ("source_label", "source_url", "source_retrieved_at", "source_sha256")):
             raise ValueError("Sourced schedule requires label, URL, retrieval date and SHA-256")
         url = urlsplit(fields["source_url"])
-        if url.scheme not in ("https", "http") or not url.hostname:
+        if not (kind == GAPEKA_PLANNED and official_kci(raw)) and (url.scheme not in ("https", "http") or not url.hostname):
             raise ValueError("Invalid official source URL")
         if not re.fullmatch("[0-9a-f]{64}", fields["source_sha256"]):
             raise ValueError("Invalid official source SHA-256")
@@ -57,8 +67,10 @@ def route_metadata(raw):
         not start or start != end or start != fields["source_retrieved_at"]
     ):
         raise ValueError("Schedule snapshot must be restricted to its capture date")
+    if kind == GAPEKA_PLANNED and fields["source_label"] == KCI_LABEL and not official_kci(raw):
+        raise ValueError("Invalid KCI timetable evidence")
     if kind == GAPEKA_PLANNED and (not start or not end or end < start or
-            fields["source_sha256"] != GAPEKA_SHA or fields["source_url"] != GAPEKA_URL or
+            (not official_kci(raw) and (fields["source_sha256"] != GAPEKA_SHA or fields["source_url"] != GAPEKA_URL)) or
             not raw.get("route_id", "").startswith("KRL:")):
         raise ValueError("Invalid GAPEKA baseline evidence")
     return {"schedule_provenance": kind, **fields}
@@ -113,9 +125,21 @@ def planned_trip_schedule(route, trip):
     tid = trip.get("trip_id", "")
     expected = f"gapeka:{route.get('route_id', '').removeprefix('KRL:')}:{trip.get('train_number', '')}"
     if (meta.get("schedule_provenance") != GAPEKA_PLANNED or tid != expected
-            or not re.fullmatch(r"[0-9]+", str(trip.get("train_number", "")))
+            or not re.fullmatch(r"[0-9]+[AF]?(?:/[0-9]+[AF]?)?" if official_kci(plan) else r"[0-9]+",
+                                  str(trip.get("train_number", "")))
             or trip.get("service_date") is not None):
         return None
+    if official_kci(plan):
+        row = trip.get("kci_row", {})
+        if not isinstance(row, dict) or route.get("route_id") != "KRL:" + str(row.get("line")):
+            return None
+        if row.get("line") not in {"BOGOR","CIKARANG","TANGERANG","RANGKAS","TANJUNG_PRIUK","BASOETTA"}:
+            return None
+        if row.get("train_numbers") != trip["train_number"].split("/"):
+            return None
+        mask = {"regular_no_exception_printed":127, "weekday_except_national_holidays":31}.get(row.get("calendar"))
+        if mask is None or trip.get("service_mask") != mask:
+            return None
     window = trusted_schedule_window(meta)
     if window is None or (window[1]-window[0]).days > 31:
         return None

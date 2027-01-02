@@ -10,6 +10,9 @@ export type RailStop = {
 };
 
 export type RailItinerary = {
+  officialKci?: boolean;
+  continuesAs?: string;
+  previousTrain?: string;
   vehicle_id: string;
   capture_date: string;
   origin: string;
@@ -72,5 +75,11 @@ export function parseRailItinerary(value: unknown, operator: RailOperator): Rail
     if (!row) return null;
     stops.push(row);
   }
-  return {vehicle_id: value.vehicle_id, capture_date: value.capture_date, origin: value.origin, destination: value.destination, stops};
+  const official = operator === 'gapeka' && 'source_label' in value && value.source_label === 'Jadwal resmi KCI';
+  const links = official ? {
+    officialKci: true,
+    continuesAs: 'continues_as' in value && typeof value.continues_as === 'string' ? value.continues_as : undefined,
+    previousTrain: 'previous_train' in value && typeof value.previous_train === 'string' ? value.previous_train : undefined,
+  } : {};
+  return {...links, vehicle_id: value.vehicle_id, capture_date: value.capture_date, origin: value.origin, destination: value.destination, stops};
 }

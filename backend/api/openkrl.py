@@ -90,7 +90,7 @@ def create_openkrl_router(static_dir: Path | None = None, *, allow_archived: boo
     def schedule(line: str, station: str, service_date: date | None = None):
         line = line.strip().lower()
         station = station.strip().upper()
-        if line not in LINES:
+        if line not in LINES and not (line == "basoetta" and service_date is not None):
             raise HTTPException(404, "Unknown KRL line")
         # The exact dated partial snapshot wins only on its explicitly selected
         # lines. Never fill gaps with mismatched historical Open-KRL rows.
@@ -114,9 +114,10 @@ def create_openkrl_router(static_dir: Path | None = None, *, allow_archived: boo
             }
         if service_date is not None:
             day_type = "saturday" if service_date.weekday()==5 else "sunday" if service_date.weekday()==6 else "weekday"
-            planned=gapeka_departures(gapeka_details(),line,station,service_date)
+            extra = {}
+            planned=gapeka_departures(gapeka_details(),line,station,service_date,extra)
             return {"metadata":{"source":"gapeka_planned" if planned is not None else "unavailable",
-                                "capture_date":service_date.isoformat(),"partial":True,
+                                "capture_date":service_date.isoformat(),"partial":True, **extra,
                                 "captures":{d:service_date.isoformat() if d==day_type and planned is not None else None
                                             for d in ("weekday","saturday","sunday")}},
                     "line":line,"station":station,"openkrl_station_id":station if planned is not None else None,

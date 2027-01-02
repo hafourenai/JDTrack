@@ -66,6 +66,8 @@ export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'k
     {state.kind === 'loading' && <p role="status" className="rounded-xl p-3 bg-surface-container">Memuat jadwal kereta...</p>}
     {state.kind === 'failed' && <p role="status" className="rounded-xl p-3 bg-surface-container">Jadwal belum tersedia. <button type="button" className="underline text-primary" onClick={() => setAttempt(n => n + 1)}>Coba lagi</button></p>}
     {data && <>
+      {data.previousTrain && <p>Sambungan dari KA {data.previousTrain}</p>}
+      {data.continuesAs && <p>Lanjut sebagai KA {data.continuesAs}</p>}
       <div className="rounded-xl border border-outline bg-surface-container/40 px-3 py-3">
         <div className="flex items-center justify-between gap-2 text-[10px] text-on-surface-variant mb-2">
           <span className="font-semibold uppercase tracking-wider">Perjalanan</span>
@@ -126,14 +128,14 @@ export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'k
       <details className="rounded-lg bg-surface-container/65 px-2.5 py-2 text-[10px] leading-relaxed text-on-surface-variant">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
-            <strong className="block text-on-surface mb-0.5">{operator === 'kci' ? 'KCI' : operator === 'gapeka' ? 'GAPEKA 2026' : 'LRT Jakarta'}</strong>
-            <span>{operator === "gapeka" ? "Jadwal rencana dari DJKA; layanan belum terkonfirmasi." : "Data jadwal bersumber dari operator."}</span>
+            <strong className="block text-on-surface mb-0.5">{data.officialKci ? 'Jadwal resmi KCI' : operator === 'kci' ? 'KCI' : operator === 'gapeka' ? 'GAPEKA 2026' : 'LRT Jakarta'}</strong>
+            <span>{data.officialKci ? "Estimasi berdasarkan jadwal resmi" : operator === "gapeka" ? "Jadwal rencana dari DJKA." : "Data jadwal bersumber dari operator."}</span>
           </span>
           <span aria-hidden="true" className="shrink-0 text-sm">ⓘ</span>
         </summary>
         <div className="mt-2 border-t border-outline/60 pt-2">
-          <p>{operator === "gapeka" ? "Fallback saat snapshot harian belum tersedia. Hari libur dan KA tambahan tidak dikonfirmasi." : `Data diambil ${data.capture_date}. Cakupan parsial; hari layanan belum dipastikan.`}</p>
-          <p>{operator === 'kci' ? 'Jam tebal: jadwal resmi. ~: perkiraan tiba.' : operator === 'gapeka' ? 'Jam tebal: berangkat (tiba di tujuan). ~: jam perkiraan, tidak tercetak di GAPEKA.' : 'Jam tebal: berangkat (tiba di tujuan). Jam kecil: tiba.'} Posisi bukan dari GPS langsung.</p>
+          <p>{data.officialKci ? "Jam sesuai tabel KCI. Posisi kereta merupakan estimasi." : operator === "gapeka" ? "Fallback saat snapshot harian belum tersedia. Hari libur dan KA tambahan tidak dikonfirmasi." : `Data diambil ${data.capture_date}. Cakupan parsial; hari layanan belum dipastikan.`}</p>
+          <p>{data.officialKci ? 'Hanya pemberhentian penumpang ditampilkan.' : operator === 'kci' ? 'Jam tebal: jadwal resmi. ~: perkiraan tiba.' : operator === 'gapeka' ? 'Jam tebal: berangkat (tiba di tujuan). ~: jam perkiraan, tidak tercetak di GAPEKA.' : 'Jam tebal: berangkat (tiba di tujuan). Jam kecil: tiba.'} Posisi bukan dari GPS langsung.</p>
         </div>
       </details>
     </>}

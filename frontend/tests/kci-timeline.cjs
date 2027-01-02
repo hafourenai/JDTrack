@@ -94,3 +94,17 @@ test('GAPEKA parser preserves the distinction between official printed and estim
   assert.equal(itinerary.stops[2].primary_estimated,false);
   assert.equal(parser.parseRailItinerary({...raw,source:'kci_snapshot'},'gapeka'),null);
 });
+
+test('KCI published timetable positions are simulated and dated', () => {
+  const { outputText } = ts.transpileModule(readFileSync(__dirname + '/../src/lib/journey.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  });
+  const journey = {};
+  new Function('exports', outputText)(journey);
+  const position = journey.telemetry({source:'schedule_sim', vehicle_id:'2027-01-05:gapeka:CIKARANG:5505/5506',
+    schedule_provenance:'gapeka_planned', schedule_source_label:'Jadwal resmi KCI',
+    schedule_effective_from:'2027-01-02', schedule_effective_until:'2027-01-07'});
+  assert.equal(position.label,'Estimasi berdasarkan jadwal resmi');
+  assert.match(position.notice,/Jadwal resmi KCI/);
+  assert.equal(position.realtime,false);
+});

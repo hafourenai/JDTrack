@@ -371,7 +371,7 @@ export function TransitShell() {
 
   const krlStops = useMemo(() => {
     const result: Record<string, typeof stops> = {};
-    for (const line of ['bogor', 'cikarang', 'rangkasbitung', 'tangerang', 'tanjungpriuk']) {
+    for (const line of ['bogor', 'cikarang', 'rangkasbitung', 'tangerang', 'tanjungpriuk', 'basoetta']) {
       const routeId = line === 'rangkasbitung' ? 'RANGKAS' : line === 'tanjungpriuk' ? 'TANJUNG_PRIUK' : line.toUpperCase();
       const ids = new Set(patterns.filter(p => p.route_id === `KRL:${routeId}`)
         .flatMap(p => (p.stops ?? []).map(s => s.stop_id)));
@@ -927,7 +927,7 @@ export function TransitShell() {
                     )}
                   </h2>
                   <span className="text-xs text-on-surface-variant">
-                    {trust?.gapekaPlanned ? 'Estimasi dari jadwal rencana GAPEKA' : trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.scheduleVerified ? 'Estimasi posisi dari jadwal resmi' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
+                    {trust?.gapekaPlanned ? trust.label : trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.scheduleVerified ? 'Estimasi posisi dari jadwal resmi' : trust?.isSimulated ? 'Ilustrasi jalur' : selectedVehicle.source === 'crowd' ? 'Observasi komunitas' : selectedVehicle.car_count_verified === true && (selectedVehicle.car_count ?? 1) > 1
                       ? `${selectedVehicle.car_count} Gerbong · ${selectedVehicle.vehicle_id}`
                       : selectedVehicle.vehicle_id}
                   </span>

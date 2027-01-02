@@ -6,7 +6,7 @@ import type { StopItem } from '@/types/transit';
 import { KciTripSchedule } from './KciTripSchedule';
 
 const lines = [
-  ['bogor', 'Lin Bogor'], ['cikarang', 'Lin Cikarang'],
+  ['basoetta', 'KA Bandara'], ['bogor', 'Lin Bogor'], ['cikarang', 'Lin Cikarang'],
   ['rangkasbitung', 'Lin Rangkasbitung'], ['tangerang', 'Lin Tangerang'], ['tanjungpriuk', 'Lin Tanjung Priok'],
 ] as const;
 type Day = 'weekday' | 'saturday' | 'sunday';
@@ -14,7 +14,7 @@ type Row = { time: string; service_seconds: number; train_id: string; dest: stri
 type Schedule = {
   openkrl_station_id: string | null;
   available_day_types: Day[];
-  metadata: { captures: Record<Day, string | null>; source?: 'kci_snapshot' | 'gapeka_planned' | 'unavailable'; capture_date?: string; partial?: boolean; station_observed?: boolean };
+  metadata: { source_label?: string; captures: Record<Day, string | null>; source?: 'kci_snapshot' | 'gapeka_planned' | 'unavailable'; capture_date?: string; partial?: boolean; station_observed?: boolean };
   departures: Record<Day, Row[]>;
 };
 const dayLabels: Record<Day, string> = { weekday: 'Hari Kerja', saturday: 'Sabtu', sunday: 'Minggu' };
@@ -54,13 +54,13 @@ function Departures({ line, station }: { line: string; station: string }) {
     const planned = data.metadata.source === 'gapeka_planned';
     const rows = data.available_day_types.flatMap(day => data.departures[day] ?? []);
     return <div className="space-y-2">
-      <p className="rounded bg-warning-container px-2 py-1 text-on-warning-container">{planned ? "GAPEKA 2026: jadwal rencana, layanan hari ini belum terkonfirmasi. ~: perkiraan waktu." : `Snapshot KCI ${data.metadata.capture_date}: cakupan parsial, tanggal layanan belum terverifikasi. Bukan jadwal live.`}</p>
+      <p className="rounded bg-warning-container px-2 py-1 text-on-warning-container">{data.metadata.source_label === "Jadwal resmi KCI" ? "Jadwal resmi KCI" : planned ? "GAPEKA 2026. ~ menandai waktu perkiraan." : `Snapshot KCI ${data.metadata.capture_date}: cakupan parsial, tanggal layanan belum terverifikasi. Bukan jadwal live.`}</p>
       {!planned && !data.metadata.station_observed ? <p role="status">Stasiun ini belum tercakup dalam snapshot KCI.</p> : rows.length ?
         <div className="max-h-48 overflow-auto"><table className="w-full text-left tabular-nums">
           <caption className="sr-only">Jadwal kereta (WIB)</caption>
           <thead><tr><th>Waktu (WIB)</th><th>KA</th><th>Tujuan</th></tr></thead>
           <tbody>{rows.map(row => <tr key={[row.train_id, row.service_seconds, row.dest].join('/')}><td>{row.time_estimated ? "~" : ""}{row.time}{row.service_seconds >= 86400 ? ' (+1 hari)' : ''}</td><td><button type="button" className="text-primary underline text-left" aria-label={`Rincian KA ${row.train_id}`} onClick={() => setSelectedTrip(row.vehicle_id ?? `${data.metadata.capture_date}:kci:${data.metadata.capture_date}:${row.train_id}`)}>{row.train_id}</button></td><td>{row.dest}</td></tr>)}</tbody>
-        </table></div> : <p role="status">Tidak ada keberangkatan tercatat dalam snapshot parsial ini.</p>}
+        </table></div> : <p role="status">Tidak ada keberangkatan tercatat di stasiun ini.</p>}
       {selectedTrip && <div className="space-y-1">
         <button type="button" className="text-primary underline" onClick={() => setSelectedTrip(null)}>Tutup rincian KA</button>
         <KciTripSchedule key={selectedTrip} vehicleId={selectedTrip} operator={planned ? "gapeka" : "kci"} />
@@ -115,8 +115,8 @@ export function OpenKrlSchedule({ stopsByLine, usesKciSnapshot = false }: { stop
       {usesKciSnapshot ? 'Jadwal KCI / Open-KRL' : 'Jadwal via Open-KRL'}
     </button>
     <p className="mt-1 text-on-surface-variant">Open-KRL · data jadwal CC-BY 4.0; koordinat OSM ODbL. Tidak berafiliasi dengan KAI Commuter.</p>
-    <p className="mt-1 text-on-surface-variant">Jadwal statis, bukan GPS langsung atau status keterlambatan. Pengecualian hari libur tidak otomatis berlaku untuk tanggal yang belum ditangkap.</p>
-    {usesKciSnapshot && <p className="mt-1 text-on-surface-variant">Snapshot KCI diprioritaskan. GAPEKA menjadi jadwal rencana ketika snapshot hari ini tidak tersedia.</p>}
+    <p className="mt-1 text-on-surface-variant">Jadwal statis, bukan GPS langsung atau status keterlambatan. Perhatikan tanggal layanan.</p>
+    {usesKciSnapshot && <p className="mt-1 text-on-surface-variant">Pembaruan KCI untuk tanggal dan lin yang dipilih diprioritaskan.</p>}
     {open && <div className="mt-2 space-y-2">
       <label className="block">Lin KRL
         <select className="block w-full rounded bg-surface p-2" value={line} onChange={e => { setLine(e.target.value); setSelected(''); }}>

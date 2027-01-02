@@ -73,6 +73,10 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
     label = 'Estimasi dari jadwal rencana GAPEKA';
     notice = 'Jadwal resmi GAPEKA 2026; layanan hari ini belum dikonfirmasi. Posisi dan jam di stasiun tanpa waktu tercetak adalah perkiraan, bukan GPS.';
   }
+  if (gapekaPlanned && vehicle.schedule_source_label === 'Jadwal resmi KCI') {
+    label = 'Estimasi berdasarkan jadwal resmi';
+    notice = 'Jadwal resmi KCI. Posisi dihitung dari jadwal, bukan GPS.';
+  }
   const kciPreview = process.env.NEXT_PUBLIC_KCI_PREVIEW === '1' && isSimulated &&
     vehicle.schedule_source_label === 'KCI timetable snapshot; pilot, not verified service day';
   if (kciPreview) {

@@ -12,6 +12,11 @@ from backend.workers.transit_simulator import ScheduleIndex, load_snapshots
 from scripts.build_static_transit import write_snapshots
 
 SOURCE = Path("data/official/kci-2026.json")
+# SKB 1205/2026, 3/2026, 2/2026, p. 4. See docs/official-kci.md.
+REVIEW_START = date(2027, 1, 2)
+REVIEW_END = date(2027, 1, 7)
+NATIONAL_HOLIDAYS = {date(2027, 1, 5): "Isra Mikraj"}
+
 ALIASES = dict(TLM="MTM", SUDB="BNC", CC="CCY", GRG="GGL", THI="TTI",
                **{"BOGOR":"BOO", "DEPOK BARU":"DPB", "MANGGARAI":"MRI",
                   "BNI CITY":"BNC", "DURI":"DU", "RAWA BUAYA":"RW",
@@ -88,6 +93,10 @@ def build(base, start, end, holidays):
         raise ValueError("Holiday outside review window")
     data = {**base, "schedule_audit":"trusted_only", "patterns":list(base["patterns"])}
     # Replace the older plan for these routes in this separate bundle only.
+    reviewed = {day for day in NATIONAL_HOLIDAYS if start <= day <= end}
+    supplied = {day for day in holidays if REVIEW_START <= day <= REVIEW_END}
+    if reviewed != supplied:
+        raise ValueError("National holidays conflict with reviewed KCI calendar")
     rows = read_rows()
     covered = {"KRL:"+t["line"] for t in rows if t["line"] != "MERAK"}
     removed = {t["trip_id"] for t in base["trips"] if "gapeka_plan" in t and t["route_id"] in covered}

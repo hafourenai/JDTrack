@@ -29,12 +29,19 @@ BASE = Path("data/static-kci/2026-12-31-gapeka-fallback")
 def test_official_end_to_end(tmp_path):
     base = load_snapshots(str(BASE))
     base["kci_departures"] = load_kci_snapshot_board(BASE)
-    sat, holiday, weekday = [date(2027,1,d) for d in (2,4,5)]
-    data = build(base,sat,date(2027,1,7),{holiday})  # synthetic holiday fixture
+    sat, sun, monday, holiday, weekday = [date(2027,1,d) for d in range(2,7)]
+    for invalid in (set(), {monday, holiday}):
+        with pytest.raises(ValueError, match="reviewed KCI calendar"):
+            build(base,sat,date(2027,1,7),invalid)
+    data = build(base,sat,date(2027,1,7),{holiday})
     plans = [t for t in data["trips"] if "kci_row" in t]
     assert len(plans) == 1243
     assert not any(t["route_id"] == "KRL:MERAK" for t in plans)
-    for day, expected in [(sat,1208),(holiday,1208),(weekday,1243)]:
+    for day, expected in [(sat,1208),(sun,1208),(monday,1243),(holiday,1208),(weekday,1243)]:
+        for t in plans:
+            restricted = t["kci_row"]["calendar"] == "weekday_except_national_holidays"
+            allowed = planned_day_allowed({"route_id":t["route_id"]},t,day,set())
+            assert allowed == (not restricted or day in (monday,weekday))
         assert sum(planned_day_allowed({"route_id":t["route_id"]},t,day,set()) for t in plans) == expected
     trip = plans[0]
     route = {"route_id":trip["route_id"]}
@@ -46,7 +53,7 @@ def test_official_end_to_end(tmp_path):
     index = ScheduleIndex(data,trusted_only=True)
     now = datetime(2027,1,6,0,2,tzinfo=WIB)
     active = index.due(now)
-    assert any(t.service_day == weekday for t in active)
+    assert any(t.service_day == holiday for t in active)
     for t in active:
         state = step_trip(t,now,{})
         assert trusted_vehicle_state(state)

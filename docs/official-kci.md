@@ -1,13 +1,17 @@
 # KCI regular timetable
 
 Build offline from the reviewed December geometry bundle. Use a fresh destination.
-The example is a local QA window only. The final flag explicitly supplies an empty
-national-holiday list for that example. Before operational use, check the operator
-updates and supply all national holidays in the selected window as ISO dates
-after --holidays. This tool does not fetch a calendar or modify a running service.
+The reviewed January 2-7, 2027 window includes Isra Mikraj on January 5.
+See [SKB 1205/2026, 3/2026, 2/2026, page 4](https://www2.kemenkopmk.go.id/sites/default/files/pengumuman/2026-09/SKB%20Libur%20Nasional%20dan%20Cuti%20Bersama%20Tahun%202027.pdf#page=4)
+and the [government announcement](https://kemenkopmk.go.id/index.php/pemerintah-tetapkan-18-hari-libur-nasional-dan-8-cuti-bersama-tahun-2027).
+Only 35 marked rows are excluded on weekends and national holidays.
+Cuti bersama alone does not cancel trains. Require a dated operator notice
+for special hours, additional services, or other exceptions. The builder
+rejects conflicting holiday lists within this window. For dates beyond it,
+review national holidays separately and supply all dates via --holidays.
 
 ```
-python -m scripts.build_official_kci data/static-kci/2026-12-31-gapeka-fallback .tmp/kci-review --start 2027-01-02 --end 2027-01-07 --holidays
+python -m scripts.build_official_kci data/static-kci/2026-12-31-gapeka-fallback .tmp/kci-review --start 2027-01-02 --end 2027-01-07 --holidays 2027-01-05
 python -m pytest tests/test_official_kci.py
 ```
 

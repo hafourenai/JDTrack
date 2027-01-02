@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { tripProgress, type TripPosition } from '@/lib/kciTimeline';
+import type { VehicleState } from '@/types/transit';
+import { railPrediction, tripProgress, type TripPosition } from '@/lib/kciTimeline';
 import { API_BASE } from '@/lib/env';
 
 import { parseRailItinerary, type RailItinerary, type RailOperator } from '@/lib/railSchedule';
@@ -22,8 +23,8 @@ function Clock({ seconds }: { seconds: number }) {
   </span>;
 }
 
-export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'kci' }: {
-  vehicleId: string; position?: TripPosition; routeColor?: string; operator?: RailOperator;
+export function KciTripSchedule({ vehicleId, sample, position, routeColor, operator = 'kci' }: {
+  vehicleId: string; sample?: VehicleState; position?: TripPosition; routeColor?: string; operator?: RailOperator;
 }) {
   const [state, setState] = useState<Loading>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -45,6 +46,15 @@ export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'k
 
   const data = state.kind === 'ready' ? state.data : null;
   const progress = tripProgress(data?.stops ?? [], position);
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{
+    if(!sample?.updated_at) return;
+    setNow(Date.now());
+    const timer=window.setInterval(()=>setNow(Date.now()),1000);
+    return ()=>window.clearInterval(timer);
+  },[sample?.updated_at]);
+  const prediction=data && (data.officialKci || operator==='kci')
+    ? railPrediction(vehicleId,data.stops,progress,sample,now) : null;
   const focusIndex = progress.kind === 'between' ? progress.to : progress.kind === 'at-stop' ? progress.index : -1;
   const progressIndex = progress.kind === 'between' ? progress.from + progress.fraction :
     progress.kind === 'at-stop' ? progress.index : null;
@@ -70,7 +80,7 @@ export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'k
       {data.continuesAs && <p>Lanjut sebagai KA {data.continuesAs}</p>}
       <div className="rounded-xl border border-outline bg-surface-container/40 px-3 py-3">
         <div className="flex items-center justify-between gap-2 text-[10px] text-on-surface-variant mb-2">
-          <span className="font-semibold uppercase tracking-wider">Perjalanan</span>
+          <span className="font-semibold uppercase tracking-wider">{data.officialKci?'Jadwal resmi KCI':'Perjalanan'}</span>
           <span className="whitespace-nowrap">WIB</span>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-center gap-2">
@@ -83,6 +93,13 @@ export function KciTripSchedule({ vehicleId, position, routeColor, operator = 'k
             <span className="font-semibold min-w-0">{progress.kind === 'at-stop' ? `Di ${data.stops[progress.index].name}` : `Menuju ${data.stops[progress.to].name}`}</span>
             <span className="shrink-0 text-[10px] font-mono text-on-surface-variant">{Math.floor(progressIndex) + 1}/{data.stops.length}</span>
           </div>
+          {prediction && <div className="arrival-summary">
+            <div>Prediksi tiba · {prediction.station}</div>
+            <strong><Clock seconds={prediction.seconds}/> WIB</strong>
+            <span>{prediction.remaining<60 ? '<1 mnt' : Math.ceil(prediction.remaining/60)+' mnt'}</span>
+          </div>}
+          {progress.kind==='at-stop' && progress.index===data.stops.length-1 &&
+            <div className="text-on-surface-variant">Tiba di stasiun tujuan</div>}
           <div aria-label="Kemajuan estimasi perjalanan" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100*progressIndex/(data.stops.length-1))} className="h-1.5 overflow-hidden rounded-full bg-outline/50">
             <div className="h-full rounded-full transition-[width] duration-700 ease-linear motion-reduce:transition-none" style={{width:`${100*progressIndex/(data.stops.length-1)}%`,background:'var(--trip-route)'}}/>
           </div>

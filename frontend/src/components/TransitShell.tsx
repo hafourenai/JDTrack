@@ -1008,7 +1008,7 @@ export function TransitShell() {
 
             {(trust?.kciSnapshot || trust?.lrtjSnapshot || trust?.gapekaPlanned) && !kciPreview && <KciTripSchedule key={selectedVehicle.vehicle_id}
               operator={trust.gapekaPlanned ? 'gapeka' : trust.lrtjSnapshot ? 'lrtj' : 'kci'}
-              vehicleId={selectedVehicle.vehicle_id} routeColor={activeRoute?.color ? hexColor(activeRoute.color) : undefined}
+              vehicleId={selectedVehicle.vehicle_id} sample={selectedVehicle} routeColor={activeRoute?.color ? hexColor(activeRoute.color) : undefined}
               position={{stops: selectedPattern?.stops ?? [], distanceM: selectedVehicle.dist_m, status: selectedVehicle.status}} />}
 
             <div className="flex flex-col gap-1.5">

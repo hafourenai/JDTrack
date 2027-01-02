@@ -131,6 +131,22 @@ button, a, select { transition: color 150ms, background-color 150ms, opacity 150
   --clearance: calc(var(--nav) + 32px);
 }
 body:has(.map-key) { --clearance: calc(var(--nav) + 64px); }
+.arrival-summary {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  border-left: 3px solid var(--trip-route);
+  border-radius: 4px;
+  background: rgb(var(--surface));
+  color: rgb(var(--on-surface));
+  padding: 7px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.arrival-summary > div { grid-column: 1/-1; overflow-wrap: anywhere; }
+.arrival-summary > strong { font-size: 14px; }
+.arrival-summary > span { color: rgb(var(--on-surface-variant)); }
 .transit-map .tj-card .maplibregl-popup-content {
   padding: 0;
   border: 0;

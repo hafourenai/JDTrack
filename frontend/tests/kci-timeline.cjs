@@ -18,6 +18,26 @@ test('timeline follows along-track progress without guessing by repeated station
   assert.deepEqual(lib.tripProgress(itinerary,{stops,distanceM:0,status:'IN_TRANSIT'}),{kind:'between',from:0,to:1,fraction:0});
 });
 
+
+test('dated rail prediction uses the backend model for travel, dwell and midnight',()=>{
+  const id='2027-01-02:gapeka:BOGOR:1302';
+  const sample={vehicle_id:id,source:'schedule_sim',next_stop_name:'Cawang',updated_at:'2027-01-02T16:04:31.166+07:00',
+    eta_next_stop_sec:149,next_arrival_sec:58020,delay_sec:0};
+  const names=[{name:'Manggarai'},{name:'Cawang'}];
+  const leg={kind:'between',from:0,to:1,fraction:.3};
+  const at=(s,progress=leg,t=Date.parse(s.updated_at))=>lib.railPrediction(id,names,progress,s,t);
+  assert.deepEqual(at(sample),{station:'Cawang',seconds:58020,remaining:149});
+  assert.deepEqual(at(sample,{kind:'at-stop',index:0}),at(sample));
+  assert.equal(at(sample,{kind:'at-stop',index:1}),null);
+  assert.equal(at(sample,{kind:'unknown'}),null);
+  assert.equal(at(sample,leg,Date.parse(sample.updated_at)+61000),null);
+  const overnight={...sample,updated_at:'2027-01-02T23:59:30+07:00',next_arrival_sec:86430,delay_sec:10,eta_next_stop_sec:70};
+  assert.deepEqual(at(overnight),{station:'Cawang',seconds:86440,remaining:70});
+  for(const change of [{eta_next_stop_sec:null},{next_arrival_sec:null},{next_stop_name:'X'},
+    {vehicle_id:'wrong'},{updated_at:'bad'},{source:'live_gps'},{delay_sec:150}])
+    assert.equal(at({...sample,...change}),null);
+});
+
 test('unknown and mismatched patterns never claim model progress', () => {
   for (const position of [undefined,{stops,distanceM:NaN},{stops,distanceM:600},
     {stops:stops.slice(1),distanceM:200},{stops:stops.map((s,i)=>({...s,stop_id:i===2?'X':s.stop_id})),distanceM:200}]) {

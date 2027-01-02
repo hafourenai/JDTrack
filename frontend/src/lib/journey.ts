@@ -83,7 +83,9 @@ export function telemetry(vehicle: Observation, referenceDate?: string) {
     label = 'Preview lokal - snapshot jadwal KCI';
     notice = 'Nomor KA dari snapshot; layanan tanggal ini belum terverifikasi. Posisi, waktu berhenti, dan kecepatan merupakan estimasi.';
   }
-  if (kciSnapshot || lrtjSnapshot || gapekaPlanned) notice += ' Rincian jadwal tersedia; ETA langsung tidak tersedia.';
+  if (gapekaPlanned && vehicle.schedule_source_label === 'Jadwal resmi KCI' || kciSnapshot) {
+    notice += ' Prediksi tiba mengikuti model perjalanan.';
+  } else if (lrtjSnapshot || gapekaPlanned) notice += ' Rincian jadwal tersedia; ETA langsung tidak tersedia.';
   else if (isSimulated && !scheduleVerified) notice += ' Jam tiba dan ETA disembunyikan.';
   const tj = kind === 'gtfs_unverified' && vehicle.route_id?.startsWith('TJ:');
   const credit = vehicle.schedule_attribution || (tj ? 'PT Transportasi Jakarta' : '');

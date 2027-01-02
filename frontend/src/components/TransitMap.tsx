@@ -1,5 +1,6 @@
 'use client';
 
+import { installTJ, useTjMotion } from './useTjMotion';
 import { telemetry, visibleVehicle } from '@/lib/journey';
 import { warningHTML, warningLayers } from '@/lib/bmkgWarnings';
 import { cameraIcon, registerCameras } from '@/lib/cameraIcon';
@@ -52,7 +53,7 @@ export function useWarningLayers(ref: React.MutableRefObject<MapLibreMap | null>
     const click = (e: maplibregl.MapMouseEvent) => {
       if (!map.getLayer('jd-bmkg-cap-fill')) return;
       // Prefer transit, CCTV, station and weather interactions at overlapping pixels.
-      const foreground = ['buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
+      const foreground = ['tj-motion','buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
         .filter(id=>map.getLayer(id));
       if (foreground.length && map.queryRenderedFeatures(e.point,{layers:foreground}).length) return;
       const hit = map.queryRenderedFeatures(e.point,{layers:['jd-bmkg-cap-fill']})[0];
@@ -85,6 +86,8 @@ interface TransitMapProps {
   showCctv: boolean;
   showTraffic: boolean;
   showEstimated: boolean;
+  tjMode: string;
+  onTjCount: (n:number)=>void;
   selectedRouteId: string | null;
   selectedTrainRouteId: string | null;
   selectedVehicleId: string | null;
@@ -112,7 +115,7 @@ export function TransitMap({
   patternMapRef,
   showCctv,
   showTraffic,
-  showEstimated,
+  showEstimated, tjMode, onTjCount,
   selectedRouteId,
   selectedTrainRouteId,
   selectedVehicleId,
@@ -546,6 +549,7 @@ export function TransitMap({
     }
 
     // Both wakes share the corresponding vehicle upload, below all markers.
+    installTJ(map);
     if (!map.getSource('vehicles-src')) {
       for (const source of ['vehicles-src', 'trains-src']) {
         const rail = source === 'trains-src';
@@ -891,6 +895,7 @@ export function TransitMap({
     }
   }, [showCctv, showTraffic, showEstimated, mapInstanceRef]);
 
+  useTjMotion(mapInstanceRef,routes,patterns,stops,selectedRouteId,tjMode,showEstimated,onTjCount);
   const dirty = useRef(true);
   useEffect(() => {
     dirty.current = true;

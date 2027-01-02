@@ -38,6 +38,7 @@ export function TjDetails({ route, patterns, stops, focus }: {
         <strong>{index+1}. {stops.get(refs[0]?.stop_id)?.name} → {variant.destination || stops.get(refs.at(-1)?.stop_id ?? '')?.name}</strong>
         {windows.length ? windows.map(w => <p className="tabular-nums" key={w.start}>{tjInterval(w)}</p>)
           : <p>Tidak ada interval di GTFS untuk tanggal ini.</p>}
+        <p>{path?.tj_offsets ? 'Simulasi berdasarkan interval resmi TJ di peta mengikuti waktu sekarang (WIB).' : 'Pola ini hanya tersedia sebagai informasi rute.'}</p>
         <details>
           <summary className="cursor-pointer text-primary py-1">{refs.length} halte</summary>
           <ol>{refs.map(s => {

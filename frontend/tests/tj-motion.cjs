@@ -1,0 +1,96 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+function load(name) {
+  const source = fs.readFileSync(path.join(__dirname,'../src/lib',name+'.ts'),'utf8');
+  const out = {};
+  new Function('exports','require',ts.transpileModule(source,{compilerOptions:{
+    target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.CommonJS
+  }}).outputText)(out,id=>id.startsWith('./')?load(id.slice(2)):require(id));
+  return out;
+}
+const {compileTJ,instances,visibleTJ,sampleTJ,TJ_CAP,TJ_LABEL}=load('tjMotion');
+const view={west:106,east:108,north:-5,south:-7};
+const band={start:'24:00:00',end:'24:02:00',seconds:60,days:1,since:'20270104',until:'20270104',exact:true};
+const route_id='TJ:1',pattern_id='TJ:static:a';
+const pattern={pattern_id,route_id,tj_offsets:[[0,0],[50,70],[120,120]],
+  points:[0,1,2].map(i=>({lon:106.8+i*.004,lat:-6.2,cum_dist_m:i*450})),
+  stops:[0,1,2].map(i=>({stop_id:String(i),stop_dist_m:i*450}))};
+const make=(windows,p=pattern)=>compileTJ([{route_id,tj:{variants:[{pattern:pattern_id,windows}]}}],[p]);
+const t=Date.parse('2027-01-05T00:00:00+07:00')/1000;
+const at=(tracks,time)=>instances(tracks,time,view,null,'Semua');
+test('WIB previous service day, exclusive end, dwell and motion',()=>{
+  const tracks=make([band]);
+  assert.equal(at(tracks,t-1).length,0);
+  assert.equal(at(tracks,t+60).length,2);
+  assert.equal(at(tracks,t+120).length,1);
+  assert.equal(at(tracks,t+180).length,0);
+  assert.equal(at(tracks,t+86400).length,0);
+  assert.equal(at(make([{...band,days:2}]),t).length,0);
+  const [bus]=at(tracks,t);
+  assert.equal(sampleTJ(bus,t+25).distance,225);
+  assert.equal(sampleTJ(bus,t+55).stopped,true);
+  assert.equal(sampleTJ(bus,t+69).distance,450);
+  assert.equal(sampleTJ(bus,t+120),null);
+  assert.equal(visibleTJ([bus],t,{...view,east:105}).length,0);
+});
+test('approximate service stays stable, conflicting or missing data fails closed',()=>{
+  const tracks=make([{...band,exact:false}]);
+  assert.deepEqual(at(tracks,t+59),at(tracks,t+59.5));
+  assert.equal(at(tracks,t+59).length,1);
+  assert.equal(make([band,band]).length,0);
+  assert.equal(make([band],{...pattern,tj_offsets:null}).length,0);
+  assert.equal(make([band],{...pattern,points:[]}).length,0);
+  assert.equal(TJ_LABEL,'Simulasi berdasarkan interval resmi TJ');
+});
+const dir=path.join(__dirname,'../../.tmp/tj-20270102/motion');
+test('real bundle through frontend adapters and viewport cap',{skip:!fs.existsSync(dir)},()=>{
+  const {adaptPatterns,adaptCore}=load('staticAdapter');
+  const read=file=>JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
+  const files=read('manifest.json').files;
+  const paths=adaptPatterns(read(files.patterns));
+  const {routes}=adaptCore(read(files.core),paths);
+  const tracks=compileTJ(routes,paths);
+  console.log('tracks',tracks.length,'routes',new Set(tracks.map(x=>x.route.route_id)).size);
+  assert.equal(tracks.length,681);
+  assert.equal(tracks.flatMap(x=>x.bands).length,734);
+  const now=t+12*3600;
+  const buses=at(tracks,now);
+  assert.equal(new Set(buses.map(b=>b.key)).size,buses.length);
+  assert.equal(instances(tracks,now,view,null,'KRL').length,0);
+  const one=instances(tracks,now,view,'TJ:1','TransJakarta');
+  assert.ok(one.length && one.every(b=>b.track.route.route_id==='TJ:1'));
+  const start=performance.now();
+  for(let i=0;i<50;i++) assert.equal(visibleTJ(buses,now+i/10,view).length,TJ_CAP);
+  console.log('instances',buses.length,'ms per sample',(performance.now()-start)/50);
+});
+
+test('map hook emits moving simulation features and clears the layer',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../src/components/useTjMotion.ts'),'utf8');
+  const out={};
+  let tick,cleanup,data,installed=false,now=t+10;
+  const map={
+    getSource:()=>installed?{loaded:()=>true,setData:v=>{data=v}}:undefined,
+    addSource:()=>{installed=true},addLayer:()=>{},on:()=>{},off:()=>{},
+    getBounds:()=>({getWest:()=>106,getEast:()=>108,getSouth:()=>-7,getNorth:()=>-5})
+  };
+  const react={useMemo:f=>f(),useEffect:f=>{cleanup=f()}};
+  const browser={matchMedia:()=>({matches:false}),setInterval:f=>{tick=f},clearInterval:()=>{}};
+  new Function('exports','require','window','document','Date',ts.transpileModule(source,{compilerOptions:{
+    target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS
+  }}).outputText)(out,id=>id==='react'?react:id==='maplibre-gl'?{}:load('tjMotion'),browser,{hidden:false},{now:()=>now*1000});
+  out.installTJ(map);
+  const route={route_id,short_name:'1',tj:{variants:[{pattern:pattern_id,windows:[band]}]}};
+  out.useTjMotion({current:map},[route],[pattern],[],null,'Semua',true,()=>{});
+  tick();
+  const first=data.features[0];
+  assert.equal(first.properties.label,'Sim TJ 1');
+  now+=5;
+  tick();
+  assert.equal(first.properties.key,data.features[0].properties.key);
+  assert.ok(first.geometry.coordinates[0]<data.features[0].geometry.coordinates[0]);
+  cleanup();
+  assert.equal(data.features.length,0);
+});

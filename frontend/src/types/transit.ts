@@ -122,6 +122,7 @@ export interface PatternItem {
   total_length_m?: number;
   points: PatternPoint[];
   stops?: PatternStopRef[];
+  tj_offsets?: [number, number][];
 }
 
 export interface CctvCamera {

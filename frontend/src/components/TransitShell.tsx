@@ -157,6 +157,7 @@ export function TransitShell() {
   }
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [tjCount,setTjCount] = useState(0);
   const [modeFilter, setModeFilter] = useState<string>('Semua');
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedVehicleFallback, setSelectedVehicleFallback] = useState<VehicleState | null>(null);
@@ -717,6 +718,7 @@ export function TransitShell() {
           showCctv={showCctv}
           showTraffic={showTraffic}
           showEstimated={showEstimated}
+          tjMode={modeFilter} onTjCount={setTjCount}
           selectedRouteId={selectedRouteId}
           selectedTrainRouteId={isSelectedRail ? selectedVehicle?.route_id ?? null : null}
           selectedVehicleId={selectedVehicle?.vehicle_id ?? null}
@@ -746,7 +748,7 @@ export function TransitShell() {
         {selectedRouteId?.startsWith('TJ:') && routes.some(r => r.route_id === selectedRouteId && r.tj) ?
           <button type="button" className="rounded-lg bg-surface-container px-2 py-1 text-xs"
             aria-label="Tutup rute Transjakarta" onClick={() => setSelectedRouteId(null)}>
-            {selectedRouteId.slice(3)} · Statis ×
+            {selectedRouteId.slice(3)} · {tjCount} sim. TJ ×
           </button> :
         <div role="status" className="connection" title={streamLabel}>
           <span className={isStreamActive ? 'bg-primary' : 'bg-warning'} />
@@ -761,7 +763,7 @@ export function TransitShell() {
           <details className="border-y border-outline py-1">
             <summary className="cursor-pointer font-semibold py-3">Peta & Lalu Lintas</summary>
             {([['Lalu lintas',showTraffic,setShowTraffic],['Kamera CCTV',showCctv,setShowCctv],
-              ['Armada estimasi',showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
+              [`Armada estimasi (sim. TJ di peta: ${tjCount})`,showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
               <label key={label} className="flex gap-2 items-center min-h-9">
                 <input type="checkbox" checked={checked} onChange={e => set(e.target.checked)} />{label}
               </label>)}

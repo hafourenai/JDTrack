@@ -41,6 +41,7 @@ export interface RawPattern {
   total_length_m?: number;
   points?: PatternPoint[];
   stops?: PatternStopRef[];
+  tj_offsets?: [number, number][];
 }
 
 export interface RawCamera {
@@ -179,6 +180,7 @@ export function adaptPatterns(raw: RawPatternsPayload | null | undefined): Patte
           ? item.total_length_m
           : points[points.length - 1].cum_dist_m,
       points,
+      tj_offsets: item.tj_offsets,
       stops: Array.isArray(item.stops) ? item.stops : undefined,
     });
   }

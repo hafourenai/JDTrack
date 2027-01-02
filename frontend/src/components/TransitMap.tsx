@@ -1,6 +1,6 @@
 'use client';
 
-import {routePaint} from '@/lib/vehicleArt';
+import {routePaint,overviewTrain} from '@/lib/vehicleArt';
 import { installTJ, useTjMotion } from './useTjMotion';
 import { telemetry, visibleVehicle } from '@/lib/journey';
 import { warningHTML, warningLayers } from '@/lib/bmkgWarnings';
@@ -12,7 +12,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainFormation, trainRoofDetails, slicePatternSegment, trainWidth, trainRoof, railWake, sampleBus,
+  trainFormation, trainRoofDetails, pointAtDistance, trainWidth, trainRoof, railWake, sampleBus,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -54,7 +54,7 @@ export function useWarningLayers(ref: React.MutableRefObject<MapLibreMap | null>
     const click = (e: maplibregl.MapMouseEvent) => {
       if (!map.getLayer('jd-bmkg-cap-fill')) return;
       // Prefer transit, CCTV, station and weather interactions at overlapping pixels.
-      const foreground = ['tj-motion','buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
+      const foreground = ['tj-motion','tj-hit','trains-overview','trains-overview-label','buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
         .filter(id=>map.getLayer(id));
       if (foreground.length && map.queryRenderedFeatures(e.point,{layers:foreground}).length) return;
       const hit = map.queryRenderedFeatures(e.point,{layers:['jd-bmkg-cap-fill']})[0];
@@ -731,8 +731,27 @@ export function TransitMap({
         paint: { 'line-color': '#FFF1B8', 'line-width': ['interpolate', ['linear'], ['zoom'], 17, 2.4, 19, 4.5] },
       });
       map.addLayer({
+        id:'trains-overview',type:'symbol',source:'trains-src',filter:['has','pictogram'],
+        layout:{
+          'icon-image':['get','pictogram'],'icon-rotate':['get','heading'],
+          'icon-rotation-alignment':'map','icon-pitch-alignment':'viewport',
+          'icon-size':['interpolate',['linear'],['zoom'],9,.69,11,.82,14.5,1.06],
+          'icon-allow-overlap':true,'icon-ignore-placement':true,'symbol-sort-key':['get','selected']
+        }
+      });
+      map.addLayer({
+        id:'trains-overview-label',type:'symbol',source:'trains-src',minzoom:11.2,
+        filter:['has','pictogram'],
+        layout:{
+          'text-field':['get','train_label'],'text-font':TEXT_FONT,'text-size':11.5,
+          'text-variable-anchor':['right','left','top','bottom'],'text-radial-offset':2.3,
+          'text-padding':5
+        },
+        paint:{'text-color':'#132e4a','text-halo-color':'#ffffff','text-halo-width':2}
+      });
+      map.addLayer({
         id: 'trains-label', type: 'symbol', source: 'trains-src', minzoom: 11.2,
-        filter: ['has', 'train_label'],
+        filter: ['all',['has','train_label'],['!', ['has','pictogram']]],
         layout: {
           'symbol-placement': 'line-center', 'text-rotation-alignment': 'viewport',
           'text-field': ['get', 'train_label'], 'text-font': TEXT_FONT,
@@ -805,7 +824,7 @@ export function TransitMap({
       if (entry) onSelectVehicleRef.current(entry.state);
     };
 
-    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-coaches', 'trains-casing', 'trains-label'];
+    const interactiveVehicleLayers = ['trains-overview','trains-overview-label','buses-dot', 'trains-body', 'trains-coaches', 'trains-casing', 'trains-label'];
     for (const layerId of interactiveVehicleLayers) {
       map.on('click', layerId, handleVehicleClick);
     }
@@ -1003,6 +1022,18 @@ export function TransitMap({
           if (modeCategory === 'rail') {
             if (!pts || pts.length < 2 || entry.distance === null) continue;
             const formation = trainFormation(entry.distance, pts, v, zoom);
+            if(zoom<14.5) {
+              const pictogram='rail-'+formation.style+'-'+color+'-'+isSelected;
+              if(!map.hasImage(pictogram)) {
+                map.addImage(pictogram,overviewTrain(color,formation.style,Boolean(isSelected)),{pixelRatio:3});
+              }
+              const heading=pointAtDistance(pts,entry.distance).bearing;
+              trainFeatures.push({type:'Feature',geometry:{type:'Point',coordinates:center},
+                properties:{...properties,pictogram,heading,train_style:formation.style,
+                  train_label:trainLabel(telemetry(v).trainNumber,route?.short_name)}});
+              trainPending ||= active;
+              continue;
+            }
             const { rear, coordinates, cars } = formation;
             if (trail) {
               const step = Math.min(80, 5 * 77_800 / 2 ** zoom);
@@ -1026,11 +1057,6 @@ export function TransitMap({
               });
             }
             const details=trainRoofDetails(pts,formation,zoom);
-            if(zoom<11.5) {
-              const unit=(formation.front-rear)/10;
-              const glass=slicePatternSegment(pts,rear+unit*8,rear+unit*9.4);
-              if(glass.length>1) details.push({kind:'windscreen',coordinates:glass});
-            }
             for (const detail of details) {
               trainFeatures.push({
                 type: 'Feature',

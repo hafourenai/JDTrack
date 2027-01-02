@@ -10,9 +10,9 @@ const clearData = ():GeoJSON.FeatureCollection=>({type:'FeatureCollection',featu
 export function installTJ(map: TransitMap) {
   if (map.getSource(layer)) return;
   for (const [i,color] of liveries.entries()) {
-    for (const kind of ['mini','brt','local']) {
+    for (const kind of ['brt','local']) {
       const key=kind+i;
-      if (!map.hasImage(key)) map.addImage(key,busArt(color,kind==='brt',kind==='mini'),{pixelRatio:kind==='mini'?0.42:2});
+      if (!map.hasImage(key)) map.addImage(key,busArt(color,kind==='brt'),{pixelRatio:2});
     }
   }
   map.addSource('tj-focus',{type:'geojson',data:clearData()});
@@ -28,14 +28,23 @@ export function installTJ(map: TransitMap) {
   map.addSource(layer,{type:'geojson',data:clearData()});
   map.addLayer({id:'tj-pointer',source:layer,type:'circle',filter:['==',['get','priority'],1],
     paint:{'circle-color':['get','color'],'circle-opacity':.22,'circle-stroke-color':['get','color'],
-      'circle-stroke-width':2,'circle-radius':['interpolate',['linear'],['zoom'],11,14,15,26,19,88]}});
-  map.addLayer({id:layer,type:'symbol',source:layer,layout:{
-    'icon-image':['step',['zoom'],['get','mini'],14,['get','icon']],
+      'circle-stroke-width':2,'circle-radius':['interpolate',['linear'],['zoom'],11,9,13.9,11,15,26,19,88]}});
+  // A wider transparent touch target lets small dots remain easy to pick.
+  map.addLayer({id:'tj-dot',type:'circle',source:layer,maxzoom:14,paint:{
+    'circle-radius':['interpolate',['linear'],['zoom'],9,2.3,13.9,3.7],
+    'circle-color':['get','color'],'circle-opacity':['get','opacity'],
+    'circle-stroke-color':'#ffffff','circle-stroke-width':1.1,
+    'circle-stroke-opacity':['get','opacity']
+  }});
+  map.addLayer({id:'tj-hit',type:'circle',source:layer,maxzoom:14,
+    paint:{'circle-radius':11,'circle-opacity':0}});
+  map.addLayer({id:layer,type:'symbol',source:layer,minzoom:14,layout:{
+    'icon-image':['get','icon'],
     'icon-size':['interpolate',['linear'],['zoom'],9,.095,12,.15,14,.23,16,.34,19,1],
     'icon-rotate':['get','bearing'],'icon-rotation-alignment':'map',
     'icon-allow-overlap':true,'icon-ignore-placement':true,'symbol-sort-key':['get','priority']
   },paint:{'icon-opacity':['get','opacity']}});
-  map.addLayer({id:layer+'-label',type:'symbol',source:layer,minzoom:13.5,
+  map.addLayer({id:layer+'-label',type:'symbol',source:layer,minzoom:14,
     filter:['has','plate'],layout:{
       'icon-image':['get','plate'],'icon-padding':5,'icon-anchor':'bottom',
       'icon-offset':['interpolate',['linear'],['zoom'],13.5,['literal',[0,-16]],
@@ -147,10 +156,10 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
         const color=routePaint(r);
         const n=liveries.indexOf(color);
         const muted=pinned && bus.track!==row?.bus.track;
-        const plate=!muted && map.getZoom()>=13.5?'tj-code-'+r.short_name:undefined;
+        const plate=!muted && map.getZoom()>=14?'tj-code-'+r.short_name:undefined;
         if(plate && !map.hasImage(plate)) map.addImage(plate,routePlate(r),{pixelRatio:2});
         return {type:'Feature',geometry:{type:'Point',coordinates:[pos.lon,pos.lat]},
-          properties:{key:bus.key,label:muted?'':r.short_name,mini:'mini'+n,
+          properties:{key:bus.key,label:muted?'':r.short_name,
             icon:(r.tj?.category==='BRT'?'brt':'local')+n,bearing:pos.bearing,
             color,plate,priority:bus.key===focus?1:0,
             opacity:muted ? 0.25 : 1}};
@@ -216,16 +225,19 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
       if(e.key==='Enter' && e.target===map.getCanvas()) {
         const canvas=map.getCanvas();
         const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
-        const [hit]=map.queryRenderedFeatures([[x-44,y-44],[x+44,y+44]],{layers:[layer]});
+        const [hit]=map.queryRenderedFeatures([[x-44,y-44],[x+44,y+44]],{layers:[layer,'tj-hit']});
         if(hit) choose(hit.properties.key,true);
       }
     };
     map.on('click',layer,click);
+    map.on('click','tj-hit',click);
     map.on('click',layer+'-label',click);
     map.on('mousemove',layer,hover);
+    map.on('mousemove','tj-hit',hover);
     map.on('mousemove',layer+'-label',hover);
     map.on('mouseleave',layer+'-label',leave);
     map.on('mouseleave',layer,leave);
+    map.on('mouseleave','tj-hit',leave);
     container.addEventListener('keydown',keyboard);
     map.on('moveend',refresh);
     map.on('style.load',close);
@@ -233,11 +245,14 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
     return ()=>{
       window.clearInterval(timer);
       map.off('click',layer,click);
+      map.off('click','tj-hit',click);
       map.off('click',layer+'-label',click);
       map.off('mousemove',layer,hover);
+      map.off('mousemove','tj-hit',hover);
       map.off('mousemove',layer+'-label',hover);
       map.off('mouseleave',layer+'-label',leave);
       map.off('mouseleave',layer,leave);
+      map.off('mouseleave','tj-hit',leave);
       container.removeEventListener('keydown',keyboard);
       map.off('moveend',refresh);
       map.off('style.load',close);

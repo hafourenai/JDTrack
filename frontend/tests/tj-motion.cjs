@@ -84,10 +84,11 @@ test('map hook emits moving simulation features and clears the layer',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../src/components/useTjMotion.ts'),'utf8');
   const out={};
   let tick,cleanup,data,installed=false,now=t+10;
+  const layers=[];
   const map={
     getSource:()=>installed?{loaded:()=>true,setData:v=>{data=v}}:undefined,
     hasImage:()=>true,project:()=>({x:120,y:40}),getZoom:()=>14,getContainer:()=>({addEventListener(){},removeEventListener(){}}),
-    addSource:()=>{installed=true},addLayer:()=>{},on:()=>{},off:()=>{},
+    addSource:()=>{installed=true},addLayer:l=>layers.push(l),on:()=>{},off:()=>{},
     getBounds:()=>({getWest:()=>106,getEast:()=>108,getSouth:()=>-7,getNorth:()=>-5})
   };
   const react={useMemo:f=>f(),useEffect:f=>{cleanup=f()}};
@@ -96,6 +97,10 @@ test('map hook emits moving simulation features and clears the layer',()=>{
     target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS
   }}).outputText)(out,id=>id==='react'?react:id==='maplibre-gl'?{}:load(id.split('/').at(-1)),browser,{hidden:false},{now:()=>now*1000});
   out.installTJ(map);
+  const byId=id=>layers.find(l=>l.id===id);
+  assert.equal(byId('tj-dot').maxzoom,byId('tj-motion').minzoom);
+  assert.equal(byId('tj-hit').maxzoom,14);
+  assert.deepEqual(byId('tj-dot').paint['circle-color'],['get','color']);
   const route={route_id,short_name:'1',tj:{variants:[{pattern:pattern_id,windows:[band]}]}};
   out.useTjMotion({current:map},[route],[pattern],[],null,'Semua',true,()=>{});
   tick();
@@ -103,7 +108,8 @@ test('map hook emits moving simulation features and clears the layer',()=>{
   assert.equal(first.properties.label,'1');
   assert.equal(first.properties.plate,'tj-code-1');
   assert.ok(Number.isFinite(first.properties.bearing));
-  assert.match(first.properties.mini,/^mini[0-9]+$/);
+  assert.match(first.properties.icon,/^local[0-9]+$/);
+  assert.match(first.properties.color,/^#[0-9a-f]{6}$/i);
   now+=5;
   tick();
   assert.equal(first.properties.key,data.features[0].properties.key);

@@ -45,7 +45,7 @@ export function routePlate(r:RouteItem) {
 }
 
 // North-facing roof artwork. The joint is a service illustration, not a fleet assignment.
-export function busArt(color:string, joint:boolean, compact:boolean) {
+export function busArt(color:string, joint:boolean) {
   const canvas=document.createElement('canvas');
   canvas.width=96; canvas.height=joint?336:242;
   const g=canvas.getContext('2d')!;
@@ -60,39 +60,25 @@ export function busArt(color:string, joint:boolean, compact:boolean) {
   g.shadowColor='transparent';
   box(5,4,38,h-9,8,navy);
   box(7,6,34,h-14,6,color);
-  if (compact) {
-    box(9,15,30,18,5,navy);
-    box(13,42,22,h-66,4,'white');
-    box(13,7,22,5,2,'white');
-  } else {
-    box(9,13,30,19,5,navy);
-    box(12,15,24,4,2,'#6494ac');
-    for (const x of [9,32]) {
-      box(x,7,7,4,2,'#fffad7');
-      box(x,h-13,7,4,2,'#ff6154');
-    }
-    for (const x of [1,40]) box(x,19,7,5,2,navy);
-    box(11,35,26,h-51,4,'#e6eff7');
-    box(13,36,20,h-54,3,'#fafcff');
-    for(let y=39;y<h-24;y+=11) for(const x of [6,38]) box(x,y,4,9,1,navy);
-    for(const y of [41,h-47]) {
-      box(15,y+2,19,24,3,'#94a8ba');
-      box(14,y,19,24,3,'#d3dfe9');
-      for(let i=0;i<6;i++) box(17,y+3+i*3,13,1.5,0,'#648098');
-    }
-    if(joint) {
-      box(4,76,40,18,2,navy);
-      for(let i=0;i<5;i++) box(6,77+i*3.5,36,2,1,'#91a1b2');
-    }
-    box(11,h-21,26,4,1,navy);
+  box(9,13,30,19,5,navy);
+  box(12,15,24,4,2,'#6494ac');
+  for (const x of [9,32]) {
+    box(x,7,7,4,2,'#fffad7');
+    box(x,h-13,7,4,2,'#ff6154');
   }
-  if(compact){
-    const mini=document.createElement('canvas');
-    mini.width=20; mini.height=50;
-    const ctx=mini.getContext('2d')!;
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(canvas,0,0,20,50);
-    return ctx.getImageData(0,0,20,50);
+  for (const x of [1,40]) box(x,19,7,5,2,navy);
+  box(11,35,26,h-51,4,'#e6eff7');
+  box(13,36,20,h-54,3,'#fafcff');
+  for(let y=39;y<h-24;y+=11) for(const x of [6,38]) box(x,y,4,9,1,navy);
+  for(const y of [41,h-47]) {
+    box(15,y+2,19,24,3,'#94a8ba');
+    box(14,y,19,24,3,'#d3dfe9');
+    for(let i=0;i<6;i++) box(17,y+3+i*3,13,1.5,0,'#648098');
   }
+  if(joint) {
+    box(4,76,40,18,2,navy);
+    for(let i=0;i<5;i++) box(6,77+i*3.5,36,2,1,'#91a1b2');
+  }
+  box(11,h-21,26,4,1,navy);
   return g.getImageData(0,0,canvas.width,canvas.height);
 }

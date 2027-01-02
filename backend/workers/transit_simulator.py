@@ -342,6 +342,8 @@ class ScheduleIndex:
         times: dict[str, list] = {}
         for s in data["stop_times"]:
             times.setdefault(s["trip_id"], []).append(s)
+        from backend.kci_timing import kci_calls
+        pattern_refs = {p["pattern_id"]: p["stops"] for p in data["patterns"]}
         self.templates = []
         self.fixed_service_dates = {}
         for t in data["trips"]:
@@ -354,6 +356,10 @@ class ScheduleIndex:
             p = patterns[t["pattern_id"]]
             rm = route_meta.get(t["route_id"], {})
             if len(st) >= 2 and len(st) == len(p.stop_distances):
+                if t.get("kci_row"):
+                    st = kci_calls(t, st, pattern_refs[t["pattern_id"]], p.max_estimated_speed_mps)
+                    if "staging_sec" in st[0]:
+                        t = {**t, "start_sec": st[0]["staging_sec"]}
                 mode_raw = rm.get("mode_category", "mixed")
                 mode_cat: ModeCategory = mode_raw if mode_raw in ("rail", "brt", "mixed") else "mixed"
                 self.templates.append(

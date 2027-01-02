@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import re
 
+from backend.kci_timing import kci_calls
 from backend.schedule import official_kci, dated_snapshot_routes, planned_day_allowed
 from backend.workers.transit_simulator import load_snapshots
 
@@ -33,9 +34,14 @@ def load_gapeka_details(root: Path):
         if (len(rows)<2 or [r["stop_seq"] for r in rows]!=[s["stop_seq"] for s in refs]
             or any(s["stop_id"] not in names for s in refs)):
             continue
+        rows = kci_calls(t, rows, refs, patterns[t["pattern_id"]].get("max_estimated_speed_mps"))
         results[t["trip_id"]]=(t,route,dated,[
             {"stop_id":s["stop_id"],"name":names[s["stop_id"]],
-             "arrival_seconds":r["arrival_sec"] if i and (i == len(rows)-1 or not official_kci(t["gapeka_plan"])) else None,
+             "arrival_seconds":r["arrival_sec"] if i and (i == len(rows)-1 or not official_kci(t["gapeka_plan"])
+                or r.get("arrival_explicit") or (not r.get("arrival_model") and r["arrival_sec"] != r["departure_sec"])) else None,
+             **({"estimated_arrival_seconds": r["arrival_sec"], "arrival_model": r["arrival_model"]}
+                if r.get("arrival_model") else {}),
+             **({"estimated_ready_seconds": r["staging_sec"]} if "staging_sec" in r else {}),
              "departure_seconds":r["departure_sec"] if i<len(rows)-1 else None,
              "time_estimated":r.get("time_estimated") is True}
             for i,(s,r) in enumerate(zip(refs,rows))])

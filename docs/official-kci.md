@@ -31,3 +31,32 @@ uses two linked legs at KPB, with independent printed clocks and no invented
 position during the gap. Airport number pairs share a single template.
 The two passenger origin notes trim non-boarding segments. Times past midnight
 remain attached to the originating service date in WIB.
+
+## Runtime dwell estimates (kci_dwell_v1)
+
+The Dec 7 KCI single-clock tables in data/official/kci-2026.json are the
+authority. The importer duplicates a clock into both columns for storage.
+Only that pinned source uses this model. Different clocks or arrival_explicit
+preserve an actual pair. Terminal arrival, links, boarding notes, dated
+overrides, pass-through exclusions and departure boards are unchanged.
+The [GTFS stop times reference](https://gtfs.org/documentation/schedule/reference/#stop_timestxt)
+distinguishes arrivals and departures. It supplies no dwell constants here.
+
+Simulator and itinerary use the same derived copy. For 1,243 reviewed trips
+16,505 intermediate calls have estimated dwell. Reserve at least the larger
+of distance / speed + 24 s and distance / (0.85 × speed) for motion, rounded
+up, allowing for the simulator ramps. Use the lower of the pattern cap and
+26 m/s, a modeling ceiling, not a measured local limit. If less than 10 s
+remains, leave the anchor alone. Budget up to 30 s for normal stops and
+60 s at selected busy junctions (MRI, THB, DU, DP) as heuristic defaults.
+Depok toward Jakarta Kota allows up to 120 s based on a rider observation,
+not a published rule. KA 1183 has 360 s from Citayam over 5.176 km,
+giving 07:04 estimated arrival and 07:06 published departure.
+
+Only the matching unlinked Depok start KA 1181, 07:01 (page 1, row 32),
+uses a low-confidence stationary readiness estimate from 06:50 based on
+the rider example. No depot movement, boarding guarantee or equipment
+assignment is inferred. Staging advances only the simulator event.
+The API keeps estimates separate from official clocks. Downstream modeled
+arrivals carry the current delay while the next-stop sample remains valid.
+These are deterministic approximations, not measured observations or GPS.

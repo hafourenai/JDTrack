@@ -117,6 +117,16 @@ test('GAPEKA parser preserves the distinction between official printed and estim
       {stop_id:'C',name:'C',arrival_seconds:7400,departure_seconds:null,time_estimated:false},
     ]};
   const itinerary=parser.parseRailItinerary(raw,'gapeka');
+  const official={...raw,source_label:'Jadwal resmi KCI',stops:raw.stops.map(s=>({...s,time_estimated:false}))};
+  const middle=official.stops[1];
+  Object.assign(middle,{arrival_model:'kci_dwell_v1',estimated_arrival_seconds:7290});
+  const read=()=>parser.parseRailItinerary(official,'gapeka').stops[1];
+  assert.equal(read().arrival_seconds,7300);
+  middle.arrival_seconds=null;
+  assert.equal(read().arrival_seconds,7290);
+  assert.equal(read().arrival_kind,'estimated');
+  middle.estimated_arrival_seconds=7200;
+  assert.equal(read().arrival_seconds,null);
   assert.equal(itinerary.stops[1].primary_estimated,true);
   assert.equal(itinerary.stops[1].arrival_kind,'estimated');
   assert.equal(itinerary.stops[2].primary_estimated,false);

@@ -139,8 +139,9 @@ export function KciTripSchedule({ vehicleId, sample, position, routeColor, opera
             </div>
             <div className="text-right min-w-[76px]">
               <div className="text-[12px] font-semibold">{stop.primary_estimated ? "~" : ""}<Clock seconds={stop.primary_seconds}/></div>
-              {eta != null && <div aria-label={`Prediksi tiba ${serviceTime(eta)} WIB`} className="text-[11px] font-medium tabular-nums text-primary mt-0.5 whitespace-nowrap">
-                Tiba {serviceTime(eta).replace(/:(\d{2}):(\d{2})/, '.$1')}
+              {active && i === 0 && stop.ready_seconds != null && prediction && now < Date.parse(vehicleId.split(':')[0]+'T00:00:00+07:00') + stop.primary_seconds*1000 && <div className="text-[10px] text-on-surface-variant">Estimasi siap sejak {serviceTime(stop.ready_seconds).slice(0,5)}</div>}
+              {eta != null && <div aria-label={`Prediksi tiba ${serviceTime(eta)} WIB`} className="text-[10px] font-normal tabular-nums text-on-surface-variant mt-0.5 whitespace-nowrap">
+                Tiba {serviceTime(eta).replace(/:(\d{2}):00(?= |$)/, '.$1')}
               </div>}
               {stop.arrival_seconds != null && (stop.arrival_kind === 'official' || (eta == null && !passed && !active && !data.officialKci && operator !== 'kci')) && <div className="text-[10px] text-on-surface-variant mt-0.5 whitespace-nowrap">{stop.arrival_kind === 'estimated' ? '~' : 'Tiba resmi '}<Clock seconds={stop.arrival_seconds}/></div>}
             </div>
@@ -157,7 +158,7 @@ export function KciTripSchedule({ vehicleId, sample, position, routeColor, opera
         </summary>
         <div className="mt-2 border-t border-outline/60 pt-2">
           <p>{data.officialKci ? "Jam sesuai tabel KCI. Posisi kereta merupakan estimasi." : operator === "gapeka" ? "Fallback saat snapshot harian belum tersedia. Hari libur dan KA tambahan tidak dikonfirmasi." : `Data diambil ${data.capture_date}. Cakupan parsial; hari layanan belum dipastikan.`}</p>
-          <p>{data.officialKci ? 'Jam tebal menunjukkan keberangkatan atau kedatangan di tujuan. Tiba menunjukkan prediksi model (WIB). Bila tabel hanya memuat satu waktu, model bisa menghasilkan jam yang sama.' : operator === 'kci' ? 'Jam tebal menunjukkan jadwal resmi. Tiba menunjukkan prediksi model (WIB).' : operator === 'gapeka' ? 'Jam tebal: berangkat (tiba di tujuan). ~: jam perkiraan, tidak tercetak di GAPEKA.' : 'Jam tebal: berangkat (tiba di tujuan). Jam kecil: tiba.'} Posisi bukan dari GPS langsung.</p>
+          <p>{data.officialKci ? 'Jam tebal menunjukkan keberangkatan atau kedatangan di tujuan. Tiba menunjukkan prediksi model (WIB). Model memperkirakan waktu berhenti sesuai jarak dan waktu antarstasiun. Perkiraan siap di asal berkeyakinan rendah dan tidak memastikan ketersediaan naik.' : operator === 'kci' ? 'Jam tebal menunjukkan jadwal resmi. Tiba menunjukkan prediksi model (WIB).' : operator === 'gapeka' ? 'Jam tebal: berangkat (tiba di tujuan). ~: jam perkiraan, tidak tercetak di GAPEKA.' : 'Jam tebal: berangkat (tiba di tujuan). Jam kecil: tiba.'} Posisi bukan dari GPS langsung.</p>
         </div>
       </details>
     </>}

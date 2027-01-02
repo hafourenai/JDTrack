@@ -7,6 +7,7 @@ export type RailStop = {
   arrival_seconds: number | null;
   arrival_kind: 'official' | 'estimated';
   primary_estimated?: boolean;
+  ready_seconds?: number;
 };
 
 export type RailItinerary = {
@@ -76,6 +77,19 @@ export function parseRailItinerary(value: unknown, operator: RailOperator): Rail
     stops.push(row);
   }
   const official = operator === 'gapeka' && 'source_label' in value && value.source_label === 'Jadwal resmi KCI';
+  if (official) {
+    const first = value.stops[0].estimated_ready_seconds;
+    if (validSeconds(first) && first < stops[0].primary_seconds && !('previous_train' in value && value.previous_train))
+      stops[0].ready_seconds = first;
+    for (let i=1; i<stops.length-1; i++) {
+      const raw = value.stops[i], stop = stops[i], eta = raw.estimated_arrival_seconds;
+      if (stop.arrival_seconds == null && raw.arrival_model === 'kci_dwell_v1' && validSeconds(eta)
+          && eta > stops[i-1].primary_seconds && eta < stop.primary_seconds) {
+        stop.arrival_seconds = eta;
+        stop.arrival_kind = 'estimated';
+      }
+    }
+  }
   const links = official ? {
     officialKci: true,
     continuesAs: 'continues_as' in value && typeof value.continues_as === 'string' ? value.continues_as : undefined,

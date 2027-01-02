@@ -578,7 +578,7 @@ test('estimated vehicles appear by default and hidden selections still clear', (
   const header = shell.split('<header className="app-bar">')[1].split('</header>')[0];
   assert.doesNotMatch(header,/Simulasi/);
   assert.match(header,/liveCount \+ estimatedCount/);
-  assert.match(shell,/Armada estimasi',showEstimated,setShowEstimated/);
+  assert.match(shell,/Armada estimasi \(TJ di peta: \$\{tjCount\}\)`,showEstimated,setShowEstimated/);
   assert.match(shell,/visibleSelection\(selectedVehicleFallback, showEstimated\)/);
 });
 

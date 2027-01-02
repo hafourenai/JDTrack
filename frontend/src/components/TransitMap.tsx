@@ -1,12 +1,13 @@
 'use client';
 
+import {routePaint} from '@/lib/vehicleArt';
 import { installTJ, useTjMotion } from './useTjMotion';
 import { telemetry, visibleVehicle } from '@/lib/journey';
 import { warningHTML, warningLayers } from '@/lib/bmkgWarnings';
 import { cameraIcon, registerCameras } from '@/lib/cameraIcon';
 
 import { freeFlow, railPaint, trafficOpacity, trainLabel } from '@/lib/network';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -137,7 +138,8 @@ export function TransitMap({
   const patternsRef = useRef<PatternItem[]>(patterns);
   const camerasRef = useRef<CctvCamera[]>(cameras);
   const trafficCorridorsRef = useRef<TrafficCorridor[]>(trafficCorridors);
-  const highlightId = selectedRouteId ?? selectedTrainRouteId;
+  const [tjFocused,setTjFocused]=useState(false);
+  const highlightId = selectedRouteId?.startsWith('TJ:') ? null : selectedRouteId ?? selectedTrainRouteId;
   const highlightRef = useRef(highlightId);
   highlightRef.current = highlightId;
   const selectedRouteIdRef = useRef<string | null>(selectedRouteId);
@@ -161,7 +163,7 @@ export function TransitMap({
   patternsRef.current = patterns;
   camerasRef.current = cameras;
   trafficCorridorsRef.current = trafficCorridors;
-  selectedRouteIdRef.current = selectedRouteId;
+  selectedRouteIdRef.current = tjFocused ? null : selectedRouteId;
   selectedVehicleIdRef.current = selectedVehicleId;
   selectedCameraIdRef.current = selectedCameraId;
   followVehicleIdRef.current = followVehicleId;
@@ -183,7 +185,7 @@ export function TransitMap({
         !routeLookupRef.current.get(p.route_id)?.tj || p.route_id === selectedRouteIdRef.current
       ).map((p) => {
         const route = routeLookupRef.current.get(p.route_id);
-        const rawColor = route?.color ?? '#3B82F6';
+        const rawColor = route ? routePaint(route) : '#3B82F6';
         return {
           type: 'Feature',
           properties: {
@@ -827,7 +829,7 @@ export function TransitMap({
     (map?.getSource('routes-src') as GeoJSONSource | undefined)?.setData(buildRouteGeoJson());
     (map?.getSource('stops-rail-src') as GeoJSONSource | undefined)?.setData(buildVisibleStopsGeoJson());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patterns, routes, stops, selectedRouteId]);
+  }, [patterns, routes, stops, selectedRouteId,tjFocused]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -895,7 +897,7 @@ export function TransitMap({
     }
   }, [showCctv, showTraffic, showEstimated, mapInstanceRef]);
 
-  useTjMotion(mapInstanceRef,routes,patterns,stops,selectedRouteId,tjMode,showEstimated,onTjCount);
+  useTjMotion(mapInstanceRef,routes,patterns,stops,selectedRouteId,tjMode,showEstimated,onTjCount,setTjFocused);
   const dirty = useRef(true);
   useEffect(() => {
     dirty.current = true;
@@ -1063,6 +1065,7 @@ export function TransitMap({
   return (
     <>
       <div ref={containerRef} className="transit-map w-full h-full bg-map-canvas" />
+      {showEstimated && patterns.some(p=>p.tj_offsets) && <aside className="tj-notice">TJ · Posisi, waktu tiba dan ID model berdasarkan interval resmi, bukan GPS</aside>}
       {isOpenFreeMap(theme) && (
         <footer className="absolute bottom-0 left-0 z-30 bg-surface text-on-surface px-2 text-[10px] sm:text-[11px] leading-5 rounded-tr-md [&_a]:underline">
           <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>

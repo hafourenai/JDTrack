@@ -9,7 +9,7 @@ type Track = {
   duration: number; bounds: number[]; offsets: [number,number][];
 };
 export type Bus = {
-  key: string; track: Track; start: number; interval: number; rank: number;
+  key: string; track: Track; start: number; interval: number; window: TjWindow; rank: number;
 };
 export type View = {west: number; east: number; north: number; south: number};
 
@@ -79,7 +79,7 @@ export function instances(tracks: Track[], now: number, view: View, selected: st
         const index = Math.max(0,Math.floor((now-duration-first)/w.seconds)+1);
         for (let t=first+index*w.seconds; t<=now && t<origin+end; t+=w.seconds) {
           const key = path.pattern_id+'@'+t;
-          buses.set(key,{key,track,start:t,interval:w.seconds,rank:hash(key)});
+          buses.set(key,{key,track,start:t,interval:w.seconds,window:w,rank:hash(key)});
         }
       }
     }
@@ -104,7 +104,7 @@ export function sampleTJ(bus: Bus, now: number) {
   const fraction=u<ramp ? u*u/(2*ramp*(1-ramp)) :
     u>1-ramp ? 1-(1-u)**2/(2*ramp*(1-ramp)) : (u-ramp/2)/(1-ramp);
   const distance=refs[lo].stop_dist_m+fraction*(refs[hi].stop_dist_m-refs[lo].stop_dist_m);
-  return {...pointAtDistance(path.points,distance),distance,stopped,stop:refs[stopped?lo:hi].stop_id};
+  return {...pointAtDistance(path.points,distance),distance,stopped,index:stopped?lo:hi,stop:refs[stopped?lo:hi].stop_id};
 }
 
 export function visibleTJ(buses: Bus[], now: number, view: View, focus?: string) {

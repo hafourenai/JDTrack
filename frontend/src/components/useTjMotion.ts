@@ -1,26 +1,91 @@
 import {useEffect, useMemo, type MutableRefObject} from 'react';
 import maplibregl, {type Map as TransitMap, type GeoJSONSource} from 'maplibre-gl';
 import type {PatternItem, RouteItem, StopItem} from '@/types/transit';
-import {compileTJ, instances, visibleTJ, TJ_LABEL, type Bus} from '@/lib/tjMotion';
+import {compileTJ, instances, visibleTJ, type Bus} from '@/lib/tjMotion';
+import {busArt, ink, liveries, routePaint} from '@/lib/vehicleArt';
 
 const layer = 'tj-motion';
+const clearData = ():GeoJSON.FeatureCollection=>({type:'FeatureCollection',features:[]});
 
 export function installTJ(map: TransitMap) {
   if (map.getSource(layer)) return;
-  map.addSource(layer,{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-  map.addLayer({id:layer,type:'circle',source:layer,paint:{
-    'circle-color':'#00675f','circle-stroke-color':'#baffef','circle-stroke-width':1.5,
-    'circle-radius':['interpolate',['linear'],['zoom'],9,4,14,9]
-  }});
-  map.addLayer({id:layer+'-label',type:'symbol',source:layer,minzoom:11,layout:{
+  for (const [i,color] of liveries.entries()) {
+    for (const kind of ['mini','brt','local']) {
+      const key=kind+i;
+      if (!map.hasImage(key)) map.addImage(key,busArt(color,kind==='brt',kind==='mini'),{pixelRatio:kind==='mini'?0.42:2});
+    }
+  }
+  map.addSource('tj-focus',{type:'geojson',data:clearData()});
+  for(const outer of [true,false]) map.addLayer({
+    id:outer?'tj-outline':'tj-line',source:'tj-focus',type:'line',
+    filter:['==',['geometry-type'],'LineString'],
+    layout:{'line-join':'round','line-cap':'round'},
+    paint:{'line-width':outer?8:4.5,'line-color':outer?'#ffffff':['get','color']}
+  });
+  map.addLayer({id:'tj-halts',source:'tj-focus',type:'circle',filter:['==',['geometry-type'],'Point'],
+    paint:{'circle-color':'white','circle-radius':['interpolate',['linear'],['zoom'],10,1.5,15,4],
+      'circle-stroke-width':2,'circle-stroke-color':['get','color']}});
+  map.addSource(layer,{type:'geojson',data:clearData()});
+  map.addLayer({id:layer,type:'symbol',source:layer,layout:{
+    'icon-image':['step',['zoom'],['get','mini'],14,['get','icon']],
+    'icon-size':['interpolate',['linear'],['zoom'],9,.095,12,.15,14,.23,16,.34,19,1],
+    'icon-rotate':['get','bearing'],'icon-rotation-alignment':'map',
+    'icon-allow-overlap':true,'icon-ignore-placement':true,'symbol-sort-key':['get','priority']
+  },paint:{'icon-opacity':['get','opacity']}});
+  map.addLayer({id:layer+'-label',type:'symbol',source:layer,minzoom:13.5,layout:{
     'text-field':['get','label'],'text-font':['Noto Sans Regular'],'text-size':11,
-    'text-offset':[0,1.5]
-  },paint:{'text-color':'#004c4a','text-halo-color':'#fff','text-halo-width':2}});
+    'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':1.35,'text-padding':5
+  },paint:{'text-color':['get','ink'],'text-halo-color':'#ffffff','text-halo-width':2}});
 }
 
+type Row=ReturnType<typeof visibleTJ>[number];
+const time=(t:number)=>new Date((t+25200)*1000).toISOString().slice(11,16);
+
+export function busCard({bus,pos}:Row,names:Map<string,string>,detail:boolean) {
+  const {track,start,interval}=bus;
+  const {route,path,offsets}=track;
+  const refs=path.stops!;
+  const color=routePaint(route);
+  const name=(i:number)=>names.get(refs[i].stop_id)??refs[i].stop_id;
+  const card=document.createElement('section');
+  card.style.cssText='font:13px/1.45 system-ui;color:#14263c;background:white;border-radius:10px;padding:12px;width:min(254px,72vw);box-shadow:0 5px 20px #10263824';
+  const line=(text:string,style='')=>{
+    const el=document.createElement('div');
+    el.textContent=text; el.style.cssText=style; card.append(el);
+    return el;
+  };
+  const code=line(route.short_name,'display:inline-block;padding:3px 9px;border-radius:6px;font-weight:800;margin-right:8px');
+  code.style.backgroundColor=color; code.style.color=ink(color);
+  const id=route.short_name+'-'+bus.rank.toString(36).toUpperCase().padStart(7,'0');
+  line('ID model '+id,'display:inline;font-size:10px;color:#506279');
+  line(name(0)+' → '+(track.destination||name(refs.length-1)),'font-weight:700;font-size:14px;margin:9px 0');
+  const next=pos.index;
+  if(pos.stopped) line('Di '+name(next));
+  const i=pos.stopped?next+1:next;
+  line('Menuju '+name(i),'color:#526276');
+  line('Prediksi tiba '+time(start+offsets[i][0])+' WIB','font-weight:700;margin-bottom:8px');
+  const w=bus.window;
+  const spacing=[Math.floor(interval/60)+' menit',interval%60?interval%60+' detik':''].join(' ').trim();
+  line('Interval resmi TJ · '+spacing,'border-top:1px solid #e2e8f0;padding-top:7px;font-weight:600');
+  line(w.start+' – '+w.end+' WIB','color:#51617b;font-variant-numeric:tabular-nums');
+  if(detail) {
+    const list=line('','overflow:auto;max-height:min(24vh,190px);margin-top:10px');
+    list.tabIndex=0;
+    list.setAttribute('aria-label','Urutan halte dan prediksi tiba WIB');
+    for(const [j,ref] of refs.entries()) {
+      const item=document.createElement('div');
+      item.textContent=(j<i?'✓ ':time(start+offsets[j][0])+'  ')+name(j)+(ref.dropoff===false?' · naik saja':ref.pickup===false?' · turun saja':'');
+      item.style.cssText='padding:5px 8px;font-size:12px;border-left:3px solid '+color+';'+
+        (j<i?'color:#637182':j===i?'font-weight:700;background:#eef5fa':'');
+      list.append(item);
+    }
+    list.dataset.index=String(i);
+  }
+  return card;
+}
 export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: RouteItem[],
   paths: PatternItem[], stops: StopItem[], selected: string|null, mode: string,
-  enabled: boolean, count: (n:number)=>void) {
+  enabled: boolean, count: (n:number)=>void, setFocused:(on:boolean)=>void) {
   const tracks = useMemo(()=>compileTJ(routes,paths),[routes,paths]);
   useEffect(()=>{
     const map = ref.current;
@@ -30,8 +95,19 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
     let buses: Bus[] = [];
     let second = -1;
     let focus: string|undefined;
+    let pinned=false;
     let popup: maplibregl.Popup|undefined;
     let previous = '';
+    const data=(id:string,d:GeoJSON.FeatureCollection)=>{
+      if(ref.current===map) (map.getSource(id) as GeoJSONSource|undefined)?.setData(d);
+    };
+    const reset=()=>{
+      focus=undefined; previous='';
+      if(pinned) {data('tj-focus',clearData()); setFocused(false);}
+      pinned=false;
+      popup=undefined;
+    };
+    const close=()=>{if(popup) popup.remove(); else reset();};
     const refresh = () => { second = -1; };
     const tick = () => {
       const source = map.getSource(layer) as GeoJSONSource|undefined;
@@ -43,43 +119,101 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
         buses = instances(tracks,now,view,selected,mode);
         second = Math.floor(now);
       }
-      const rows = visibleTJ(buses,now,view,focus);
+      const cells=new Map<string,{x:number;y:number}>();
+      const size=map.getZoom()<11?28:map.getZoom()<13.5?23:0;
+      const rows = visibleTJ(buses,now,view,focus).filter(({pos,bus})=>{
+        if(!size || bus.key===focus) return true;
+        const p=map.project([pos.lon,pos.lat]);
+        const x=Math.floor(p.x/size), y=Math.floor(p.y/size);
+        for(let i=x-1;i<=x+1;i++) for(let j=y-1;j<=y+1;j++){
+          const q=cells.get(i+','+j);
+          if(q && (q.x-p.x)**2+(q.y-p.y)**2<size**2) return false;
+        }
+        cells.set(x+','+y,p); return true;
+      });
+      const row=focus?rows.find(r=>r.bus.key===focus):undefined;
       count(rows.length);
-      source.setData({type:'FeatureCollection',features:rows.map(({bus,pos})=>({
-        type:'Feature',geometry:{type:'Point',coordinates:[pos.lon,pos.lat]},
-        properties:{key:bus.key,label:'Sim TJ '+bus.track.route.short_name}
-      }))});
+      source.setData({type:'FeatureCollection',features:rows.map(({bus,pos})=>{
+        const r=bus.track.route;
+        const color=routePaint(r);
+        const n=liveries.indexOf(color);
+        const muted=pinned && bus.track!==row?.bus.track;
+        return {type:'Feature',geometry:{type:'Point',coordinates:[pos.lon,pos.lat]},
+          properties:{key:bus.key,label:muted?'':r.short_name,mini:'mini'+n,
+            icon:(r.tj?.category==='BRT'?'brt':'local')+n,bearing:pos.bearing,
+            ink:ink(color)==='#000000'?'#714809':color,priority:bus.key===focus?1:0,
+            opacity:muted ? 0.25 : 1}};
+      })});
       if (!focus) return;
-      const row = rows.find(r=>r.bus.key===focus);
-      if (!row) { popup?.remove(); focus=undefined; return; }
-      const {bus,pos} = row;
-      const spacing = bus.interval%60 ? bus.interval+' detik' : bus.interval/60+' menit';
-      const label = 'TJ '+bus.track.route.short_name+' ke '+bus.track.destination+
-        ' | '+TJ_LABEL+' | Sekitar '+spacing+' | '+(pos.stopped?'Di ':'Menuju ')+(names.get(pos.stop)??'halte berikut');
-      if (!popup) {
-        popup = new maplibregl.Popup({closeOnClick:false,offset:12})
-          .setLngLat([pos.lon,pos.lat]).setText(label).addTo(map);
-        popup.on('close',()=>{ focus=undefined; popup=undefined; });
+      if (!row) { close(); return; }
+      const {bus,pos}=row;
+      const key=[focus,pinned,pos.index,pos.stopped].join(':');
+      if(!popup) {
+        popup=new maplibregl.Popup({closeOnClick:false,closeButton:pinned,offset:18,
+          className:pinned?'tj-card':'tj-card tj-hover',maxWidth:'none',focusAfterOpen:pinned});
+        popup.on('close',reset);
       }
-      if (previous!==label) popup.setText(label);
-      previous=label;
       popup.setLngLat([pos.lon,pos.lat]);
+      if(previous!==key) {
+        const card=busCard(row,names,pinned);
+        popup.setDOMContent(card);
+        if(!popup.isOpen()) popup.addTo(map);
+        if(pinned) popup.getElement().querySelector('button')?.setAttribute('aria-label','Tutup rincian bus');
+        if(pinned) {
+          const list=card.querySelector<HTMLElement>('[data-index]')!;
+          list.scrollTop=Math.max(0,(Number(list.dataset.index)-1)*27);
+          const {path,route}=bus.track;
+          const properties={color:routePaint(route)};
+          const points=new Map(stops.map(s=>[s.stop_id,s]));
+          const overlay=clearData();
+          overlay.features.push({type:'Feature',properties,geometry:{type:'LineString',
+            coordinates:path.points.map(p=>[p.lon,p.lat])}});
+          for(const s of path.stops!) {
+            const pt=points.get(s.stop_id);
+            if(pt) overlay.features.push({type:'Feature',properties,geometry:{type:'Point',coordinates:[pt.lon,pt.lat]}});
+          }
+          data('tj-focus',overlay);
+          setFocused(true);
+        }
+        previous=key;
+      }
     };
-    const click = (e: maplibregl.MapLayerMouseEvent) => {
-      focus=e.features?.[0]?.properties.key;
-      tick();
+    const choose=(id:string,lock:boolean)=>{
+      if(!id || (focus===id && pinned===lock)) return;
+      close(); focus=id; pinned=lock; tick();
+    };
+    const click=(e:maplibregl.MapLayerMouseEvent)=>choose(e.features?.[0]?.properties.key,true);
+    const hover=(e:maplibregl.MapLayerMouseEvent)=>{
+      if(!pinned) choose(e.features?.[0]?.properties.key,false);
+    };
+    const leave=()=>{if(!pinned) close();};
+    const container=map.getContainer();
+    const keyboard=(e:KeyboardEvent)=>{
+      if(e.key==='Escape') close();
+      if(e.key==='Enter' && e.target===map.getCanvas()) {
+        const canvas=map.getCanvas();
+        const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
+        const [hit]=map.queryRenderedFeatures([[x-44,y-44],[x+44,y+44]],{layers:[layer]});
+        if(hit) choose(hit.properties.key,true);
+      }
     };
     map.on('click',layer,click);
+    map.on('mousemove',layer,hover);
+    map.on('mouseleave',layer,leave);
+    container.addEventListener('keydown',keyboard);
     map.on('moveend',refresh);
-    map.on('style.load',refresh);
+    map.on('style.load',close);
     const timer = window.setInterval(tick,window.matchMedia('(prefers-reduced-motion: reduce)').matches?2000:250);
     return ()=>{
       window.clearInterval(timer);
       map.off('click',layer,click);
+      map.off('mousemove',layer,hover);
+      map.off('mouseleave',layer,leave);
+      container.removeEventListener('keydown',keyboard);
       map.off('moveend',refresh);
-      map.off('style.load',refresh);
-      popup?.remove();
-      if (ref.current===map) (map.getSource(layer) as GeoJSONSource|undefined)?.setData({type:'FeatureCollection',features:[]});
+      map.off('style.load',close);
+      close();
+      data(layer,clearData());
     };
-  },[ref,tracks,stops,selected,mode,enabled,count]);
+  },[ref,tracks,stops,selected,mode,enabled,count,setFocused]);
 }

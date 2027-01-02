@@ -1,5 +1,6 @@
 'use client';
 
+import {badge} from '@/lib/vehicleArt';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
@@ -558,7 +559,7 @@ export function TransitShell() {
                       }`}
                     >
                       <span
-                        style={{ backgroundColor: hexColor(r.color) }}
+                        style={badge(r)}
                         className="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-md text-white text-xs font-semibold shrink-0"
                       >
                         {r.short_name}
@@ -748,7 +749,7 @@ export function TransitShell() {
         {selectedRouteId?.startsWith('TJ:') && routes.some(r => r.route_id === selectedRouteId && r.tj) ?
           <button type="button" className="rounded-lg bg-surface-container px-2 py-1 text-xs"
             aria-label="Tutup rute Transjakarta" onClick={() => setSelectedRouteId(null)}>
-            {selectedRouteId.slice(3)} · {tjCount} sim. TJ ×
+            {selectedRouteId.slice(3)} · {tjCount} bus ×
           </button> :
         <div role="status" className="connection" title={streamLabel}>
           <span className={isStreamActive ? 'bg-primary' : 'bg-warning'} />
@@ -763,7 +764,7 @@ export function TransitShell() {
           <details className="border-y border-outline py-1">
             <summary className="cursor-pointer font-semibold py-3">Peta & Lalu Lintas</summary>
             {([['Lalu lintas',showTraffic,setShowTraffic],['Kamera CCTV',showCctv,setShowCctv],
-              [`Armada estimasi (sim. TJ di peta: ${tjCount})`,showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
+              [`Armada estimasi (TJ di peta: ${tjCount})`,showEstimated,setShowEstimated]] as const).map(([label,checked,set]) =>
               <label key={label} className="flex gap-2 items-center min-h-9">
                 <input type="checkbox" checked={checked} onChange={e => set(e.target.checked)} />{label}
               </label>)}
@@ -940,9 +941,7 @@ export function TransitShell() {
             <header className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
-                  style={{
-                    backgroundColor: activeRoute?.color ? hexColor(activeRoute.color) : '#DC2626',
-                  }}
+                  style={activeRoute ? badge(activeRoute) : {backgroundColor:'#DC2626'}}
                   className="inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-md text-white text-xs font-semibold shrink-0"
                 >
                   {activeRoute?.short_name ?? selectedVehicle.route_id}

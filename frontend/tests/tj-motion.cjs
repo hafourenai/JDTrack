@@ -67,12 +67,26 @@ test('real bundle through frontend adapters and viewport cap',{skip:!fs.existsSy
   console.log('instances',buses.length,'ms per sample',(performance.now()-start)/50);
 });
 
+test('bus livery and foreground meet WCAG text contrast',()=>{
+  const {liveries,ink,badge}=load('vehicleArt');
+  for(const bg of liveries){
+    const [r,g,b]=bg.slice(1).match(/../g).map(h=>parseInt(h,16)/255)
+      .map(v=>v<=0.04045?v/12.92:((v+.055)/1.055)**2.4);
+    const L=.2126*r+.7152*g+.0722*b;
+    assert.ok((ink(bg)==='#ffffff'?1.05/(L+.05):(L+.05)/.05)>=4.5);
+  }
+  for(const short_name of ['P11','B41','X']) {
+    assert.equal(badge({tj:{},short_name,color:'ffdd22'}).color,'#000000');
+  }
+});
+
 test('map hook emits moving simulation features and clears the layer',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../src/components/useTjMotion.ts'),'utf8');
   const out={};
   let tick,cleanup,data,installed=false,now=t+10;
   const map={
     getSource:()=>installed?{loaded:()=>true,setData:v=>{data=v}}:undefined,
+    hasImage:()=>true,getZoom:()=>14,getContainer:()=>({addEventListener(){},removeEventListener(){}}),
     addSource:()=>{installed=true},addLayer:()=>{},on:()=>{},off:()=>{},
     getBounds:()=>({getWest:()=>106,getEast:()=>108,getSouth:()=>-7,getNorth:()=>-5})
   };
@@ -80,13 +94,13 @@ test('map hook emits moving simulation features and clears the layer',()=>{
   const browser={matchMedia:()=>({matches:false}),setInterval:f=>{tick=f},clearInterval:()=>{}};
   new Function('exports','require','window','document','Date',ts.transpileModule(source,{compilerOptions:{
     target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS
-  }}).outputText)(out,id=>id==='react'?react:id==='maplibre-gl'?{}:load('tjMotion'),browser,{hidden:false},{now:()=>now*1000});
+  }}).outputText)(out,id=>id==='react'?react:id==='maplibre-gl'?{}:load(id.split('/').at(-1)),browser,{hidden:false},{now:()=>now*1000});
   out.installTJ(map);
   const route={route_id,short_name:'1',tj:{variants:[{pattern:pattern_id,windows:[band]}]}};
   out.useTjMotion({current:map},[route],[pattern],[],null,'Semua',true,()=>{});
   tick();
   const first=data.features[0];
-  assert.equal(first.properties.label,'Sim TJ 1');
+  assert.equal(first.properties.label,'1');
   now+=5;
   tick();
   assert.equal(first.properties.key,data.features[0].properties.key);

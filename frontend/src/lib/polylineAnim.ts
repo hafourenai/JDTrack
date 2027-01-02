@@ -292,6 +292,55 @@ export function trainRoofDetails(
   return details;
 }
 
+// Keep the same carriage, glazing and roof geometry at every map scale.
+// A distant marker spans far more track than a train. Use the local heading
+// around its actual position, then blend back onto the rails as we zoom in.
+export function trainDrawing(head:number, pts:PatternPoint[],
+  vehicle:Parameters<typeof trainFormation>[2], zoom:number) {
+  if (zoom>=18.5) {
+    const shape=trainFormation(head,pts,vehicle,zoom);
+    return {...shape,details:trainRoofDetails(pts,shape,zoom)};
+  }
+  const anchor=pointAtDistance(pts,head);
+  const angle=anchor.bearing*DEG_TO_RAD;
+  const blend=Math.min(1,Math.max(0,(zoom-16)/2.5));
+  const px=zoom<=11?68:zoom<=16?68+(zoom-11)*6:98+(zoom-16)*16.4;
+  const metersPerPixel=77800/2**zoom;
+  const unit=77800/2**18.5;
+  const axis=[{lon:0,lat:0,cum_dist_m:0},{lon:1,lat:0,cum_dist_m:1000}];
+  const shape=trainFormation(500,axis,vehicle,18.5);
+  const details=trainRoofDetails(axis,shape,18.5);
+  const end=pts[pts.length-1].cum_dist_m;
+  const span=shape.front-shape.rear;
+  const length=span/unit*px/161*metersPerPixel;
+  const rear=Math.max(head/3,head-length);
+  const factor=length/span;
+  const cos=Math.cos(anchor.lat*DEG_TO_RAD);
+  const dx=Math.sin(angle)/(M_PER_DEG_LAT*cos), dy=Math.cos(angle)/M_PER_DEG_LAT;
+  function project(coords:[number,number][]) {
+    const result:[number,number][]=[];
+    const from=(coords[0][0]*1000-shape.rear)*factor;
+    const to=(coords[coords.length-1][0]*1000-shape.rear)*factor;
+    const add=(s:number)=>{
+      const delta=s-length/2;
+      const x=anchor.lon+delta*dx,y=anchor.lat+delta*dy;
+      if(!blend) { result.push([x,y]); return; }
+      const rail=pointAtDistance(pts,Math.min(end,rear+s));
+      result.push([x+(rail.lon-x)*blend,y+(rail.lat-y)*blend]);
+    };
+    add(from);
+    if(blend) for(let i=findSegmentIndex(pts,rear+from)+1;i<pts.length;i++){
+      const s=pts[i].cum_dist_m-rear;
+      if(s>=to) break;
+      if(s>from) add(s);
+    }
+    add(to);
+    return result;
+  }
+  return {style:shape.style,rear,front:rear+length,coordinates:project(shape.coordinates),
+    cars:shape.cars.map(project),details:details.map(d=>({...d,coordinates:project(d.coordinates)}))};
+}
+
 export function trainSegment(head: number, pts: PatternPoint[], meters: number, zoom: number) {
   const { rear, front } = trainExtent(head, pts, meters, zoom);
   return slicePatternSegment(pts, rear, front);

@@ -1,6 +1,6 @@
 'use client';
 
-import {routePaint,overviewTrain} from '@/lib/vehicleArt';
+import {routePaint} from '@/lib/vehicleArt';
 import { installTJ, useTjMotion } from './useTjMotion';
 import { telemetry, visibleVehicle } from '@/lib/journey';
 import { warningHTML, warningLayers } from '@/lib/bmkgWarnings';
@@ -12,7 +12,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   buildFovConePolygon,
-  trainFormation, trainRoofDetails, pointAtDistance, trainWidth, trainRoof, railWake, sampleBus,
+  trainDrawing, trainWidth, trainRoof, railWake, sampleBus,
   haversineDistanceM,
   advanceVehicle,
   type AnimatedVehicle,
@@ -54,7 +54,7 @@ export function useWarningLayers(ref: React.MutableRefObject<MapLibreMap | null>
     const click = (e: maplibregl.MapMouseEvent) => {
       if (!map.getLayer('jd-bmkg-cap-fill')) return;
       // Prefer transit, CCTV, station and weather interactions at overlapping pixels.
-      const foreground = ['tj-motion','tj-hit','trains-overview','trains-overview-label','buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
+      const foreground = ['tj-motion','tj-hit','buses-dot','trains-body','trains-coaches','trains-casing','trains-label','stops-rail','cctv-points','cctv-clusters','jd-weather']
         .filter(id=>map.getLayer(id));
       if (foreground.length && map.queryRenderedFeatures(e.point,{layers:foreground}).length) return;
       const hit = map.queryRenderedFeatures(e.point,{layers:['jd-bmkg-cap-fill']})[0];
@@ -606,7 +606,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': 0.18,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(13), 13, trainWidth(17), 16, trainWidth(24), 19, trainWidth(48)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(23.04), 13, trainWidth(26.4), 16, trainWidth(32.64), 19, trainWidth(48.0)],
         },
       });
 
@@ -618,7 +618,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isDark ? '#101827' : '#FFFFFF',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(7.8), 13, trainWidth(10.8), 16, trainWidth(14.8), 19, trainWidth(30)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(14.4), 13, trainWidth(16.5), 16, trainWidth(20.4), 19, trainWidth(30.0)],
           'line-opacity': 0.95,
         },
       });
@@ -632,7 +632,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(5.6), 13, trainWidth(8.4), 16, trainWidth(12), 19, trainWidth(26)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(12.48), 13, trainWidth(14.3), 16, trainWidth(17.68), 19, trainWidth(26.0)],
         },
       });
       map.addLayer({
@@ -644,7 +644,7 @@ export function TransitMap({
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['case', ['==', ['get', 'is_live'], 1], 1, 0.94],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, trainWidth(9), 16, trainWidth(12), 19, trainWidth(26)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(12.48), 13, trainWidth(14.3), 16, trainWidth(17.68), 19, trainWidth(26.0)],
         },
       });
       // The silver roof overlays the route-colored side band; the dark front
@@ -655,7 +655,7 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': trainRoof,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, trainWidth(3.8), 13, trainWidth(5.5), 16, trainWidth(8.2), 19, trainWidth(18)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(8.64), 13, trainWidth(9.9), 16, trainWidth(12.24), 19, trainWidth(18.0)],
         },
       });
       map.addLayer({
@@ -664,55 +664,53 @@ export function TransitMap({
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': trainRoof,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.5, trainWidth(6), 16, trainWidth(8.2), 19, trainWidth(18)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(8.64), 13, trainWidth(9.9), 16, trainWidth(12.24), 19, trainWidth(18.0)],
         },
       });
       for (const side of [-1, 1]) {
         map.addLayer({
-          id: `trains-side-windows-${side}`, type: 'line', source: 'trains-src', minzoom: 17,
+          id: `trains-side-windows-${side}`, type: 'line', source: 'trains-src',
           filter: ['in', ['get', 'formation_part'], ['literal', ['silhouette', 'coach']]],
           layout: { 'line-cap': 'butt', 'line-join': 'round' },
           paint: {
             'line-color': '#354255',
             'line-opacity': 0.86,
-            'line-width': ['interpolate', ['linear'], ['zoom'], 17, trainWidth(1.6), 19, trainWidth(2.8)],
-            'line-offset': ['interpolate', ['linear'], ['zoom'], 17, trainWidth(side * 5.4), 19, trainWidth(side * 10.5)],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(1.34), 13, trainWidth(1.54), 16, trainWidth(1.9), 19, trainWidth(2.8)],
+            'line-offset': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(side * 5.04), 13, trainWidth(side * 5.78), 16, trainWidth(side * 7.14), 19, trainWidth(side * 10.5)],
             'line-dasharray': [2.5, 2],
           },
         });
       }
       map.addLayer({
-        id: 'trains-vent', type: 'line', source: 'trains-src', minzoom: 13.2,
+        id: 'trains-vent', type: 'line', source: 'trains-src',
         filter: ['==', ['get', 'roof_detail'], 'vent'],
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': '#657d94',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.2, trainWidth(2.7), 16, trainWidth(4.7), 19, trainWidth(11)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(5.28), 13, trainWidth(6.05), 16, trainWidth(7.48), 19, trainWidth(11.0)],
         },
       });
       // Narrow panel seams are roof texture, independent of verified coach count.
       map.addLayer({
-        id:'trains-panels',type:'line',source:'trains-src',minzoom:13.5,
+        id:'trains-panels',type:'line',source:'trains-src',
         filter:['==',['get','formation_part'],'silhouette'],
         paint:{'line-color':'#596e85','line-opacity':.58,
-          'line-width':['interpolate',['linear'],['zoom'],13.5,6,16,9,19,19],
+          'line-width':['interpolate',['linear'],['zoom'],10,9,13,10.5,16,13,19,19],
           'line-dasharray':[.12,2.3]}
       });
       map.addLayer({
-        id:'trains-vent-fins',type:'line',source:'trains-src',minzoom:16,
+        id:'trains-vent-fins',type:'line',source:'trains-src',
         filter:['==',['get','roof_detail'],'vent'],
         paint:{'line-color':'#edf4fa','line-dasharray':[.22,.29],
-          'line-width':['interpolate',['linear'],['zoom'],16,2.6,19,7]}
+          'line-width':['interpolate',['linear'],['zoom'],10,3.4,13,3.9,16,4.8,19,7]}
       });
       map.addLayer({
         id:'trains-cab',type:'line',source:'trains-src',
         filter:['==',['get','roof_detail'],'windscreen'],
         layout:{'line-cap':'round'},
         paint:{
-          'line-color':['match',['get','train_style'],'airport','#12649d','mrt','#154985',
-            'lrt','#ef722f','lrtj','#c72f52','#d92d40'],
-          'line-width':['interpolate',['linear'],['zoom'],11.5,trainWidth(6),13,trainWidth(8.4),
-            16,trainWidth(12),19,trainWidth(25)]
+          'line-color':['get','color'],
+          'line-width':['interpolate',['linear'],['zoom'],10, trainWidth(12.0), 13, trainWidth(13.75), 16, trainWidth(17.0), 19, trainWidth(25.0)]
         }
       });
       map.addLayer({
@@ -721,37 +719,18 @@ export function TransitMap({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#172e46',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, trainWidth(3.1), 13, trainWidth(4.1), 16, trainWidth(6.5), 19, trainWidth(16)],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, trainWidth(7.68), 13, trainWidth(8.8), 16, trainWidth(10.88), 19, trainWidth(16.0)],
         },
       });
       map.addLayer({
-        id: 'trains-headlight', type: 'line', source: 'trains-src', minzoom: 17,
+        id: 'trains-headlight', type: 'line', source: 'trains-src',
         filter: ['==', ['get', 'roof_detail'], 'headlight'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#FFF1B8', 'line-width': ['interpolate', ['linear'], ['zoom'], 17, 2.4, 19, 4.5] },
-      });
-      map.addLayer({
-        id:'trains-overview',type:'symbol',source:'trains-src',filter:['has','pictogram'],
-        layout:{
-          'icon-image':['get','pictogram'],'icon-rotate':['get','heading'],
-          'icon-rotation-alignment':'map','icon-pitch-alignment':'viewport',
-          'icon-size':['interpolate',['linear'],['zoom'],9,.69,11,.82,14.5,1.06],
-          'icon-allow-overlap':true,'icon-ignore-placement':true,'symbol-sort-key':['get','selected']
-        }
-      });
-      map.addLayer({
-        id:'trains-overview-label',type:'symbol',source:'trains-src',minzoom:11.2,
-        filter:['has','pictogram'],
-        layout:{
-          'text-field':['get','train_label'],'text-font':TEXT_FONT,'text-size':11.5,
-          'text-variable-anchor':['right','left','top','bottom'],'text-radial-offset':2.3,
-          'text-padding':5
-        },
-        paint:{'text-color':'#132e4a','text-halo-color':'#ffffff','text-halo-width':2}
+        paint: { 'line-color': '#FFF1B8', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.1, 16, 3, 19, 4.5] },
       });
       map.addLayer({
         id: 'trains-label', type: 'symbol', source: 'trains-src', minzoom: 11.2,
-        filter: ['all',['has','train_label'],['!', ['has','pictogram']]],
+        filter: ['has', 'train_label'],
         layout: {
           'symbol-placement': 'line-center', 'text-rotation-alignment': 'viewport',
           'text-field': ['get', 'train_label'], 'text-font': TEXT_FONT,
@@ -824,7 +803,7 @@ export function TransitMap({
       if (entry) onSelectVehicleRef.current(entry.state);
     };
 
-    const interactiveVehicleLayers = ['trains-overview','trains-overview-label','buses-dot', 'trains-body', 'trains-coaches', 'trains-casing', 'trains-label'];
+    const interactiveVehicleLayers = ['buses-dot', 'trains-body', 'trains-coaches', 'trains-casing', 'trains-label'];
     for (const layerId of interactiveVehicleLayers) {
       map.on('click', layerId, handleVehicleClick);
     }
@@ -1021,21 +1000,9 @@ export function TransitMap({
           };
           if (modeCategory === 'rail') {
             if (!pts || pts.length < 2 || entry.distance === null) continue;
-            const formation = trainFormation(entry.distance, pts, v, zoom);
-            if(zoom<14.5) {
-              const pictogram='rail-'+formation.style+'-'+color+'-'+isSelected;
-              if(!map.hasImage(pictogram)) {
-                map.addImage(pictogram,overviewTrain(color,formation.style,Boolean(isSelected)),{pixelRatio:3});
-              }
-              const heading=pointAtDistance(pts,entry.distance).bearing;
-              trainFeatures.push({type:'Feature',geometry:{type:'Point',coordinates:center},
-                properties:{...properties,pictogram,heading,train_style:formation.style,
-                  train_label:trainLabel(telemetry(v).trainNumber,route?.short_name)}});
-              trainPending ||= active;
-              continue;
-            }
+            const formation = trainDrawing(entry.distance, pts, v, zoom);
             const { rear, coordinates, cars } = formation;
-            if (trail) {
+            if (trail && zoom>=18.5) {
               const step = Math.min(80, 5 * 77_800 / 2 ** zoom);
               railWake(rear, pts, step).forEach((part, i) => wake(trainFeatures, color, part, 1 - i * 0.35));
             }
@@ -1056,12 +1023,12 @@ export function TransitMap({
                 properties: { ...properties, formation_part: 'coach', train_style: formation.style },
               });
             }
-            const details=trainRoofDetails(pts,formation,zoom);
+            const details=formation.details;
             for (const detail of details) {
               trainFeatures.push({
                 type: 'Feature',
                 geometry: { type: 'LineString', coordinates: detail.coordinates },
-                properties: { roof_detail: detail.kind, train_style: formation.style },
+                properties: { roof_detail: detail.kind, color, train_style: formation.style },
               });
             }
             trainPending ||= active;

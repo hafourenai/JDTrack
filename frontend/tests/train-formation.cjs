@@ -15,22 +15,6 @@ const pts = [
   [106.81, -6.21, 2000],
 ].map(([lon, lat, cum_dist_m]) => ({lon,lat,cum_dist_m}));
 
-test('overview train is a fixed schematic with separate roofs and line trim',()=>{
-  const art=ts.transpileModule(readFileSync(__dirname+'/../src/lib/vehicleArt.ts','utf8'),{
-    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}
-  });
-  const calls=[];
-  const ctx={scale(){},beginPath(){},roundRect(...rect){this.rect=rect},
-    fill(){calls.push([this.fillStyle,...this.rect])},
-    createLinearGradient:()=>({addColorStop(){}}),getImageData:(x,y,w,h)=>[w,h]};
-  const out={};
-  new Function('exports','document',art.outputText)(out,{createElement:()=>({getContext:()=>ctx})});
-  assert.deepEqual(out.overviewTrain('009988','commuter',false),[48,168]);
-  assert.deepEqual(calls.filter(c=>c[0]==='#009988').map(c=>c[2]),[2,20.5,39]);
-  assert.ok(calls.some(c=>c[0]==='#dd2337'));
-  assert.equal(lib.pointAtDistance(pts,1600).bearing,180);
-});
-
 test('airport livery and extra near roof details do not imply a consist',()=>{
   const airport=lib.trainFormation(1300,pts,{route_id:'KRL:BASOETTA'},18);
   assert.equal(airport.style,'airport');
@@ -152,4 +136,17 @@ test('mode-specific train style expressions are valid MapLibre paint', () => {
     assert.equal(evaluate('commuter'),10);
   }
   assert.equal(createPropertyExpression(lib.trainRoof,latest.paint_line['line-color']).result,'success');
+});
+
+test('same textured geometry survives far zoom, bends and verified counts',()=>{
+  for(const zoom of [8,11,13,15,16,17,18.5,19]){
+    const shape=lib.trainDrawing(1000,pts,{route_id:'KRL:BOGOR'},zoom);
+    assert.equal(shape.cars.length,0);
+    assert.deepEqual(shape.details.map(d=>d.kind),['windscreen','headlight','vent','vent','vent','vent']);
+    assert.ok(shape.details.every(d=>d.coordinates.every(p=>p.every(Number.isFinite))));
+    assert.ok((shape.front-shape.rear)/(77800/2**zoom)>=67);
+    if(zoom<=16) assert.equal(shape.coordinates.length,2);
+    const verified=lib.trainDrawing(1300,pts,{car_count:8,car_count_verified:true},zoom);
+    assert.equal(verified.cars.length,8);
+  }
 });

@@ -2,7 +2,7 @@ import {useEffect, useMemo, type MutableRefObject} from 'react';
 import maplibregl, {type Map as TransitMap, type GeoJSONSource} from 'maplibre-gl';
 import type {PatternItem, RouteItem, StopItem} from '@/types/transit';
 import {compileTJ, instances, visibleTJ, type Bus} from '@/lib/tjMotion';
-import {busArt, ink, liveries, routePaint} from '@/lib/vehicleArt';
+import {busArt, ink, liveries, routePaint, routePlate} from '@/lib/vehicleArt';
 
 const layer = 'tj-motion';
 const clearData = ():GeoJSON.FeatureCollection=>({type:'FeatureCollection',features:[]});
@@ -26,16 +26,21 @@ export function installTJ(map: TransitMap) {
     paint:{'circle-color':'white','circle-radius':['interpolate',['linear'],['zoom'],10,1.5,15,4],
       'circle-stroke-width':2,'circle-stroke-color':['get','color']}});
   map.addSource(layer,{type:'geojson',data:clearData()});
+  map.addLayer({id:'tj-pointer',source:layer,type:'circle',filter:['==',['get','priority'],1],
+    paint:{'circle-color':['get','color'],'circle-opacity':.22,'circle-stroke-color':['get','color'],
+      'circle-stroke-width':2,'circle-radius':['interpolate',['linear'],['zoom'],11,14,15,26,19,88]}});
   map.addLayer({id:layer,type:'symbol',source:layer,layout:{
     'icon-image':['step',['zoom'],['get','mini'],14,['get','icon']],
     'icon-size':['interpolate',['linear'],['zoom'],9,.095,12,.15,14,.23,16,.34,19,1],
     'icon-rotate':['get','bearing'],'icon-rotation-alignment':'map',
     'icon-allow-overlap':true,'icon-ignore-placement':true,'symbol-sort-key':['get','priority']
   },paint:{'icon-opacity':['get','opacity']}});
-  map.addLayer({id:layer+'-label',type:'symbol',source:layer,minzoom:13.5,layout:{
-    'text-field':['get','label'],'text-font':['Noto Sans Regular'],'text-size':11,
-    'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':1.35,'text-padding':5
-  },paint:{'text-color':['get','ink'],'text-halo-color':'#ffffff','text-halo-width':2}});
+  map.addLayer({id:layer+'-label',type:'symbol',source:layer,minzoom:13.5,
+    filter:['has','plate'],layout:{
+      'icon-image':['get','plate'],'icon-padding':5,'icon-anchor':'bottom',
+      'icon-offset':['interpolate',['linear'],['zoom'],13.5,['literal',[0,-16]],
+        16,['literal',[0,-31]],19,['literal',[0,-89]]]
+    }});
 }
 
 type Row=ReturnType<typeof visibleTJ>[number];
@@ -120,9 +125,13 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
         second = Math.floor(now);
       }
       const cells=new Map<string,{x:number;y:number}>();
-      const size=map.getZoom()<11?28:map.getZoom()<13.5?23:0;
-      const rows = visibleTJ(buses,now,view,focus).filter(({pos,bus})=>{
-        if(!size || bus.key===focus) return true;
+      const zoom=map.getZoom();
+      const size=zoom<11?28:zoom<13.5?23:zoom<16?40:zoom<18?54:82;
+      const candidates=visibleTJ(buses,now,view,focus);
+      // Reserve the selected vehicle's space before culling its neighbours.
+      const priority=focus?candidates.findIndex(r=>r.bus.key===focus):-1;
+      if(priority>0) candidates.unshift(...candidates.splice(priority,1));
+      const rows = candidates.filter(({pos})=>{
         const p=map.project([pos.lon,pos.lat]);
         const x=Math.floor(p.x/size), y=Math.floor(p.y/size);
         for(let i=x-1;i<=x+1;i++) for(let j=y-1;j<=y+1;j++){
@@ -138,10 +147,12 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
         const color=routePaint(r);
         const n=liveries.indexOf(color);
         const muted=pinned && bus.track!==row?.bus.track;
+        const plate=!muted && map.getZoom()>=13.5?'tj-code-'+r.short_name:undefined;
+        if(plate && !map.hasImage(plate)) map.addImage(plate,routePlate(r),{pixelRatio:2});
         return {type:'Feature',geometry:{type:'Point',coordinates:[pos.lon,pos.lat]},
           properties:{key:bus.key,label:muted?'':r.short_name,mini:'mini'+n,
             icon:(r.tj?.category==='BRT'?'brt':'local')+n,bearing:pos.bearing,
-            ink:ink(color)==='#000000'?'#714809':color,priority:bus.key===focus?1:0,
+            color,plate,priority:bus.key===focus?1:0,
             opacity:muted ? 0.25 : 1}};
       })});
       if (!focus) return;
@@ -150,7 +161,7 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
       const key=[focus,pinned,pos.index,pos.stopped].join(':');
       if(!popup) {
         popup=new maplibregl.Popup({closeOnClick:false,closeButton:pinned,offset:18,
-          className:pinned?'tj-card':'tj-card tj-hover',maxWidth:'none',focusAfterOpen:pinned});
+          className:pinned?'tj-card':'tj-card tj-hover',maxWidth:'none',focusAfterOpen:false});
         popup.on('close',reset);
       }
       popup.setLngLat([pos.lon,pos.lat]);
@@ -158,7 +169,11 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
         const card=busCard(row,names,pinned);
         popup.setDOMContent(card);
         if(!popup.isOpen()) popup.addTo(map);
-        if(pinned) popup.getElement().querySelector('button')?.setAttribute('aria-label','Tutup rincian bus');
+        if(pinned) {
+          const button=popup.getElement().querySelector('button');
+          button?.setAttribute('aria-label','Tutup rincian bus');
+          if(!previous) button?.focus({preventScroll:true});
+        }
         if(pinned) {
           const list=card.querySelector<HTMLElement>('[data-index]')!;
           list.scrollTop=Math.max(0,(Number(list.dataset.index)-1)*27);
@@ -176,6 +191,14 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
           setFocused(true);
         }
         previous=key;
+      }
+      if(pinned) {
+        const screen=map.project([pos.lon,pos.lat]);
+        const el=popup.getElement();
+        const narrow=container.clientWidth<=620;
+        const clearance=zoom>=17?92:36;
+        el.classList.toggle('tj-top',narrow && screen.y+clearance>container.clientHeight-86-el.offsetHeight);
+        el.classList.toggle('tj-right',!narrow && screen.x<el.offsetWidth+clearance+12);
       }
     };
     const choose=(id:string,lock:boolean)=>{
@@ -198,7 +221,10 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
       }
     };
     map.on('click',layer,click);
+    map.on('click',layer+'-label',click);
     map.on('mousemove',layer,hover);
+    map.on('mousemove',layer+'-label',hover);
+    map.on('mouseleave',layer+'-label',leave);
     map.on('mouseleave',layer,leave);
     container.addEventListener('keydown',keyboard);
     map.on('moveend',refresh);
@@ -207,7 +233,10 @@ export function useTjMotion(ref: MutableRefObject<TransitMap|null>, routes: Rout
     return ()=>{
       window.clearInterval(timer);
       map.off('click',layer,click);
+      map.off('click',layer+'-label',click);
       map.off('mousemove',layer,hover);
+      map.off('mousemove',layer+'-label',hover);
+      map.off('mouseleave',layer+'-label',leave);
       map.off('mouseleave',layer,leave);
       container.removeEventListener('keydown',keyboard);
       map.off('moveend',refresh);

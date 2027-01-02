@@ -139,15 +139,21 @@ body:has(.map-key) { --clearance: calc(var(--nav) + 64px); }
   overflow: auto;
 }
 .transit-map .tj-card:not(.tj-hover) {
+  /* Composite the docked card independently from the moving WebGL canvas. */
+  opacity: .995;
   transform: none !important;
   top: 12px;
   left: 12px;
   z-index: 32;
 }
+.transit-map .tj-card.tj-right:not(.tj-hover) { right: 12px; left: auto; }
 .transit-map .tj-card:not(.tj-hover) .maplibregl-popup-tip { display: none; }
 @media(max-width: 620px) {
-  .transit-map .tj-card:not(.tj-hover) { top: auto; bottom: 8px; left: 8px; }
-  .transit-map .tj-card .maplibregl-popup-content { max-height: 46dvh; }
+  .transit-map .tj-card:not(.tj-hover) { top: auto; bottom: 86px; left: 8px; }
+  .transit-map .tj-card.tj-top:not(.tj-hover) { top: 8px; bottom: auto; }
+  .transit-map .tj-card .maplibregl-popup-content { max-height: min(29dvh, 246px); }
+  .transit-map .tj-card section { padding: 8px !important; }
+  .transit-map .tj-card [data-index] { max-height: 58px !important; }
 }
 .transit-map .tj-card .maplibregl-popup-close-button { color: #22364d; background: white; width: 34px; height: 34px; }
 .transit-map .tj-hover .maplibregl-popup-content { pointer-events: none; }

@@ -27,6 +27,23 @@ export function badge(r:RouteItem) {
   return {backgroundColor,color:ink(backgroundColor),boxShadow:'inset 0 0 0 1px #0f203333'};
 }
 
+export function routePlate(r:RouteItem) {
+  const c=document.createElement('canvas');
+  const font='700 22px system-ui';
+  const g=c.getContext('2d')!;
+  g.font=font;
+  c.width=Math.ceil(g.measureText(r.short_name).width)+24;
+  c.height=40;
+  g.font=font;
+  const color=routePaint(r);
+  g.beginPath(); g.roundRect(2,2,c.width-4,36,11);
+  g.fillStyle=color; g.fill();
+  g.lineWidth=3; g.strokeStyle='#ffffff'; g.stroke();
+  g.fillStyle=ink(color); g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(r.short_name,c.width/2,19);
+  return g.getImageData(0,0,c.width,c.height);
+}
+
 // North-facing roof artwork. The joint is a service illustration, not a fleet assignment.
 export function busArt(color:string, joint:boolean, compact:boolean) {
   const canvas=document.createElement('canvas');

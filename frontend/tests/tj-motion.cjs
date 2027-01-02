@@ -86,7 +86,7 @@ test('map hook emits moving simulation features and clears the layer',()=>{
   let tick,cleanup,data,installed=false,now=t+10;
   const map={
     getSource:()=>installed?{loaded:()=>true,setData:v=>{data=v}}:undefined,
-    hasImage:()=>true,getZoom:()=>14,getContainer:()=>({addEventListener(){},removeEventListener(){}}),
+    hasImage:()=>true,project:()=>({x:120,y:40}),getZoom:()=>14,getContainer:()=>({addEventListener(){},removeEventListener(){}}),
     addSource:()=>{installed=true},addLayer:()=>{},on:()=>{},off:()=>{},
     getBounds:()=>({getWest:()=>106,getEast:()=>108,getSouth:()=>-7,getNorth:()=>-5})
   };
@@ -101,6 +101,9 @@ test('map hook emits moving simulation features and clears the layer',()=>{
   tick();
   const first=data.features[0];
   assert.equal(first.properties.label,'1');
+  assert.equal(first.properties.plate,'tj-code-1');
+  assert.ok(Number.isFinite(first.properties.bearing));
+  assert.match(first.properties.mini,/^mini[0-9]+$/);
   now+=5;
   tick();
   assert.equal(first.properties.key,data.features[0].properties.key);

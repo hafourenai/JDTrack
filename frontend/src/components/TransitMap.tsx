@@ -176,7 +176,9 @@ export function TransitMap({
   const buildRouteGeoJson = (): GeoJSON.FeatureCollection => {
     return {
       type: 'FeatureCollection',
-      features: patternsRef.current.map((p) => {
+      features: patternsRef.current.filter(p =>
+        !routeLookupRef.current.get(p.route_id)?.tj || p.route_id === selectedRouteIdRef.current
+      ).map((p) => {
         const route = routeLookupRef.current.get(p.route_id);
         const rawColor = route?.color ?? '#3B82F6';
         return {
@@ -195,21 +197,21 @@ export function TransitMap({
     };
   };
 
-  const buildRailStopsGeoJson = (): GeoJSON.FeatureCollection => {
-    const railStopIds = new Set<string>();
+  const buildVisibleStopsGeoJson = (): GeoJSON.FeatureCollection => {
+    const visibleStopIds = new Set<string>();
     for (const p of patternsRef.current) {
       const route = routeLookupRef.current.get(p.route_id);
-      if (route?.mode_category !== 'rail') continue;
+      if (route?.mode_category !== 'rail' && !(route?.tj && p.route_id === selectedRouteIdRef.current)) continue;
       for (const s of p.stops ?? []) {
-        railStopIds.add(s.stop_id);
+        visibleStopIds.add(s.stop_id);
       }
     }
 
     const seenNames = new Set<string>();
     const features: GeoJSON.Feature[] = [];
     for (const stop of stopsRef.current) {
-      if (!railStopIds.has(stop.stop_id)) continue;
-      const key = stop.name.trim().toLowerCase();
+      if (!visibleStopIds.has(stop.stop_id)) continue;
+      const key = stop.stop_id.startsWith('TJ:') ? stop.stop_id : stop.name.trim().toLowerCase();
       if (seenNames.has(key)) continue;
       seenNames.add(key);
       features.push({
@@ -412,7 +414,7 @@ export function TransitMap({
 
     // 2. Rail station circles & labels
     if (!map.getSource('stops-rail-src')) {
-      map.addSource('stops-rail-src', { type: 'geojson', data: buildRailStopsGeoJson() });
+      map.addSource('stops-rail-src', { type: 'geojson', data: buildVisibleStopsGeoJson() });
 
       map.addLayer({
         id: 'stops-rail',
@@ -807,7 +809,7 @@ export function TransitMap({
     if (!map || isOpenFreeMap(theme)) return;
     const credits = new maplibregl.AttributionControl({
       compact: false,
-      customAttribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>',
+      customAttribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://ppid.transjakarta.co.id/informasi/berkala">GTFS © PT Transportasi Jakarta</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>',
     });
     map.addControl(credits, 'bottom-left');
     return () => {
@@ -819,9 +821,9 @@ export function TransitMap({
   useEffect(() => {
     const map = mapInstanceRef.current;
     (map?.getSource('routes-src') as GeoJSONSource | undefined)?.setData(buildRouteGeoJson());
-    (map?.getSource('stops-rail-src') as GeoJSONSource | undefined)?.setData(buildRailStopsGeoJson());
+    (map?.getSource('stops-rail-src') as GeoJSONSource | undefined)?.setData(buildVisibleStopsGeoJson());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patterns, routes, stops]);
+  }, [patterns, routes, stops, selectedRouteId]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -1060,7 +1062,7 @@ export function TransitMap({
         <footer className="absolute bottom-0 left-0 z-30 bg-surface text-on-surface px-2 text-[10px] sm:text-[11px] leading-5 rounded-tr-md [&_a]:underline">
           <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
           {' · '}<a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
-          {' · '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+          {' · '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://ppid.transjakarta.co.id/informasi/berkala">GTFS © PT Transportasi Jakarta</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
         </footer>
       )}
     </>

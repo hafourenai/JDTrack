@@ -64,7 +64,17 @@ export interface VehicleState {
   eta_next_stop_sec?: number | null;
 }
 
+export interface TjWindow {
+  start: string; end: string; seconds: number; exact: boolean;
+  days: number; since: string; until: string;
+}
+
 export interface RouteItem extends RouteSchedule {
+  tj?: {
+    category: string;
+    catalogued: boolean;
+    variants: {pattern: string; destination: string; windows: TjWindow[]}[];
+  };
   route_id: string;
   short_name: string;
   long_name: string;
@@ -97,6 +107,8 @@ export interface PatternPoint {
 }
 
 export interface PatternStopRef {
+  pickup?: boolean;
+  dropoff?: boolean;
   stop_seq: number;
   stop_id: string;
   stop_dist_m: number;

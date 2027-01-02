@@ -34,6 +34,7 @@ import { TransitMap } from './TransitMap';
 import { cameraLabel, cameraSummary, selectedCamera as findCamera } from '@/lib/cameras';
 import { CctvPlayerCard } from './CctvPlayerCard';
 import { API_BASE } from '@/lib/env';
+import { TjDetails } from './TjDetails';
 import { OpenKrlSchedule } from './OpenKrlSchedule';
 import { KciTripSchedule } from './KciTripSchedule';
 import type { CctvCamera, NavTab, VehicleSource, VehicleState } from '@/types/transit';
@@ -96,7 +97,7 @@ function withStopNoun(name: string, isRail: boolean): string {
 
 const NAV_ITEMS = [
   { id: 'peta', label: 'Peta', icon: MapIcon },
-  { id: 'rute', label: 'Armada', icon: RouteIcon },
+  { id: 'rute', label: 'Rute', icon: RouteIcon },
   { id: 'halte', label: 'Halte', icon: Bus },
   { id: 'cctv', label: 'CCTV', icon: Video },
 ] as const;
@@ -104,7 +105,7 @@ const NAV_ITEMS = [
 const MODE_FILTERS = ['Semua', 'TransJakarta', 'KRL', 'MRT', 'LRT', 'LRTJ', 'Feeder'] as const;
 
 const SHEET_TITLES: Record<Exclude<NavTab, 'peta'>, string> = {
-  rute: 'Armada',
+  rute: 'Rute dan armada',
   halte: 'Halte & Stasiun',
   cctv: 'Kamera CCTV',
 };
@@ -354,19 +355,22 @@ export function TransitShell() {
 
   const visibleVehicles = useMemo(() => [...animatedMapRef.current.values()].map(entry => entry.state)
     .filter(v => visibleVehicle(v, showEstimated)), [animatedMapRef, vehicleRevision, showEstimated]);
+  const visibleIds = useMemo(() => new Set(visibleVehicles.map(v => v.route_id)), [visibleVehicles]);
   const filteredRoutes = useMemo(
     () =>
       routes.filter((r) => {
-        if (!visibleVehicles.some(v => v.route_id === r.route_id)) return false;
-        const matchMode = modeFilter === 'Semua' || r.mode === modeFilter;
+        if (!r.tj && !visibleIds.has(r.route_id)) return false;
+        const matchMode = modeFilter === 'Semua' || r.mode === modeFilter || (modeFilter === 'TransJakarta' && r.tj);
         const matchText =
           !q ||
           r.short_name.toLowerCase().includes(q) ||
+          (r.tj && (r.tj.category.toLowerCase().includes(q) ||
+            r.short_name.toLowerCase().replace('.', '').includes(q.replace('.', '')))) ||
           r.long_name.toLowerCase().includes(q) ||
           r.mode.toLowerCase().includes(q);
         return matchMode && matchText;
       }),
-    [routes, modeFilter, q, visibleVehicles]
+    [routes, modeFilter, q, visibleIds]
   );
 
   const krlStops = useMemo(() => {
@@ -503,12 +507,12 @@ export function TransitShell() {
 
         {activeTab === 'rute' && (
           <>
-            <div className="flex gap-1 overflow-x-auto shrink-0 custom-scroll p-1" aria-label="Filter armada" role="group">
+            <div className="flex gap-1 overflow-x-auto shrink-0 custom-scroll p-1" aria-label="Filter rute" role="group">
               {MODE_FILTERS.map((mode) => (
                 <button
                   key={mode}
                   type="button"
-                  aria-pressed={modeFilter === mode} onClick={() => setModeFilter(mode)}
+                  aria-pressed={modeFilter === mode} onClick={() => { setModeFilter(mode); setSelectedRouteId(null); }}
                   className={`px-2 py-2 rounded-md text-xs font-medium transition-colors ${
                     modeFilter === mode
                       ? 'bg-primary text-on-primary'
@@ -523,17 +527,29 @@ export function TransitShell() {
             <div className="flex flex-col gap-2 overflow-y-auto custom-scroll pr-1 min-h-0">
               {filteredRoutes.length === 0 ? (
                 <div className="rounded-xl bg-surface-container/50 border border-dashed border-outline-variant p-4 text-center text-xs text-on-surface-variant">
-                  Tidak ada armada yang cocok dengan filter saat ini.
+                  Tidak ada rute yang cocok dengan filter saat ini.
                 </div>
               ) : (
                 filteredRoutes.slice(0, rowLimit).map((r) => {
                   const c = routeCounts?.[r.route_id];
                   const selected = selectedRouteId === r.route_id;
                   return (
+                    <div key={r.route_id} className="shrink-0">
                     <button
-                      key={r.route_id}
+                      aria-expanded={r.tj ? selected : undefined}
                       type="button"
-                      onClick={() => setSelectedRouteId(selected ? null : r.route_id)}
+                      onClick={() => {
+                        setSelectedRouteId(selected ? null : r.route_id);
+                        if (r.tj && !selected) handleBreakFollow();
+                        if (r.tj && !selected) {
+                          const points = patterns.filter(p => p.route_id === r.route_id).flatMap(p => p.points);
+                          if (points.length) {
+                            const x = points.map(p => p.lon), y = points.map(p => p.lat);
+                            mapRef.current?.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]],
+                              {padding: 48, maxZoom: 15, duration: 450});
+                          }
+                        }
+                      }}
                       className={`w-full text-left rounded-xl border px-3 py-2.5 flex items-center gap-3 transition-colors ${
                         selected
                           ? 'bg-surface-container border-primary/60'
@@ -551,11 +567,16 @@ export function TransitShell() {
                           {r.long_name}
                         </div>
                         <div className="text-xs text-on-surface-variant tabular-nums">
-                          {r.mode} · {routeCounts ? c?.live ?? 0 : '–'} GPS / Laporan · {showEstimated ? (routeCounts ? c?.est ?? 0 : '–') : 'nonaktif'} simulasi
+                          {r.tj ? <>{r.tj.category} · GTFS statis · {r.tj.variants.length} pola</> : <>{r.mode} · {routeCounts ? c?.live ?? 0 : '–'} GPS / Laporan · {showEstimated ? (routeCounts ? c?.est ?? 0 : '–') : 'nonaktif'} simulasi</>}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />
                     </button>
+                    {selected && r.tj && <TjDetails route={r} patterns={patterns} stops={stopMap} focus={(lon,lat) => {
+                      flyTo(lon,lat,16);
+                      if (!desktop) { setActiveTab('peta'); setSheetExpanded(false); }
+                    }} />}
+                    </div>
                   );
                 })
               )}
@@ -676,7 +697,7 @@ export function TransitShell() {
       </>
     );
   }, [drawerOpen, activeResultCount, rowLimit, searchQuery, activeTab, modeFilter, filteredRoutes,
-    routes, routeCounts, selectedRouteId, filteredStops, krlStops, stops, filteredCameras, cameras,
+    routes, patterns, stopMap, handleBreakFollow, routeCounts, selectedRouteId, filteredStops, krlStops, stops, filteredCameras, cameras,
     showAllCameras, cameraStatus, desktop, flyTo, showEstimated]);
 
   return (
@@ -722,13 +743,18 @@ export function TransitShell() {
           <span className="font-headline text-base font-bold tracking-tight">JDTrack</span>
           {kciPreview && <span className="rounded bg-warning-container px-2 py-1 text-xs font-semibold text-on-warning-container" title="Replay jadwal KCI lokal; bukan posisi GPS atau layanan terverifikasi">PREVIEW KCI</span>}
         </div>
+        {selectedRouteId?.startsWith('TJ:') && routes.some(r => r.route_id === selectedRouteId && r.tj) ?
+          <button type="button" className="rounded-lg bg-surface-container px-2 py-1 text-xs"
+            aria-label="Tutup rute Transjakarta" onClick={() => setSelectedRouteId(null)}>
+            {selectedRouteId.slice(3)} · Statis ×
+          </button> :
         <div role="status" className="connection" title={streamLabel}>
           <span className={isStreamActive ? 'bg-primary' : 'bg-warning'} />
           <span className="sr-only">Koneksi data: </span>
           {isStreamActive ? 'Aktif' : !API_BASE || meta?.static_version === 'offline' ? 'Offline' : 'Reconnect'}
           {isStreamActive && meta?.counts_by_source && <b className="hidden xl:inline">{liveCount + estimatedCount} armada</b>}
           {isStreamActive && estimatedCount > 0 && <span className="sr-only">{estimatedCount} posisi estimasi, bukan GPS.</span>}
-        </div>
+        </div>}
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
         {themeReady && <MapTools panel={tool} selectPanel={selectPanel} counts={{ ...counts, schedule_sim: showEstimated ? counts.schedule_sim : 0, schedule_traffic_sim: showEstimated ? counts.schedule_traffic_sim : 0 }}
           mapRef={mapRef} theme={chooseTheme} traffic={setShowTraffic} breakFollow={handleBreakFollow}>
@@ -836,7 +862,7 @@ export function TransitShell() {
                 {activeResultCount} item
               </span>
             </div>
-            {activeTab === 'rute' && fleetBadges}
+            {activeTab === 'rute' && modeFilter !== 'TransJakarta' && modeFilter !== 'Feeder' && fleetBadges}
             {desktop && drawerContent}
           </section>
         )}
@@ -895,7 +921,7 @@ export function TransitShell() {
           </div>
 
           <div className="p-3 flex flex-col gap-2.5 min-h-0 flex-1 overflow-hidden">
-            {activeTab === 'rute' && fleetBadges}
+            {activeTab === 'rute' && modeFilter !== 'TransJakarta' && modeFilter !== 'Feeder' && fleetBadges}
             {!desktop && drawerContent}
           </div>
         </section>
